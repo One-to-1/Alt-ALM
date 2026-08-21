@@ -70,11 +70,67 @@ class RecordControllerTest {
     @MockitoBean
     private RecordService records;
 
+    @MockitoBean
+    private LinkService links;
+
     private static WriteDto.WriteResponse committed(String id) {
         return new WriteDto.WriteResponse("COMMITTED", id, false, false, "", "committed", List.of());
     }
 
     // ==========================================================================================
+
+    @Nested
+    @DisplayName("linking")
+    class Linking {
+
+        @Test
+        @DisplayName("names a tab and a table, never a link collection")
+        void linkRouteForwardsTheTabAndTable() throws Exception {
+            when(links.link(any(), eq("requirements"), eq("217"), eq("cov"), eq("tbl"), eq("21")))
+                    .thenReturn(committed("3"));
+
+            mvc.perform(post("/api/records/requirements/217/links/cov/tbl")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"targetId\":\"21\"}"))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.id").value("3"));
+
+            // The URL carries no collection to write to. That is the shape of the guard, not a
+            // convenience: the link collection and both field names come back from the same
+            // metadata that drew the tab, so the reachable writes are the ones the client was shown.
+            verify(links).link(any(), eq("requirements"), eq("217"), eq("cov"), eq("tbl"), eq("21"));
+        }
+
+        @Test
+        @DisplayName("a refusal from the service is a 400 that says which value was wrong")
+        void aRefusalIs400() throws Exception {
+            when(links.link(any(), any(), any(), any(), any(), any()))
+                    .thenThrow(new IllegalArgumentException("targetId must be a record id, got 'x'"));
+
+            mvc.perform(post("/api/records/requirements/217/links/cov/tbl")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"targetId\":\"x\"}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.detail").value(
+                            org.hamcrest.Matchers.containsString("must be a record id")));
+        }
+
+        @Test
+        @DisplayName("⚠️ an unresolved UNKNOWN link is 502, like every other write")
+        void anUnknownLinkIs502() throws Exception {
+            // Probe 38 produced exactly this: the derived coverage body answered HTTP 500 and the
+            // row committed. The status describes the upstream; the body's outcome is the authority.
+            when(links.link(any(), any(), any(), any(), any(), any())).thenReturn(
+                    new WriteDto.WriteResponse("UNKNOWN", "", false, true, "", "unresolved",
+                            List.of()));
+
+            mvc.perform(post("/api/records/requirements/217/links/cov/tbl")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"targetId\":\"21\"}"))
+                    .andExpect(status().isBadGateway())
+                    .andExpect(jsonPath("$.outcome").value("UNKNOWN"));
+        }
+    }
 
     @Nested
     @DisplayName("the ordinary paths")

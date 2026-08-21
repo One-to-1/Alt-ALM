@@ -87,14 +87,16 @@ public class TabService {
                 Map<String, String> scopeFixed = backing.discriminated()
                         ? Map.of(backing.filterTypeField(), backing.filterTypeValue())
                         : Map.of();
+                AlmRelation link = linkRelation(table.relations());
                 tables.add(new TabDto.Table(
                         table.key(),
                         table.label(),
                         table.targetEntity(),
                         AlmCollections.moduleOf(table.targetEntity()).orElse(""),
-                        linkRelation(table.relations()) != null,
+                        link != null,
                         backing.filterIdField(),
-                        scopeFixed));
+                        scopeFixed,
+                        linkShapeOf(tab, table, link)));
             }
             if (tables.isEmpty()) {
                 continue;
@@ -356,6 +358,55 @@ public class TabService {
                         .comparing(AlmRelation::mirrored)
                         .thenComparing(AlmRelation::name))
                 .orElse(null);
+    }
+
+    /**
+     * How a new row in this table would be written, or null when it takes none.
+     *
+     * <p>⚠️ Built from the <strong>navigable</strong> relation alone, never from {@link
+     * #queryRelation}'s pick. Those two disagree on purpose — the query wants the broadest relation
+     * in the group and deliberately drops a discriminator that would narrow the rows — so a create
+     * body assembled from both would carry one relation's id column beside another's type clause,
+     * a combination neither of them describes.
+     *
+     * <p>Null for every ordinary tab, and each reason is a real one rather than a guard against
+     * something that cannot happen:
+     *
+     * <ul>
+     *   <li><strong>Attachments</strong> — a file, not a link between two records, and it needs a
+     *       multipart body rather than a JSON entity.
+     *   <li><strong>Not a link collection</strong> — {@link AlmCollections#isLinkable} is the
+     *       allowlist, and its javadoc explains why derivation alone is not enough to authorise a
+     *       create.
+     *   <li><strong>Not navigable, or no id column on one side</strong> — nothing to write.
+     *   <li><strong>No module for the far entity</strong> — the far end is chosen by browsing it,
+     *       so a target this build cannot list is a target nobody can pick. A
+     *       {@code requirement-coverage} can reach a {@code component}, and there is no Components
+     *       module.
+     * </ul>
+     */
+    private static TabDto.Link linkShapeOf(AlmRelationSelector.Tab tab,
+                                           AlmRelationSelector.Table table, AlmRelation link) {
+        if (tab.isAttachment() || link == null) {
+            return null;
+        }
+        String collection = AlmCollections.readCollectionOf(tab.readEntity()).orElse(null);
+        if (collection == null || !AlmCollections.isLinkable(collection)) {
+            return null;
+        }
+        if (link.filterIdField().isBlank() || link.targetIdField().isBlank()) {
+            return null;
+        }
+        if (AlmCollections.moduleOf(table.targetEntity()).isEmpty()) {
+            return null;
+        }
+        return new TabDto.Link(
+                collection,
+                link.filterIdField(),
+                link.targetIdField(),
+                link.discriminated()
+                        ? Map.of(link.filterTypeField(), link.filterTypeValue())
+                        : Map.of());
     }
 
     /** Whether a tab backed by this entity can be filled — the injected half of the selector. */

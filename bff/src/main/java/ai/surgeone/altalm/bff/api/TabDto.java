@@ -2,7 +2,6 @@ package ai.surgeone.altalm.bff.api;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Map;
 
 /** Wire shapes for the detail pane's related-entity tab strip. */
 public final class TabDto {
@@ -40,9 +39,13 @@ public final class TabDto {
      *                       Empty when the relation does not name one
      * @param scopeFixed     any further clauses that do not depend on the open record, such as a
      *                       polymorphic join's type discriminator. Usually empty
+     * @param link           how to create a row here, or {@code null} when this table does not take
+     *                       new links. Null is the common case — most tables are containment or a
+     *                       plain reference, and only three collections are linkable at all
      */
     public record Table(String key, String label, String targetEntity, String targetCollection,
-                        boolean navigable, String scopeField, Map<String, String> scopeFixed) {
+                        boolean navigable, String scopeField, Map<String, String> scopeFixed,
+                        Link link) {
 
         /**
          * Normalised so a caller never has to null-check, and frozen because this record is handed
@@ -69,6 +72,37 @@ public final class TabDto {
          */
         public boolean scopable() {
             return !scopeField.isEmpty();
+        }
+    }
+
+    /**
+     * How to write one row of a link table — derived, never hardcoded per entity.
+     *
+     * <p>Every field here comes from the <strong>same relation</strong> that makes the table
+     * navigable, which is the property that makes it trustworthy. Mixing relations would be easy
+     * and wrong: {@code TabService} deliberately <em>queries</em> through the broadest relation in
+     * a group, and for requirement coverage that one drops the {@code entity-type[test]}
+     * discriminator on purpose. Building a create body out of one relation's id column and
+     * another's type clause produces a body that no single relation describes.
+     *
+     * <p>⚠️ The owner side is not always the "first" endpoint, and that is not a detail. From a
+     * requirement, a defect link stores the requirement at {@code second-endpoint-id} with
+     * {@code second-endpoint-type: requirement}; from a defect, the defect is at
+     * {@code first-endpoint-id} and the discriminator describes the <em>far</em> end. Both
+     * derivations reproduce api-ref 6.5's probe-verified body — reading the endpoints as fixed
+     * positions would get one of the two directions backwards.
+     *
+     * @param collection  the collection the link row is created in, e.g. {@code req-traces}
+     * @param ownerField  the field holding the open record's id
+     * @param targetField the field holding the id of the record being linked to
+     * @param fixed       clauses that are neither endpoint — the type discriminator, when the
+     *                    relation has one. Empty for a link table that serves one entity kind
+     */
+    public record Link(String collection, String ownerField, String targetField,
+                       Map<String, String> fixed) {
+
+        public Link {
+            fixed = fixed == null ? Map.of() : Map.copyOf(fixed);
         }
     }
 

@@ -91,8 +91,8 @@ scripts.
 
 ## Current status
 
-**Phase: research and planning COMPLETE (2026-08-12). Implementation STARTED 2026-08-13 — P0 is
-COMPLETE; P1 (read-only Alt-ALM) is next.**
+**Phase: research and planning COMPLETE (2026-08-12). Implementation STARTED 2026-08-13 — P0 and P1
+are COMPLETE; P2 is most of the way there (CRUD, comments, choices, attachments-read, linking).**
 
 Twelve live probe rounds against the sandbox plus 20 subagent research reports produced the research
 corpus; the plan set and ADRs are written. **`docs/research/SESSION-STATE.md` is the resume
@@ -162,7 +162,7 @@ finding in the project surfaced by product code under test rather than a hand-wr
   **bounded retry on 5xx reads** — separate from the 5xx-on-*write* verify-by-query rule (**Q46**).
 
 🟡 **P2 IN PROGRESS — the write core, the CRUD endpoints and the validation layer are in and
-verified live (2026-08-19). **376 BFF tests (405 with `-Pcontract`) + 147 SPA tests green** as of 2026-08-21. **CRUD is
+verified live (2026-08-19). **394 BFF tests (438 with `-Pcontract`) + 161 SPA tests green** as of 2026-08-21. **CRUD is
 complete in the SPA (2026-08-20)** — read, create, edit, comment, delete — and the whole path is
 verified end to end against the live sandbox (probe 32), in the SPA's own request shapes.**
 `AlmWriteClient` is the single write path; `ApiIsReadOnlyTest` asserts writes *route through it*
@@ -229,6 +229,27 @@ marked; it is an explicit heuristic over prose and returns null rather than gues
 **label**, never the logical name — labels are per-project customization. ⚠️ It is a clean **400**,
 so the BFF's missing-required-field retry does **not** fire and must not: that retry is for probe 9's
 case, where metadata fails to *declare* a field and ALM answers an opaque **500**.
+
+✅ **Linking is BUILT (2026-08-21)** — requirement traceability, test coverage and defect links can
+be created and removed from the tab that shows them (#12/#15/#16/#122). ⚠️ **The write shape is
+DERIVED from relation metadata, never hardcoded**: the relation that makes a table navigable names
+the owner column, the target column and the type discriminator, and `TabService` resolves those into
+a `TabDto.Link` the SPA posts a target id against. Verified two ways — it reproduces api-ref
+6.2/6.3/6.5's probe-verified bodies from the fixtures, and probe 38 created rows with it live.
+⚠️ **Build the create body from ONE relation, the navigable one.** `TabService` deliberately
+*queries* through the broadest relation in a group, which for coverage drops `entity-type[test]`;
+mixing that relation's clauses with another's target column yields a body no relation describes.
+⚠️ **Derivation is not authorisation** — `AlmCollections.isLinkable` allowlists the three
+probe-verified collections, because a test set's instances look identical through this lens and
+creating one is Test Lab's job (P3), not a link.
+
+⚠️ **On this project a coverage write ALWAYS answers 5xx and commits** (probes 38, 39) — Alt-ALM
+reports `UNKNOWN` with `verified: true`, never `COMMITTED`. Any UI branch written only for
+`COMMITTED` is therefore dead on the normal path: it left a successful link missing from the list
+that had just been refreshed, and locked the picker. **A verified unknown is a known state.**
+⚠️ **Duplicate links are refused with HTTP 500** in all three collections, so verification finds the
+row that was already there and slightly overclaims; the picker shows already-linked records as such
+rather than offering the action.
 
 ✅ **Attachments are readable and BUILT (2026-08-21), and every one of them downloads.** The user
 chose one rule over an allowlist split on KISS grounds; it is also the only version with no

@@ -398,6 +398,30 @@ export interface RelatedTable {
    * record. Those rows can be listed but not followed.
    */
   navigable: boolean
+  /**
+   * How to create a row in this table, or null when it takes no new links.
+   *
+   * Null for almost everything, and each null is a real reason rather than a missing feature:
+   * attachments are files, containment tables are not links, and a table whose far entity has no
+   * module here has no way to pick a target. See the BFF's `TabDto.Link`.
+   */
+  link: RelatedLink | null
+}
+
+/**
+ * The write shape of one link, as the server derived it from relation metadata.
+ *
+ * ⚠️ Deliberately opaque to this file. The SPA never assembles these field names — it posts a
+ * target id to a route naming a tab and a table, and the server rebuilds the shape from the same
+ * metadata it sent here. Naming `requirement-id`/`test-id` in the client would be asserting that
+ * every ALM project stores coverage the way the probed one does.
+ */
+export interface RelatedLink {
+  /** The collection a link row lives in — needed to DELETE one, which is how unlinking works. */
+  collection: string
+  ownerField: string
+  targetField: string
+  fixed: Record<string, string>
 }
 
 /**
@@ -995,6 +1019,36 @@ export function updateRecord(
     `/api/records/${encodeURIComponent(collection)}/${encodeURIComponent(id)}${projectQuery(project)}`,
     'PUT',
     { fields, expectedValues: expectedValues ?? null },
+  )
+}
+
+/**
+ * Links this record to another one.
+ *
+ * The route names a **tab and a table**, never a link collection: the collection and both field
+ * names are rebuilt server-side from the metadata that drew the tab, so the only links creatable
+ * are the ones this client was shown. `tableKey` cannot default — ALM's Requirement Traceability
+ * holds two tables and they write the same collection in opposite directions.
+ *
+ * ⚠️ ALM refuses a duplicate link with an HTTP **500** (probe 38, all three link collections). Our
+ * rule maps a 5xx to `unknown` and then verifies, which finds the row that was already there and
+ * reports it as present — harmless, since the link the user wanted exists, but it slightly
+ * overclaims. Callers should not offer to link a record that is already linked.
+ */
+export function createLink(
+  project: string,
+  collection: string,
+  id: string,
+  tabKey: string,
+  tableKey: string,
+  targetId: string,
+): Promise<WriteResult> {
+  return apiWrite(
+    `/api/records/${encodeURIComponent(collection)}/${encodeURIComponent(id)}` +
+      `/links/${encodeURIComponent(tabKey)}/${encodeURIComponent(tableKey)}` +
+      projectQuery(project),
+    'POST',
+    { targetId },
   )
 }
 

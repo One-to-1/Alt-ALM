@@ -1,0 +1,146 @@
+package ai.surgeone.altalm.bff.api;
+
+import ai.surgeone.altalm.bff.alm.read.AlmProjectRef;
+import org.springframework.stereotype.Service;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Linking one record to another — requirement traceability, test coverage, and defect links.
+ *
+ * <h2>The write shape is derived, not written down here</h2>
+ *
+ * <p>There is no per-entity case in this class. The fields a link row needs come from the same
+ * relation metadata that fills the tab showing them, resolved by {@link TabService} into a
+ * {@link TabDto.Link} and handed to the SPA alongside the rows. That is ADR 0005 applied to a
+ * write: {@code requirement-coverage} stores its endpoints in {@code requirement-id} and
+ * {@code test-id} <em>in this project</em>, and hardcoding those names is a claim about every other
+ * project.
+ *
+ * <p>⚠️ The derivation was checked against evidence rather than trusted: for all three collections
+ * it reproduces the probe-verified create body in api-ref 6.2, 6.3 and 6.5 exactly, and for
+ * {@code defect-links} it does so from <strong>both</strong> directions — from a requirement the
+ * open record lands at {@code second-endpoint-id} with {@code second-endpoint-type: requirement},
+ * and from a defect it lands at {@code first-endpoint-id} with the discriminator describing the far
+ * end. Code that treated "first" and "second" as fixed positions would be right in one direction
+ * and silently wrong in the other.
+ *
+ * <h2>What this class refuses</h2>
+ *
+ * <p>It writes only where the strip it just read says a link may be created. A caller cannot name a
+ * collection: it names a tab and a table, and the shape comes back from metadata. So the set of
+ * writes reachable through here is exactly the set the UI was offered — and
+ * {@link AlmCollections#isLinkable} narrows even that to the three collections whose create body is
+ * probe-verified.
+ *
+ * <h2>Unlinking</h2>
+ *
+ * <p>Has no method here on purpose. A link row is an ordinary row with an id, so removing one is
+ * {@code DELETE /api/records/{link-collection}/{row-id}} through {@link RecordService}, which
+ * already carries the delete hazards. A second delete path would be a second place for them to be
+ * got wrong.
+ *
+ * <p>⚠️ One consequence is <strong>UNVERIFIED</strong> and matters: creating a
+ * {@code requirement-coverage} row auto-creates exactly one {@code test-config-coverage} row
+ * (api-ref 6.2). Whether deleting the coverage removes that row too has not been probed. If it does
+ * not, unlinking coverage leaves an orphan nothing in this app lists. Settling experiment: create a
+ * coverage row, note the {@code test-config-coverages} row whose {@code first-endpoint-id} is its
+ * id, delete the coverage, and query for that row again.
+ */
+@Service
+public class LinkService {
+
+    private final TabService tabs;
+    private final RecordService records;
+
+    public LinkService(TabService tabs, RecordService records) {
+        this.tabs = tabs;
+        this.records = records;
+    }
+
+    /**
+     * Links the open record to another, through one table of one tab.
+     *
+     * @param collection the open record's collection
+     * @param id         the open record — the owner end of the new link
+     * @param tabKey     the tab whose table takes the link
+     * @param tableKey   the table within it. ALM's Requirement Traceability holds two, and they
+     *                   write opposite directions of the same collection, so this cannot default
+     * @param targetId   the record being linked to
+     */
+    public WriteDto.WriteResponse link(AlmProjectRef project, String collection, String id,
+                                       String tabKey, String tableKey, String targetId) {
+        if (id == null || id.isBlank()) {
+            throw new IllegalArgumentException("id is required");
+        }
+        if (targetId == null || targetId.isBlank()) {
+            throw new IllegalArgumentException("targetId is required");
+        }
+        // ⚠️ An id, not free text. ALM's ids are integers throughout the model, and the check is
+        // here rather than left to the server because this value is also used to VERIFY the write:
+        // a target carrying ALM's own grammar characters would make AlmQuery refuse the identity
+        // query, turning a knowable outcome back into UNKNOWN. Refusing early says which value was
+        // wrong; the alternative says the write may or may not have happened.
+        if (!targetId.chars().allMatch(Character::isDigit)) {
+            throw new IllegalArgumentException("targetId must be a record id, got '" + targetId + "'");
+        }
+        if (id.equals(targetId)) {
+            // ALM's own view of a record linked to itself is untested, and this is the one case
+            // where refusing costs nothing: no tab in the stock client offers it either.
+            throw new IllegalArgumentException("a record cannot be linked to itself");
+        }
+
+        TabDto.Link shape = shapeOf(project, collection, tabKey, tableKey);
+
+        Map<String, List<String>> fields = new LinkedHashMap<>();
+        fields.put(shape.ownerField(), List.of(id));
+        fields.put(shape.targetField(), List.of(targetId));
+        shape.fixed().forEach((field, value) -> fields.put(field, List.of(value)));
+
+        // The identity of a link is complete: it is the row joining these two records, of this
+        // kind. Without it a 5xx create would be reported as "we cannot tell whether this link
+        // exists" — for the one write in this app whose row is fully described by what was sent.
+        Map<String, String> identity = new LinkedHashMap<>();
+        identity.put(shape.ownerField(), id);
+        identity.put(shape.targetField(), targetId);
+        identity.putAll(shape.fixed());
+
+        return records.create(project, shape.collection(), fields, identity);
+    }
+
+    /**
+     * The write shape the strip advertises for this table.
+     *
+     * <p>Read from {@link TabService#strip} rather than re-derived, so the create can only ever use
+     * a shape the client was actually shown. Metadata is cached, so this costs no ALM call in the
+     * common case.
+     *
+     * @throws IllegalArgumentException when the tab, the table, or its linkability is missing —
+     *                                  three separate messages, because "cannot link" and "no such
+     *                                  tab" send a caller to completely different places
+     */
+    private TabDto.Link shapeOf(AlmProjectRef project, String collection, String tabKey,
+                                String tableKey) {
+        TabDto.Tab tab = tabs.strip(project, collection).tabs().stream()
+                .filter(t -> t.key().equals(tabKey))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "no tab '" + tabKey + "' on " + collection));
+
+        TabDto.Table table = tab.tables().stream()
+                .filter(t -> t.key().equals(tableKey))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "no table '" + tableKey + "' on tab '" + tabKey + "'"));
+
+        if (table.link() == null) {
+            throw new IllegalArgumentException(
+                    "'" + table.label() + "' does not take new links — it is filled by a relation "
+                            + "this API does not create rows for. Only requirement traceability, "
+                            + "test coverage and defect links are linkable");
+        }
+        return table.link();
+    }
+}

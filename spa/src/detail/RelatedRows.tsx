@@ -6,8 +6,9 @@ import type {
   RelatedTable,
   RelatedTableRows,
 } from '../api/client.ts'
-import { ApiError, attachmentFileUrl, fetchTabRows, isScopable } from '../api/client.ts'
+import { ApiError, attachmentFileUrl, deleteRecord, fetchTabRows, isScopable } from '../api/client.ts'
 import { renderCell } from '../grid/renderers.tsx'
+import { LinkPicker } from './LinkPicker.tsx'
 import './RelatedRows.css'
 
 interface Props {
@@ -24,6 +25,14 @@ interface Props {
    * outcome would be a screen that lies about what it is showing.
    */
   onDrillIn?: (table: RelatedTable) => void
+  /**
+   * Whether this project accepts writes, which is what gates Link and Unlink.
+   *
+   * ⚠️ The same flag the record's own Edit button uses. Since the sandbox-only rule was lifted,
+   * enrolment is the only control over which projects are writable, so a tab that offered Link on a
+   * read-only project would be offering to write into another team's live data.
+   */
+  writable: boolean
 }
 
 type Status = 'loading' | 'ready' | 'missing' | 'error'
@@ -111,10 +120,20 @@ function chooseColumns(columns: GridColumn[], collection: string): GridColumn[] 
  * Loads on open rather than with the record — ALM's own dialog does the same, and a record with six
  * tabs would otherwise fire six queries nobody asked for.
  */
-export function RelatedRows({ project, collection, entityId, tab, onNavigate, onDrillIn }: Props) {
+export function RelatedRows({
+  project,
+  collection,
+  entityId,
+  tab,
+  onNavigate,
+  onDrillIn,
+  writable,
+}: Props) {
   const [tables, setTables] = useState<RelatedTableRows[] | null>(null)
   const [status, setStatus] = useState<Status>('loading')
   const [error, setError] = useState<string | null>(null)
+  /** Bumped after a link or an unlink, to re-read this tab's rows. */
+  const [reload, setReload] = useState(0)
 
   useEffect(() => {
     let cancelled = false
@@ -140,7 +159,7 @@ export function RelatedRows({ project, collection, entityId, tab, onNavigate, on
     return () => {
       cancelled = true
     }
-  }, [project, collection, entityId, tab.key])
+  }, [project, collection, entityId, tab.key, reload])
 
   if (status === 'loading') {
     return (
@@ -184,6 +203,10 @@ export function RelatedRows({ project, collection, entityId, tab, onNavigate, on
             showCaption={tables.length > 1}
             onNavigate={onNavigate}
             owner={{ project, collection, entityId }}
+            tab={tab}
+            meta={meta}
+            writable={writable}
+            onChanged={() => setReload((n) => n + 1)}
             onDrillIn={
               onDrillIn && meta && isScopable(meta) ? () => onDrillIn(meta) : undefined
             }
@@ -209,10 +232,70 @@ interface LinkTableProps {
    * with ids of its own to look up.
    */
   owner: { project: string; collection: string; entityId: string }
+  /** The tab these rows belong to — half of the address a link create is posted to. */
+  tab: RelatedTab
+  /**
+   * This table's entry on the strip, which is where `link` lives.
+   *
+   * Undefined when the strip and the rows disagree, which happens if a table was dropped between
+   * the two reads. Linking is simply not offered then, rather than guessed at.
+   */
+  meta: RelatedTable | undefined
+  writable: boolean
+  /** Re-read the tab after a committed link or unlink. */
+  onChanged: () => void
 }
 
-function LinkTable({ table, showCaption, onNavigate, onDrillIn, owner }: LinkTableProps) {
+function LinkTable({
+  table,
+  showCaption,
+  onNavigate,
+  onDrillIn,
+  owner,
+  tab,
+  meta,
+  writable,
+  onChanged,
+}: LinkTableProps) {
   const canDrillIn = onDrillIn !== undefined
+  const [picking, setPicking] = useState(false)
+  /** The link row awaiting its second click — see the Unlink button. */
+  const [confirming, setConfirming] = useState<string | null>(null)
+  const [unlinkError, setUnlinkError] = useState<string | null>(null)
+
+  /**
+   * Whether this table takes new links.
+   *
+   * ⚠️ Comes from the server's derived shape, never from the collection name. Three collections are
+   * linkable and the rest are not, and the server decides which — a check here would be a second
+   * copy of that rule, in the layer least able to enforce it.
+   */
+  const linkable = meta?.link != null && writable
+
+  async function unlink(linkRowId: string) {
+    setConfirming(null)
+    setUnlinkError(null)
+    // ⚠️ Deletes the LINK ROW, in the link collection — not the record at either end. `table.grid`
+    // is the join table, so `row.id` is the join row's own id, which is exactly what must be
+    // deleted. Passing the far-end id here would delete the linked record itself.
+    const result = await deleteRecord(owner.project, table.grid.collection, linkRowId)
+    // ⚠️ A VERIFIED unknown counts as gone. Probe 39 watched a coverage delete answer HTTP 500 with
+    // the row genuinely removed — and on this project that is the normal answer, not a rare one.
+    // Refreshing only on `committed` would leave the removed link on screen, inviting a second
+    // delete of a row that no longer exists.
+    if (result.kind === 'committed' || (result.kind === 'unknown' && result.verified)) {
+      onChanged()
+      return
+    }
+    // An unlink has no editor to keep open and nothing to preserve, so the whole outcome collapses
+    // to one line above the table. `unknown` still says what it always says: go and look, do not
+    // press again. Probe 38 saw a DELETE answer HTTP 500 with the row genuinely gone.
+    setUnlinkError(
+      result.kind === 'unknown'
+        ? 'ALM returned a server error and the link may or may not have been removed. Reload the record to see.'
+        : 'The link could not be removed.',
+    )
+  }
   /**
    * Whether this table's name column should be a download link.
    *
@@ -230,9 +313,20 @@ function LinkTable({ table, showCaption, onNavigate, onDrillIn, owner }: LinkTab
 
   return (
     <section className="related-section">
-      {(showCaption || canDrillIn) && (
+      {(showCaption || canDrillIn || linkable) && (
         <div className="related-caption-row">
           {showCaption && <h3 className="related-caption">{table.label}</h3>}
+          {linkable && meta && (
+            <button
+              type="button"
+              className="related-link-add"
+              onClick={() => setPicking((open) => !open)}
+              aria-expanded={picking}
+              title={`Link a ${meta.targetEntity.replace(/-/g, ' ')} to this record`}
+            >
+              {picking ? 'Cancel' : 'Link…'}
+            </button>
+          )}
           {canDrillIn && (
             <button
               type="button"
@@ -246,6 +340,28 @@ function LinkTable({ table, showCaption, onNavigate, onDrillIn, owner }: LinkTab
             </button>
           )}
         </div>
+      )}
+
+      {picking && meta && (
+        <LinkPicker
+          project={owner.project}
+          collection={owner.collection}
+          entityId={owner.entityId}
+          tab={tab}
+          table={meta}
+          // The far-end ids already on screen. Built from `targets` rather than from the row values
+          // because a target's id is the LINKED record's, while the row's own id belongs to the
+          // join — and it is the linked record the picker is offering.
+          linkedIds={new Set(Object.values(table.targets).map((t) => t.id))}
+          onLinked={onChanged}
+          onClose={() => setPicking(false)}
+        />
+      )}
+
+      {unlinkError && (
+        <p className="related-empty related-error" role="alert">
+          {unlinkError}
+        </p>
       )}
 
       {table.grid.rows.length === 0 ? (
@@ -267,6 +383,13 @@ function LinkTable({ table, showCaption, onNavigate, onDrillIn, owner }: LinkTab
                       {col.label || col.name}
                     </th>
                   ))}
+                  {/* No caption: the column holds one action per row and a header for it would
+                      read as a data column. `scope="col"` still names it for a screen reader. */}
+                  {linkable && (
+                    <th scope="col" className="related-unlink-head">
+                      <span className="sr-only">Remove link</span>
+                    </th>
+                  )}
                 </tr>
               </thead>
               <tbody>
@@ -327,6 +450,56 @@ function LinkTable({ table, showCaption, onNavigate, onDrillIn, owner }: LinkTab
                         }
                         return <td key={col.name}>{renderCell(col, row.values[col.name] ?? [])}</td>
                       })}
+                      {linkable && (
+                        <td className="related-unlink-cell">
+                          {/* Two clicks, not a confirm dialog. Removing a link destroys no record
+                              and is undone by linking again, so a modal would be heavier than the
+                              action — but a single click in a dense table is too easy to hit by
+                              accident, and the row that vanishes is not obviously recoverable to
+                              someone who did not mean to press it. */}
+                          {confirming === row.id ? (
+                            <button
+                              type="button"
+                              className="related-unlink related-unlink-confirm"
+                              onClick={() => void unlink(row.id)}
+                              aria-label={
+                                target
+                                  ? `Confirm unlinking ${target.entity} ${target.id}`
+                                  : `Confirm removing link ${row.id}`
+                              }
+                              // Looking away cancels. The armed state is the only thing standing
+                              // between a stray click and a removed link, so it must not survive
+                              // the user moving on to something else.
+                              onBlur={() => setConfirming((id) => (id === row.id ? null : id))}
+                              autoFocus
+                            >
+                              Remove?
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              className="related-unlink"
+                              onClick={() => setConfirming(row.id)}
+                              // ⚠️ aria-label, not title alone. The button's content is a glyph, so
+                              // its accessible name would be "✕" — the same meaningless name on
+                              // every row of the table. Found by a component test asking for the
+                              // button the way a screen reader would.
+                              aria-label={
+                                target
+                                  ? `Unlink ${target.entity} ${target.id}`
+                                  : `Remove link ${row.id}`
+                              }
+                              title={
+                                target
+                                  ? `Unlink ${target.entity} ${target.id}`
+                                  : 'Remove this link'
+                              }
+                            >
+                              ✕
+                            </button>
+                          )}
+                        </td>
+                      )}
                     </tr>
                   )
                 })}

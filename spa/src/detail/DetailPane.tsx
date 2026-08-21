@@ -683,6 +683,10 @@ export function DetailPane({
             entityId={entityId}
             tab={activeRelated}
             onNavigate={onNavigate}
+            // The same flag the Edit button is gated on. A read-only project must not be offered
+            // Link either — since the sandbox-only write rule was lifted, enrolment is the only
+            // thing deciding which projects accept writes.
+            writable={data.writable}
             onDrillIn={
               onDrillIn && row
                 ? (table) =>

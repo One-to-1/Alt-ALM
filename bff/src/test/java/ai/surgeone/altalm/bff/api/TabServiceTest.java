@@ -22,6 +22,7 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.entry;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assumptions.assumeThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -57,6 +58,119 @@ class TabServiceTest {
     private static FieldDescriptor field(String name) {
         return new FieldDescriptor(name, "X_" + name, AlmFieldType.STRING, name, false, true, true,
                 false, false, true, true, false, 0, 255);
+    }
+
+    // ---- the link write shape -----------------------------------------------------------------
+    //
+    // These assert the DERIVED create body against the hand-written bodies in api-ref 6.2/6.3/6.5,
+    // which were verified by probe 4 and re-verified live by probe 38. That agreement is the whole
+    // argument for deriving the shape instead of hardcoding it per entity: if the derivation ever
+    // drifts, it drifts away from a body ALM is known to accept.
+
+    private static TabDto.Table tableOf(TabDto.Strip strip, String collection, String scopeField) {
+        return strip.tabs().stream()
+                .filter(t -> t.collection().equals(collection))
+                .flatMap(t -> t.tables().stream())
+                .filter(t -> t.link() != null && t.link().ownerField().equals(scopeField))
+                .findFirst().orElseThrow();
+    }
+
+    @Test
+    @DisplayName("a coverage link is written as requirement-id + test-id + entity-type (api-ref 6.2)")
+    void coverageLinkShapeMatchesTheVerifiedBody() throws IOException {
+        when(metadata.relations(eq(PROJECT), eq("requirement"))).thenReturn(relations("requirement"));
+
+        TabDto.Link link = tableOf(service.strip(PROJECT, "requirements"),
+                "requirement-coverages", "requirement-id").link();
+
+        assertThat(link.collection()).isEqualTo("requirement-coverages");
+        assertThat(link.targetField()).isEqualTo("test-id");
+        assertThat(link.fixed()).containsExactly(entry("entity-type", "test"));
+    }
+
+    @Test
+    @DisplayName("⚠️ a defect link written from a REQUIREMENT puts the requirement at the SECOND endpoint")
+    void defectLinkFromARequirementUsesTheSecondEndpoint() throws IOException {
+        when(metadata.relations(eq(PROJECT), eq("requirement"))).thenReturn(relations("requirement"));
+
+        TabDto.Link link = tableOf(service.strip(PROJECT, "requirements"),
+                "defect-links", "second-endpoint-id").link();
+
+        // The discriminator describes the OPEN record here, not the far end — the opposite of the
+        // defect-side case below. Treating "first" and "second" as fixed positions would produce a
+        // body that is right in one direction and silently wrong in the other; probe 38 created
+        // rows through both, so this is behaviour rather than inference.
+        assertThat(link.targetField()).isEqualTo("first-endpoint-id");
+        assertThat(link.fixed()).containsExactly(entry("second-endpoint-type", "requirement"));
+    }
+
+    @Test
+    @DisplayName("⚠️ …and written from a DEFECT it is the far end the discriminator describes")
+    void defectLinkFromADefectDescribesTheFarEnd() throws IOException {
+        when(metadata.relations(eq(PROJECT), eq("defect"))).thenReturn(relations("defect"));
+
+        List<TabDto.Link> fromDefect = service.strip(PROJECT, "defects").tabs().stream()
+                .filter(t -> t.collection().equals("defect-links"))
+                .flatMap(t -> t.tables().stream())
+                .map(TabDto.Table::link)
+                .filter(java.util.Objects::nonNull)
+                .filter(l -> l.ownerField().equals("first-endpoint-id"))
+                .toList();
+
+        assertThat(fromDefect).isNotEmpty();
+        assertThat(fromDefect).allSatisfy(l -> {
+            assertThat(l.targetField()).isEqualTo("second-endpoint-id");
+            assertThat(l.fixed()).containsKey("second-endpoint-type");
+        });
+        // One table per far-end kind, because defect-link is one table serving seven entity types
+        // (probe 23). Probe 38 created rows for test, test-set and test-config, narrowing api-ref
+        // 6.5's UNVERIFIED note; run, run-step and test-instance stay unverified only because the
+        // sandbox has none to point at.
+        assertThat(fromDefect).extracting(l -> l.fixed().get("second-endpoint-type"))
+                .contains("requirement", "test", "test-set");
+    }
+
+    @Test
+    @DisplayName("traceability offers both directions, and they write opposite columns")
+    void traceabilityWritesBothDirections() throws IOException {
+        when(metadata.relations(eq(PROJECT), eq("requirement"))).thenReturn(relations("requirement"));
+
+        List<TabDto.Link> traces = service.strip(PROJECT, "requirements").tabs().stream()
+                .filter(t -> t.collection().equals("req-traces"))
+                .flatMap(t -> t.tables().stream())
+                .map(TabDto.Table::link)
+                .filter(java.util.Objects::nonNull)
+                .toList();
+
+        // ALM's Requirement Traceability tab holds two grids, and they are not cosmetic: linking
+        // from "Trace To" and from "Trace From" write from-req-id and to-req-id the other way
+        // round. A single link action defaulting to one of them would file half the links backwards.
+        assertThat(traces).hasSize(2);
+        assertThat(traces).extracting(TabDto.Link::ownerField)
+                .containsExactlyInAnyOrder("from-req-id", "to-req-id");
+        assertThat(traces).allSatisfy(l -> assertThat(l.fixed()).isEmpty());
+    }
+
+    @Test
+    @DisplayName("⚠️ tables that are not links carry no link shape, including ones that look like links")
+    void nonLinkTablesOfferNothing() throws IOException {
+        when(metadata.relations(eq(PROJECT), eq("test"))).thenReturn(relations("test"));
+
+        TabDto.Strip strip = service.strip(PROJECT, "tests");
+
+        // A test set's instances and a test's runs are reached by an id and carry a far-end id, so
+        // the same derivation would happily describe "link a test into this set". That operation is
+        // real but it is CREATING A TEST INSTANCE — Test Lab's job, needing fields no relation
+        // names — and offering it here would be inventing a create shape.
+        assertThat(strip.tabs()).filteredOn(t -> !t.collection().equals("requirement-coverages")
+                        && !t.collection().equals("defect-links"))
+                .flatExtracting(TabDto.Tab::tables)
+                .allSatisfy(t -> assertThat(t.link()).isNull());
+
+        // And attachments, which are files rather than links between records.
+        assertThat(strip.tabs()).filteredOn(TabDto.Tab::attachment)
+                .flatExtracting(TabDto.Tab::tables)
+                .allSatisfy(t -> assertThat(t.link()).isNull());
     }
 
     @Test

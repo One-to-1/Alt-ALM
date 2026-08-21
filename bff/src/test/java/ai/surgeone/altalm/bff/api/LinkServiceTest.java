@@ -1,0 +1,174 @@
+package ai.surgeone.altalm.bff.api;
+
+import ai.surgeone.altalm.bff.alm.read.AlmProjectRef;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.entry;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/**
+ * What {@link LinkService} sends, and what it refuses to send.
+ *
+ * <p>The strip is stubbed rather than derived here on purpose — {@code TabServiceTest} already pins
+ * the derivation against the real relation fixtures, and repeating that would test the same thing
+ * twice while making these cases unreadable. What is left for this class is the half a derivation
+ * test cannot see: that the shape is turned into the right body, and that the identity handed to
+ * verification actually selects the row.
+ */
+class LinkServiceTest {
+
+    private static final AlmProjectRef PROJECT = new AlmProjectRef("D", "SANDBOX");
+
+    private final TabService tabs = mock(TabService.class);
+    private final RecordService records = mock(RecordService.class);
+    private final LinkService service = new LinkService(tabs, records);
+
+    /** The coverage shape as it comes off the real requirement relations (api-ref 6.2). */
+    private void stripOffering(TabDto.Link link) {
+        TabDto.Table table = new TabDto.Table("tbl", "Test Coverage", "test", "tests", true,
+                "requirement-id", Map.of(), link);
+        TabDto.Tab tab = new TabDto.Tab("cov", "Test Coverage", "requirement-coverages", false,
+                List.of(table), List.of());
+        when(tabs.strip(eq(PROJECT), anyString()))
+                .thenReturn(new TabDto.Strip("requirements", List.of(tab), Map.of()));
+    }
+
+    private static TabDto.Link coverage() {
+        return new TabDto.Link("requirement-coverages", "requirement-id", "test-id",
+                Map.of("entity-type", "test"));
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, List<String>> fieldsSent() {
+        ArgumentCaptor<Map<String, List<String>>> captor = ArgumentCaptor.forClass(Map.class);
+        verify(records).create(eq(PROJECT), eq("requirement-coverages"), captor.capture(), any());
+        return captor.getValue();
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, String> identitySent() {
+        ArgumentCaptor<Map<String, String>> captor = ArgumentCaptor.forClass(Map.class);
+        verify(records).create(eq(PROJECT), eq("requirement-coverages"), any(), captor.capture());
+        return captor.getValue();
+    }
+
+    @Nested
+    @DisplayName("the body")
+    class Body {
+
+        @Test
+        @DisplayName("carries both endpoints and the discriminator, and nothing else")
+        void sendsTheDerivedShape() {
+            stripOffering(coverage());
+
+            service.link(PROJECT, "requirements", "217", "cov", "tbl", "21");
+
+            assertThat(fieldsSent()).containsOnly(
+                    entry("requirement-id", List.of("217")),
+                    entry("test-id", List.of("21")),
+                    entry("entity-type", List.of("test")));
+        }
+
+        @Test
+        @DisplayName("⚠️ the identity is the whole shape, so a 5xx create can still be resolved")
+        void identitySelectsExactlyThisRow() {
+            stripOffering(coverage());
+
+            service.link(PROJECT, "requirements", "217", "cov", "tbl", "21");
+
+            // Not a nicety. Probe 38 sent this exact body and got HTTP 500 back — and the row
+            // committed. Without an identity a link create has no name to verify by, so every such
+            // write would be served as 502 "we cannot tell", for the one write in this app whose
+            // row is completely described by what was sent.
+            assertThat(identitySent()).containsOnly(
+                    entry("requirement-id", "217"),
+                    entry("test-id", "21"),
+                    entry("entity-type", "test"));
+        }
+
+        @Test
+        @DisplayName("writes into the link collection, not the collection the caller named")
+        void writesIntoTheLinkCollection() {
+            stripOffering(coverage());
+
+            service.link(PROJECT, "requirements", "217", "cov", "tbl", "21");
+
+            // The route says `requirements`; the row goes into `requirement-coverages`. A caller
+            // never names the collection a link lands in — that is what stops this endpoint being a
+            // way to write anywhere the session can reach.
+            verify(records).create(eq(PROJECT), eq("requirement-coverages"), any(), any());
+        }
+    }
+
+    @Nested
+    @DisplayName("what it refuses")
+    class Refusals {
+
+        @Test
+        @DisplayName("a table with no link shape, naming it as a decision rather than a 404")
+        void refusesATableThatTakesNoLinks() {
+            stripOffering(null);
+
+            assertThatThrownBy(() -> service.link(PROJECT, "tests", "21", "cov", "tbl", "9"))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("does not take new links");
+            verify(records, never()).create(any(), anyString(), any(), any());
+        }
+
+        @Test
+        @DisplayName("an unknown tab and an unknown table, with different messages")
+        void refusesUnknownKeys() {
+            stripOffering(coverage());
+
+            assertThatThrownBy(() -> service.link(PROJECT, "requirements", "217", "nope", "tbl", "21"))
+                    .hasMessageContaining("no tab 'nope'");
+            assertThatThrownBy(() -> service.link(PROJECT, "requirements", "217", "cov", "nope", "21"))
+                    .hasMessageContaining("no table 'nope'");
+        }
+
+        @Test
+        @DisplayName("⚠️ a target that is not a record id — because the same value is used to VERIFY")
+        void refusesANonNumericTarget() {
+            stripOffering(coverage());
+
+            // AlmQuery refuses ALM's own grammar characters rather than inventing an escaping
+            // scheme, so a target carrying one would make the identity query unanswerable and turn
+            // a knowable outcome back into UNKNOWN. Refusing here says which value was wrong.
+            assertThatThrownBy(() -> service.link(PROJECT, "requirements", "217", "cov", "tbl", "21;x"))
+                    .hasMessageContaining("must be a record id");
+            verify(records, never()).create(any(), anyString(), any(), any());
+        }
+
+        @Test
+        @DisplayName("linking a record to itself")
+        void refusesASelfLink() {
+            stripOffering(coverage());
+
+            assertThatThrownBy(() -> service.link(PROJECT, "requirements", "217", "cov", "tbl", "217"))
+                    .hasMessageContaining("cannot be linked to itself");
+        }
+
+        @Test
+        @DisplayName("a missing target, before it reaches the strip")
+        void refusesAMissingTarget() {
+            assertThatThrownBy(() -> service.link(PROJECT, "requirements", "217", "cov", "tbl", null))
+                    .hasMessageContaining("targetId is required");
+            assertThatThrownBy(() -> service.link(PROJECT, "requirements", "", "cov", "tbl", "21"))
+                    .hasMessageContaining("id is required");
+        }
+    }
+}

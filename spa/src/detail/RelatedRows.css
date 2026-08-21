@@ -216,3 +216,81 @@
   outline-offset: 2px;
   border-radius: 2px;
 }
+
+/* ---- linking -------------------------------------------------------------------------------
+
+   Link and Unlink sit in the tab that shows the links, not in a menu somewhere else, because the
+   list of what is already linked is the context that makes either action sensible. */
+
+/* Shares .related-drillin's weight on purpose: both are secondary actions on a tab's caption row,
+   and giving Link a heavier treatment would make it compete with the record's own Save. */
+.related-link-add {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding: 2px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-muted);
+  font: 500 var(--text-xs) / 1.6 var(--sans);
+  cursor: pointer;
+}
+
+.related-link-add:hover {
+  border-color: var(--border-strong);
+  background: var(--surface);
+  color: var(--accent);
+}
+
+.related-link-add:focus-visible,
+.related-unlink:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+/* Only the first of the trailing pair pushes off the caption; the second just sits beside it.
+   Two `margin-left: auto` buttons would split the free space and drift apart as the pane widens. */
+.related-link-add ~ .related-drillin {
+  margin-left: var(--space-2);
+}
+
+/* A hairline column: the action is per row and must not compete with the data. */
+.related-unlink-head,
+.related-unlink-cell {
+  width: 1%;
+  padding-right: var(--space-2);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.related-unlink {
+  padding: 0 var(--space-1);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-muted);
+  font: var(--text-xs) / 1.6 var(--sans);
+  /* Held back until the row is under the pointer or the button has focus — fifteen ✕ glyphs down
+     the edge of a table read as a column of data. Focus-within keeps it reachable by keyboard,
+     where there is no hover to trigger. */
+  opacity: 0;
+  cursor: pointer;
+}
+
+.related-table tr:hover .related-unlink,
+.related-unlink:focus-visible,
+.related-unlink-confirm {
+  opacity: 1;
+}
+
+.related-unlink:hover {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+/* The armed state names what will happen and is the only red thing in the table. */
+.related-unlink-confirm {
+  border-color: var(--danger);
+  color: var(--danger);
+  font-weight: 600;
+}

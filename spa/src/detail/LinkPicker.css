@@ -1,0 +1,170 @@
+/* The picker sits INSIDE the tab it links into, above that table's rows — not as a modal.
+
+   The reason is the same one DeleteRecord.css gives for staying in the pane: a modal would cover
+   the list of what is already linked at the exact moment the user is deciding what to link next.
+   Here the existing rows stay on screen underneath, which is also what makes "Already linked"
+   checkable rather than something the user has to take on trust. */
+
+.linkpicker {
+  margin: 0 0 var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+}
+
+.linkpicker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
+
+.linkpicker-title {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-h);
+  text-transform: capitalize;
+}
+
+.linkpicker-close {
+  font: inherit;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.linkpicker-close:hover {
+  color: var(--text-h);
+}
+
+.linkpicker-search {
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+
+.linkpicker-search input {
+  font: inherit;
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-h);
+}
+
+.linkpicker-search button,
+.linkpicker-add {
+  font: inherit;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-h);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.linkpicker-search button:hover:not(:disabled),
+.linkpicker-add:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.linkpicker-add:disabled {
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.linkpicker-note {
+  margin: 0;
+  padding: 0 var(--space-3) var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.linkpicker-error {
+  color: var(--danger);
+}
+
+/* Four tones, matching writeOutcome's own set. `unknown` is deliberately neither success nor
+   error: an ALM 5xx may have committed the row, and colouring it red invites a retry that would
+   duplicate exactly the writes that worked. */
+.linkpicker-outcome {
+  margin: 0 var(--space-3) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+.linkpicker-outcome-success {
+  border-color: var(--success);
+  background: var(--success-bg);
+  color: var(--text-h);
+}
+
+.linkpicker-outcome-error {
+  border-color: var(--danger);
+  background: var(--danger-bg);
+  color: var(--text-h);
+}
+
+.linkpicker-outcome-unknown,
+.linkpicker-outcome-conflict {
+  border-color: var(--warning);
+  background: var(--warning-bg);
+  color: var(--text-h);
+}
+
+.linkpicker-results {
+  max-height: 240px;
+  margin: 0;
+  padding: 0 0 var(--space-2);
+  overflow-y: auto;
+  list-style: none;
+}
+
+.linkpicker-result {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+}
+
+.linkpicker-result:hover {
+  background: var(--surface-sunken);
+}
+
+.linkpicker-result-id {
+  min-width: 4ch;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The name takes whatever is left and truncates, rather than wrapping every row to two lines.
+   A picker is scanned down the left edge; a ragged list of double-height rows is harder to scan
+   than a truncated one, and the full name is in the title attribute. */
+.linkpicker-result-name {
+  overflow: hidden;
+  flex: 1;
+  min-width: 0;
+  color: var(--text-h);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.linkpicker-already {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}

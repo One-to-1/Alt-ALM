@@ -565,11 +565,18 @@ composite client-side operation (create test + coverage link), not a single serv
 reports that had been contradictory since 2013 (HP staff: unsupported; ~2017 community: working;
 ~2022: unsupported again) `[docs-research]` (wave1-03 §4) — **on ALM 26.1, it works.**
 
+⚠️ **On the probed project this POST answers HTTP 500 and commits anyway**, every time
+(`Invalid values in removeCoverage input FRec parameter` on a fresh pair, `Duplicate coverage` on a
+repeat) `[probe]` (probes 38, 39). It is the normal path for coverage here, not a rare fault — any
+client branching only on 2xx is dead code against this deployment.
+
 **Side effect confirmed**: creating one `requirement-coverage` row **automatically creates exactly
 one `test-config-coverage` row** (query it by `first-endpoint-id` = the coverage row's own id — NOT
 by `requirement-id`, which doesn't exist as a filterable field on `test-config-coverages`) `[probe]`.
 `test-config-coverages` itself is fully **documented** (`first-endpoint-id → requirement-coverages
-row`, `second-endpoint-id → test-configs row`) `[docs-research]` (wave1-04 §5).
+row`, `second-endpoint-id → test-configs row`) `[docs-research]` (wave1-04 §5). ✅ **Deleting the
+coverage row removes that side row too** `[probe]` (probe 38) — unlinking coverage leaves no orphan.
+The DELETE itself also answered 500 with the row genuinely gone.
 
 ### 6.3 Traceability (requirement ↔ requirement)
 
@@ -763,9 +770,18 @@ importance to which defect is first vs second") `[docs-research]` (wave1-06 §2)
 `second-endpoint-type":"requirement"` → **HTTP 201**, and here `second-endpoint-status` returned the
 requirement's coverage status ("No Run") and `second-endpoint-name` the requirement's name — confirming
 `defect-links` denormalizes the second endpoint's display fields per `second-endpoint-type` regardless
-of which entity kind it points at `[probe]` (probe4-write-round-1.md §9). Which other
-`second-endpoint-type` values are valid (test? run? test-instance?) is `UNVERIFIED` beyond `defect` and
-`requirement`.
+of which entity kind it points at `[probe]` (probe4-write-round-1.md §9).
+
+⚠️ **`second-endpoint-type` — narrowed 2026-08-21 by probe 38.** Now verified working: `defect`,
+`requirement`, **`test`, `test-set`, `test-config`** (all 201). Still `UNVERIFIED`: `test-instance`,
+`run`, `run-step` — the sandbox has none to point at, and runs cannot be created directly, so the
+settling experiment needs a project that already has them.
+
+⚠️ **A duplicate link is refused with HTTP 500**, in all three link collections and with a different
+message in each (`These entities are already linked.` / `Duplicate coverage` / `These requirements
+are already traced`) `[probe]` (probe 38). No duplicate row is created. Since a 5xx is treated as
+"unknown, verify by query", the verification then finds the row that was already there — correct
+about the end state, slightly overclaiming about this write.
 
 Similar-defects is **OTA-only, no REST resource** (`resource-list.html` explicitly disclaims
 undocumented resources as unsupported) `[docs-research]` (wave1-06 §3).

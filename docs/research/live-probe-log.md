@@ -2245,6 +2245,111 @@ one of them is what every other probe in this log reads.
 
 ---
 
+## Probe 38 - link writes: the derived bodies, six unverified link types, duplicates, and a cascade (2026-08-21)
+
+`scripts/probe/probe-link-writes.py`. P2's linking slice derives a link's create body from
+`customization/entities/{e}/relations/` rather than hardcoding one per entity. Against the captured
+fixtures that derivation reproduces api-ref 6.2/6.3/6.5 exactly - but a body matching a document is
+still only a document, and three of the four questions here could not be answered from one.
+
+### 1. The derived bodies create
+
+| link | body the derivation produced | result |
+|---|---|---|
+| coverage, from a requirement | `requirement-id` + `test-id` + `entity-type=test` | committed |
+| traceability | `from-req-id` + `to-req-id` | **201** |
+| defect link, from a requirement | `second-endpoint-id` + `first-endpoint-id` + `second-endpoint-type=requirement` | **201** |
+
+⚠️ Note the third row. From a *requirement* the open record sits at the **second** endpoint and the
+discriminator describes **it**; from a *defect* it sits at the first and the discriminator describes
+the **far end**. Both spellings created rows. Code treating "first" and "second" as fixed positions
+would be right in one direction and silently wrong in the other.
+
+### 2. Three of api-ref 6.5's six unverified `second-endpoint-type` values now work
+
+api-ref 6.5 said: *"Which other `second-endpoint-type` values are valid (test? run? test-instance?)
+is UNVERIFIED beyond `defect` and `requirement`."* A defect's tab strip offers **nine** link tables,
+so this decided what the SPA may offer.
+
+| type | result |
+|---|---|
+| `test` | **201** |
+| `test-set` | **201** |
+| `test-config` | **201** |
+| `test-instance`, `run`, `run-step` | still **UNVERIFIED** - the sandbox has none, and runs cannot be created directly |
+
+### 3. ⚠️ Duplicate links are refused, and always with HTTP 500
+
+Three collections, three different messages, no duplicate row in any of them:
+
+| collection | on a second identical write |
+|---|---|
+| `req-traces` | 500 `These requirements are already traced` |
+| `requirement-coverages` | 500 `Duplicate coverage` |
+| `defect-links` | 500 `These entities are already linked.` |
+
+⚠️ **This interacts with the 5xx rule.** A 5xx becomes `UNKNOWN`, verification then finds the row
+that was *already there*, and the caller is told the write "appears to have taken effect" - true of
+the link, false of this write. Nothing is corrupted and no duplicate is made, so the fix is in the
+UI: the picker shows an already-linked record as already linked and offers no button.
+
+### 4. Deleting a coverage takes its `test-config-coverage` with it
+
+api-ref 6.2 records that creating one `requirement-coverage` auto-creates exactly one
+`test-config-coverage`. Nothing recorded whether deleting it removes that row. It does - so
+unlinking coverage leaves no orphan.
+
+### ⚠️ 5. Three 5xx-that-committed instances in a single run
+
+The coverage **create** answered `500 Invalid values in removeCoverage input FRec parameter` and the
+row committed (0 -> 1 rows). The coverage **delete** answered **500** and the row was gone (1 -> 0),
+taking its side row with it. This is the strongest live evidence yet for the whole UNKNOWN design,
+and it is not an edge case on this deployment - it is what coverage writes *always* do (see probe 39).
+
+### Smaller findings, each of which cost a run
+
+- **"Test can't be created in the root subject folder"** - a 500. The root test-folder accepts
+  folders but not tests, the same family as probe 27's requirement root sentinel. Create a subfolder.
+- **`detection-date` is not a field on `defect`** (`qccore.unknown-field-name`); the detection date is
+  `creation-time`.
+- ⚠️ **An EMPTY value reads as a MISSING field.** Sending `detected-by: ""` returns
+  `The field 'Detected By' is required.` - which sent the probe looking for a field it was already
+  sending. The empty string came from reading `/rest/is-authenticated` instead of
+  **`/v2/rest/is-authenticated`**: the Core path is XML-only and 406s an `Accept: application/json`.
+- ⚠️ **`probe_state.snapshot` cannot watch link collections.** It reads `id,name,ver-stamp` and a
+  `req-trace` has no `name`, so ALM 404s the whole query (probe 17) and the snapshot marks the
+  collection unreadable. The marker is a one-key dict, so a naive `len()` over it prints
+  **`req-traces=1`** - a plausible count for an unreadable collection. Count link rows explicitly.
+
+---
+
+## Probe 39 - linking end to end through the BFF, and the bug only a live run could find (2026-08-21)
+
+`scripts/probe/probe-link-e2e.py`, against the running BFF in the SPA's own request shapes.
+**15 checks, all passing** - the strip advertises exactly three linkable collections, the link posts
+to `.../links/{tab}/{table}` and appears in the tab with its far end resolved, the unlink deletes the
+join row and leaves the linked record alone, and all five refusals are 400s.
+
+### ⚠️ What it found
+
+**A coverage create through Alt-ALM answers `UNKNOWN` with `verified: true`, every single time** -
+never `COMMITTED`. That is probe 38's 5xx-that-committed, seen from the app's side, and on this
+project it is the *normal* path for coverage rather than a rare one. Two consequences the SPA had
+wrong, both invisible to a unit test because every fixture in the suite said `COMMITTED`:
+
+1. The tab refreshed only on `committed`, so a successful link was written to ALM, **absent from the
+   list on screen**, and offered for linking again - which ALM then refused with another 500.
+   The same bug sat on the unlink path.
+2. The picker locked itself after every successful link, because `mayWriteAgain` is false for
+   `unknown`. That predicate guards a form repeating **one** write; a picker's buttons are N
+   distinct writes to N distinct records, so it was the wrong question. It now locks on an
+   **unresolved** outcome only - `verified` is a known state.
+
+⚠️ The lesson is the same one this log keeps recording: a suite whose fixtures all say `COMMITTED`
+proves the happy path and nothing about the path this deployment actually takes.
+
+---
+
 ## Open items for the next probe round
 
 1. ~~Map `SiteVersion 20.0 (20.00.0.143)` → marketing version~~ **DONE: ALM 26.1** (probe 3).

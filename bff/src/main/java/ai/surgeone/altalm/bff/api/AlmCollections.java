@@ -154,4 +154,28 @@ public final class AlmCollections {
     public static boolean isKnown(String collection) {
         return ENTITY_OF.containsKey(collection) || RELATED_ENTITY_OF.containsKey(collection);
     }
+
+    /**
+     * The link collections a caller may create a row in, and deliberately only these three.
+     *
+     * <p>Each one has a <strong>probe-verified create body</strong> — {@code requirement-coverages}
+     * (api-ref 6.2), {@code req-traces} (6.3), {@code defect-links} (6.5) — and the shape
+     * {@code LinkService} derives from relation metadata reproduces that body exactly, from both
+     * directions of the relation. That agreement is the evidence this list rests on.
+     *
+     * <p>⚠️ <strong>Why an allowlist when the shape is derived.</strong> Several relations that are
+     * not links look identical through this lens: a test set's instances are reached by
+     * {@code cycle-id} and carry a {@code test-id} far end, so the same derivation would happily
+     * offer "link a test into this set". That operation is real, but it is
+     * <em>creating a test instance</em> — Test Lab's job, in P3, needing fields no relation names —
+     * and offering it here would be inventing a create shape, which CLAUDE.md forbids. The
+     * derivation says how to write a link; this list says which rows are links.
+     */
+    private static final java.util.Set<String> LINKABLE = java.util.Set.of(
+            "req-traces", "requirement-coverages", "defect-links");
+
+    /** Whether a row in this collection may be created as a link between two records. */
+    public static boolean isLinkable(String collection) {
+        return LINKABLE.contains(collection);
+    }
 }

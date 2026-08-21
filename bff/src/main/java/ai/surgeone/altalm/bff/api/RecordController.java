@@ -61,10 +61,12 @@ import java.util.Optional;
 public class RecordController {
 
     private final RecordService records;
+    private final LinkService links;
     private final AlmCredentials credentials;
 
-    public RecordController(RecordService records, AlmCredentials credentials) {
+    public RecordController(RecordService records, LinkService links, AlmCredentials credentials) {
         this.records = records;
+        this.links = links;
         this.credentials = credentials;
     }
 
@@ -137,6 +139,29 @@ public class RecordController {
         WriteDto.WriteResponse response = records.comment(resolve(project), collection, id, author,
                 request.comment(), Optional.ofNullable(request.expectedThread()));
         return respond(response, HttpStatus.OK);
+    }
+
+    /**
+     * Links this record to another one, through a table of one of its related tabs.
+     *
+     * <p>The route names a <strong>tab and table</strong> rather than a link collection, and that is
+     * the security shape rather than a convenience: the collection and the two field names come back
+     * from the same metadata that built the strip, so the only links creatable here are the ones the
+     * client was shown. See {@link LinkService}.
+     *
+     * <p>Removing a link needs no route of its own — a link row has an id, so it is
+     * {@link #delete} on the link collection.
+     */
+    @PostMapping("/{collection}/{id}/links/{tabKey}/{tableKey}")
+    public ResponseEntity<WriteDto.WriteResponse> link(@PathVariable String collection,
+                                                       @PathVariable String id,
+                                                       @PathVariable String tabKey,
+                                                       @PathVariable String tableKey,
+                                                       @RequestParam(required = false) String project,
+                                                       @RequestBody WriteDto.LinkRequest request) {
+        WriteDto.WriteResponse response = links.link(resolve(project), collection, id, tabKey,
+                tableKey, request == null ? null : request.targetId());
+        return respond(response, HttpStatus.CREATED);
     }
 
     /**

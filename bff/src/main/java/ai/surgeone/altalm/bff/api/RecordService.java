@@ -91,20 +91,49 @@ public class RecordService {
 
     // ==========================================================================================
 
-    /** Creates one record. */
+    /**
+     * Creates one record, identified for verification by the name it was given.
+     *
+     * <p>The identifying question for a create is "does a row with the name we sent exist now?",
+     * which is only answerable when a name was sent and matches exactly one row.
+     */
     public WriteDto.WriteResponse create(AlmProjectRef project, String collection,
                                          Map<String, List<String>> fields) {
+        String name = firstOf(fields, "name");
+        Map<String, String> identity = name == null || name.isBlank()
+                ? Map.of()
+                : Map.of("name", name);
+        return create(project, collection, fields, identity);
+    }
+
+    /**
+     * Creates one record, told how to recognise it afterwards.
+     *
+     * <p>⚠️ The overload exists because <strong>a nameless create is not an unverifiable one</strong>.
+     * A link row carries no name, so the name rule leaves every {@code UNKNOWN} link create
+     * unresolved and serves it as a 502 saying "we cannot tell" — for a row whose identity is
+     * completely known: it is the one joining these two records. A caller that knows which fields
+     * identify its write says so here and gets a real answer instead.
+     *
+     * @param identity fields whose combination selects exactly the row this create would produce.
+     *                 Empty means "no verification is possible", which correctly leaves an
+     *                 {@code UNKNOWN} write unresolved rather than claiming a check that never ran.
+     *                 <p>⚠️ Matching <em>several</em> rows is treated as no answer, not as success.
+     *                 If ALM permits a duplicate link, a second create finds two rows and the
+     *                 outcome stays {@code UNKNOWN} — the honest result, since neither row can be
+     *                 shown to be this write's
+     */
+    public WriteDto.WriteResponse create(AlmProjectRef project, String collection,
+                                         Map<String, List<String>> fields,
+                                         Map<String, String> identity) {
         checkWritable(project);
         String entity = writableEntityOf(collection);
         validator.check(project, entity, fields);
 
         AlmWriteResult result = writes.create(project, collection, bodyOf(entity, fields));
 
-        // The identifying question for a create: does a row with the name we sent exist now? Only
-        // answerable when a name was sent and matches exactly one row — see the class javadoc.
-        String name = firstOf(fields, "name");
-        if (result.needsVerification() && name != null && !name.isBlank()) {
-            result = writes.verify(result, () -> singleIdWhere(project, collection, "name", name));
+        if (result.needsVerification() && identity != null && !identity.isEmpty()) {
+            result = writes.verify(result, () -> singleIdWhere(project, collection, identity));
         }
         return WriteDto.WriteResponse.of(result, detailFor(result, "create"));
     }
@@ -310,17 +339,29 @@ public class RecordService {
     }
 
     /**
-     * The id of the one row matching a field, or empty when zero or several match.
+     * The id of the one row matching every filter, or empty when zero or several match.
      *
      * <p>Several is deliberately empty rather than "the first": names are not unique, and a verify
-     * that picks arbitrarily would attach a stranger's id to the caller's write.
+     * that picks arbitrarily would attach a stranger's id to the caller's write. The same rule is
+     * what makes a duplicate link report {@code UNKNOWN} instead of a confident id.
      */
-    private Optional<String> singleIdWhere(AlmProjectRef project, String collection, String field,
-                                           String value) {
+    private Optional<String> singleIdWhere(AlmProjectRef project, String collection,
+                                           Map<String, String> filters) {
         AlmEntityPage page;
         try {
+            AlmQuery query = AlmQuery.none();
+            for (Map.Entry<String, String> filter : filters.entrySet()) {
+                query = query.filter(filter.getKey(), filter.getValue());
+            }
+            List<String> fields = new ArrayList<>();
+            fields.add("id");
+            filters.keySet().forEach(f -> {
+                if (!fields.contains(f)) {
+                    fields.add(f);
+                }
+            });
             page = reads.page(project, collection,
-                    AlmQuery.none().filter(field, value).fields("id", field).pageSize(2));
+                    query.fields(fields.toArray(String[]::new)).pageSize(2));
         } catch (UnsupportedOperationException e) {
             // AlmQuery refuses values containing ALM's own grammar characters (; [ ] }) rather than
             // inventing an escaping scheme the server does not document. An unverifiable name is a

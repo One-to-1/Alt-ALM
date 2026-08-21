@@ -61,6 +61,17 @@ public final class WriteDto {
     }
 
     /** One validation problem, as the SPA sees it. */
+    /**
+     * Linking the open record to another one.
+     *
+     * <p>Carries only the far end. Which fields that becomes is derived from relation metadata by
+     * {@link LinkService} — a caller naming them would be asserting that this project stores
+     * coverage in {@code requirement-id}/{@code test-id}, which is exactly the hardcoding ADR 0005
+     * exists to prevent.
+     */
+    public record LinkRequest(String targetId) {
+    }
+
     public record Problem(String field, String code, String detail) {
 
         static Problem of(AlmWriteValidator.Problem p) {

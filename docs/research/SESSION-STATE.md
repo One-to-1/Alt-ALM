@@ -1,4 +1,4 @@
-# Session State — updated 2026-08-19 (**P1 COMPLETE**; P2 has CRUD endpoints and a validation layer)
+# Session State — updated 2026-08-21 (**P1 COMPLETE**; P2 has CRUD, comments, choices, attachment reads and linking)
 
 Working state, written immediately before a context compact so the continuation loses nothing.
 Original kickoff: [docs/prompts/fable-5-research-and-plan.md](../prompts/fable-5-research-and-plan.md).
@@ -850,6 +850,69 @@ line was never probe-verified.
 affordances~~ — all landed. **CRUD is complete in the SPA and verified live end to end (probe 32).**
 ~~multi-value editing~~ — done, see below. Remaining: **attachments**, which need the hand-built
 multipart body and are their own slice rather than a field on an existing one.
+
+### Linking is in — coverage, traceability and defect links (2026-08-21)
+
+Four matrix rows (#12, #15, #16, #122) in one slice, because they are one mechanism. A "Link…"
+button on the tab that shows the links, a name-search picker, and a two-click unlink per row.
+
+**The write shape is derived, and that is the whole design.** The relation that makes a table
+navigable already names the column holding the open record's id, the column holding the far end's,
+and the type discriminator. `TabService.linkShapeOf` turns those into a `TabDto.Link`; the SPA posts
+`{targetId}` to `POST /api/records/{collection}/{id}/links/{tabKey}/{tableKey}` and never sees a
+field name. No per-entity case exists anywhere in the path.
+
+Checked two ways rather than trusted: against the captured fixtures it reproduces api-ref
+6.2/6.3/6.5's probe-verified bodies exactly, and probe 38 created rows with it live.
+
+⚠️ **Three things that look like details and are not:**
+
+- **One relation, the navigable one.** `TabService` deliberately *queries* through the broadest
+  relation in a group — for coverage that one drops `entity-type[test]` on purpose. A create body
+  assembled from the query relation's clauses plus another relation's target column describes
+  nothing ALM knows.
+- **"First" and "second" endpoint are not fixed positions.** From a requirement, a defect link
+  stores the requirement at `second-endpoint-id` with the discriminator describing *it*; from a
+  defect, at `first-endpoint-id` with the discriminator describing the *far* end. Both derivations
+  created rows in probe 38. Reading them as positions is right in one direction and silently wrong
+  in the other.
+- **Derivation is not authorisation.** `AlmCollections.isLinkable` allowlists three collections. A
+  test set's instances are reached by an id and carry a `test-id` far end, so the same derivation
+  would happily offer "link a test into this set" — a real operation, but it is *creating a test
+  instance*, which is P3's job and needs fields no relation names.
+
+**Unlinking has no endpoint of its own.** A link row has an id, so it is `DELETE
+/api/records/{link-collection}/{row-id}`. ⚠️ The row id and the far-end id sit next to each other in
+the same object and only one of them is right: deleting `tests/21` instead of
+`requirement-coverages/3` deletes the test. A component test asserts the URL directly.
+
+### ⚠️ The bug probe 39 found, and why no unit test could have
+
+**A coverage write on this project answers 5xx and commits — every time.** Alt-ALM correctly reports
+`UNKNOWN` with `verified: true` and never `COMMITTED`. Every fixture in the SPA suite said
+`COMMITTED`, so both halves of the UI branched on it and both were wrong on the normal path:
+
+1. The tab refreshed only on `committed` — so a successful link was in ALM, **missing from the list
+   that had just refreshed**, and offered for linking again, which ALM refused with another 500.
+   The unlink path had the same bug.
+2. The picker locked after every successful link, because `mayWriteAgain` is false for `unknown`.
+
+The second one is worth keeping as a distinction, not just a fix. `mayWriteAgain` guards a form that
+repeats **one** write — press again and you re-send what may already have landed. A picker's buttons
+are **N distinct writes to N distinct records**, so an outcome for one says nothing about the next.
+It was the wrong question, and the answer to the right one is: lock on an outcome nobody can
+resolve, and `verified` is not one. ⚠️ **`mayWriteAgain` itself was left alone** — the shared
+predicate still says what it always said, and `writeOutcome.test.ts` still pins it.
+
+⚠️ **A duplicate link is refused with HTTP 500** (probe 38, all three collections). Our rule maps
+that to `unknown`, verification finds the row that was already there, and the user is told the write
+"appears to have taken effect" — true of the link, false of this write. The picker shows an
+already-linked record as already linked and offers no button, which avoids the claim rather than
+papering over it.
+
+**A smaller find, from a test:** the unlink button's accessible name was the ✕ glyph — the same
+meaningless name on every row. Caught by a component test asking for the button the way a screen
+reader would, not by reading the JSX.
 
 ### ⚠️ Probes no longer delete what they create (user, 2026-08-20)
 

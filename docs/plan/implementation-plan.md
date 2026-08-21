@@ -347,6 +347,12 @@ UX).
   per link — never POST that side table directly, `api-ref §6.2`); `req-traces` (`api-ref §6.3`);
   `defect-links` (`second-endpoint-type` confirmed only for `defect`/`requirement` — do not assume
   other target types work, `api-ref §6.5`).
+- ✅ **DONE (2026-08-21) — linking (#12, #15, #16, #122).** `LinkService` +
+  `POST /api/records/{collection}/{id}/links/{tabKey}/{tableKey}`, `LinkPicker` and a per-row unlink
+  in the SPA. ⚠️ **The create body is derived from relation metadata, not hardcoded per entity** —
+  see `SESSION-STATE.md` for the three traps in that derivation, and probes 38/39 for the live
+  verification. `requirement-coverages` still auto-creates one `test-config-coverage` row, and probe
+  38 confirms deleting the coverage removes it, so unlinking leaves no orphan.
 - Attachments: octet-stream+`Slug` upload (`ref-subtype=0` only) and a basic multipart client
   (full `ref-subtype=1` embed flow deferred to P5, but multipart must be integration-tested against
   the real server now per D2's named risk).

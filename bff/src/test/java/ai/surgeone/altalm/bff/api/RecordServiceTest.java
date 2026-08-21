@@ -76,6 +76,14 @@ class RecordServiceTest {
                 descriptor("type-id", AlmFieldType.NUMBER),
                 descriptor("ver-stamp", AlmFieldType.NUMBER)));
 
+        // A link entity, for the nameless-create cases below. Real metadata over a real validator
+        // means those tests also prove a link body is validated like any other write rather than
+        // slipping past on a shape nobody described.
+        when(metadata.fields(any(), eq("req-trace"))).thenReturn(List.of(
+                descriptor("id", AlmFieldType.NUMBER),
+                descriptor("from-req-id", AlmFieldType.NUMBER),
+                descriptor("to-req-id", AlmFieldType.NUMBER)));
+
         // A REAL validator over mocked metadata, not a mocked validator. The question "does this
         // endpoint actually validate?" is one of the things worth asserting, and a mock would
         // answer it by construction.
@@ -221,6 +229,36 @@ class RecordServiceTest {
 
             // Names are not unique in ALM. Returning the first match would attach a stranger's id
             // to the caller's write, and the caller would stop looking.
+            assertThat(capturedFinder().get()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("⚠️ a NAMELESS create with an identity is verified anyway — the link case")
+        void identifiedCreateIsVerifiedWithoutAName() {
+            serverHas(Map.of("id", "3", "from-req-id", "217", "to-req-id", "218"));
+
+            service.create(SANDBOX, "req-traces",
+                    body("from-req-id", "217", "to-req-id", "218"),
+                    Map.of("from-req-id", "217", "to-req-id", "218"));
+
+            // A link row has no name, so the name rule leaves every UNKNOWN link create unresolved
+            // and serves it as 502 "we cannot tell" — for a row whose identity is complete. Probe 38
+            // hit exactly this: the derived coverage body answered 500 and the row committed.
+            assertThat(capturedFinder().get()).contains("3");
+        }
+
+        @Test
+        @DisplayName("an identity matching two rows resolves nothing, like an ambiguous name")
+        void ambiguousIdentityIsNotResolved() {
+            serverHasTwoRowsNamed("irrelevant");
+
+            service.create(SANDBOX, "req-traces",
+                    body("from-req-id", "217", "to-req-id", "218"),
+                    Map.of("from-req-id", "217", "to-req-id", "218"));
+
+            // ALM refuses duplicate links (probe 38, with a 500 in all three collections), so two
+            // matches should not happen — which is exactly why answering "nothing" is right if it
+            // ever does. A guess here would report a stranger's row as the caller's write.
             assertThat(capturedFinder().get()).isEmpty();
         }
 
