@@ -18,10 +18,9 @@ import java.util.Optional;
  * Reads attachments — the list, and the bytes. <strong>Reads only</strong>, for the same reason
  * {@link AlmEntityClient} is: one API key reaches nine projects and eight of them are other teams'.
  *
- * <p>Writing an attachment is a different problem and deliberately not solved here. It needs a
- * hand-built multipart body whose construction is client-stack dependent — PowerShell 7's
- * {@code -Form} produced a body this server rejects — so {@code RecordService} refuses
- * {@code attachments} as a writable collection rather than offering an endpoint that fails.
+ * <p>Writing one is {@code AlmWriteClient.upload}'s job, not this class's: every write goes through
+ * the write client (see {@code ApiIsReadOnlyTest}), and an upload's hand-built multipart body is one
+ * of the hazards it exists to hold in one place (probes 6 and 40).
  *
  * <h2>⚠️ The trap this class exists to contain</h2>
  *

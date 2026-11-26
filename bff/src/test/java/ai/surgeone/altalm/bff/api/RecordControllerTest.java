@@ -73,6 +73,9 @@ class RecordControllerTest {
     @MockitoBean
     private LinkService links;
 
+    @MockitoBean
+    private AttachmentService attachments;
+
     private static WriteDto.WriteResponse committed(String id) {
         return new WriteDto.WriteResponse("COMMITTED", id, false, false, "", "committed", List.of());
     }
@@ -490,4 +493,48 @@ class RecordControllerTest {
         }
     }
 
+    @Nested
+    @DisplayName("attachments")
+    class Attachments {
+
+        @Test
+        @DisplayName("an upload passes the browser's filename and bytes through, 201 on commit")
+        void upload() throws Exception {
+            when(attachments.upload(any(), eq("requirements"), eq("7"), eq("report.pdf"), any()))
+                    .thenReturn(committed("9"));
+
+            mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                            .multipart("/api/records/requirements/7/attachments")
+                            .file(new org.springframework.mock.web.MockMultipartFile(
+                                    "file", "report.pdf", "application/pdf", new byte[]{1, 2})))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.id").value("9"));
+        }
+
+        @Test
+        @DisplayName("an unresolved UNKNOWN upload is 502 with the outcome in the body")
+        void unknownUpload() throws Exception {
+            when(attachments.upload(any(), any(), any(), any(), any())).thenReturn(
+                    new WriteDto.WriteResponse("UNKNOWN", null, false, false, "", "unresolved",
+                            List.of()));
+
+            mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                            .multipart("/api/records/requirements/7/attachments")
+                            .file(new org.springframework.mock.web.MockMultipartFile(
+                                    "file", "a.txt", "text/plain", new byte[]{1})))
+                    .andExpect(status().isBadGateway())
+                    .andExpect(jsonPath("$.outcome").value("UNKNOWN"));
+        }
+
+        @Test
+        @DisplayName("detach routes the attachment id, not the record id, to the delete")
+        void detach() throws Exception {
+            when(attachments.delete(any(), eq("requirements"), eq("7"), eq("12")))
+                    .thenReturn(committed("12"));
+
+            mvc.perform(delete("/api/records/requirements/7/attachments/12"))
+                    .andExpect(status().isOk());
+            verify(records, never()).delete(any(), any(), any());
+        }
+    }
 }

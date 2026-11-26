@@ -442,4 +442,139 @@ class AlmWriteClientTest {
             assertThat(after).isEqualTo(committed);
         }
     }
+
+    @Nested
+    @DisplayName("attachments: the multipart body probes 6 and 40 settled")
+    class Attachments {
+
+        private static final String ATTACHMENTS = REQUIREMENTS + "/7/attachments";
+
+        private static String uploaded(String id, String name) {
+            return "{\"Fields\":[{\"Name\":\"id\",\"values\":[{\"value\":\"" + id + "\"}]},"
+                    + "{\"Name\":\"name\",\"values\":[{\"value\":\"" + name + "\"}]}],"
+                    + "\"Type\":\"attachment\"}";
+        }
+
+        private static String bodyOf(org.springframework.http.client.ClientHttpRequest request)
+                throws java.io.IOException {
+            return ((org.springframework.mock.http.client.MockClientHttpRequest) request)
+                    .getBodyAsString(java.nio.charset.StandardCharsets.UTF_8);
+        }
+
+        @Test
+        @DisplayName("filename part first, file part LAST, same name on both, no override flag")
+        void multipartShape() {
+            server.expect(requestTo(ATTACHMENTS))
+                    .andExpect(method(HttpMethod.POST))
+                    .andExpect(header("X-XSRF-TOKEN", "xsrf-token-123"))
+                    .andExpect(request -> {
+                        assertThat(request.getHeaders().getContentType().toString())
+                                .startsWith("multipart/form-data;boundary=");
+                        String body = bodyOf(request);
+                        int formPart = body.indexOf("name=\"filename\"\r\n\r\nrésumé #1.txt\r\n");
+                        int filePart = body.indexOf(
+                                "name=\"file\"; filename=\"résumé #1.txt\"\r\n");
+                        assertThat(formPart).isPositive();
+                        assertThat(filePart).isGreaterThan(formPart);
+                        assertThat(body).contains("hello bytes");
+                        assertThat(body.indexOf("hello bytes")).isGreaterThan(filePart);
+                        // With it, ALM overwrites a same-named file in place (probe 40).
+                        assertThat(body).doesNotContain("override-existing-attachment");
+                    })
+                    .andRespond(withStatus(HttpStatus.CREATED).contentType(MediaType.APPLICATION_JSON)
+                            .body(uploaded("9", "résumé #1.txt")));
+
+            AlmWriteClient.UploadResult result = client().upload(SANDBOX, "requirements", "7",
+                    "résumé #1.txt", "hello bytes".getBytes());
+
+            server.verify();
+            assertThat(result.result().outcome()).isEqualTo(AlmWriteOutcome.COMMITTED);
+            assertThat(result.result().id()).contains("9");
+            assertThat(result.storedName()).contains("résumé #1.txt");
+        }
+
+        @Test
+        @DisplayName("the stored name is ALM's, not ours - a duplicate comes back renamed")
+        void reportsTheNameAlmStored() {
+            server.expect(requestTo(ATTACHMENTS))
+                    .andRespond(withStatus(HttpStatus.CREATED).contentType(MediaType.APPLICATION_JSON)
+                            .body(uploaded("11", "a1.txt")));
+
+            AlmWriteClient.UploadResult result =
+                    client().upload(SANDBOX, "requirements", "7", "a.txt", new byte[]{1});
+
+            assertThat(result.storedName()).contains("a1.txt");
+        }
+
+        @Test
+        @DisplayName("a 5xx upload is UNKNOWN, with no stored name claimed")
+        void serverErrorIsUnknown() {
+            server.expect(requestTo(ATTACHMENTS))
+                    .andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .body(qcError("qccore.general-error", "boom")));
+
+            AlmWriteClient.UploadResult result =
+                    client().upload(SANDBOX, "requirements", "7", "a.txt", new byte[]{1});
+
+            assertThat(result.result().outcome()).isEqualTo(AlmWriteOutcome.UNKNOWN);
+            assertThat(result.storedName()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("an empty file is refused before any I/O - ALM answers it with a misleading 404")
+        void emptyFileRefused() {
+            assertThatThrownBy(() -> client().upload(SANDBOX, "requirements", "7", "a.txt",
+                    new byte[0]))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("empty");
+            server.verify();
+            assertThat(borrows).hasValue(0);
+        }
+
+        @Test
+        @DisplayName("a name that could break the multipart header is refused, not sent")
+        void headerBreakingNameRefused() {
+            for (String name : new String[]{"a\r\nX-Evil: 1.txt", "he said \"hi\".txt",
+                    "back\\slash.txt", " "}) {
+                assertThatThrownBy(() -> client().upload(SANDBOX, "requirements", "7", name,
+                        new byte[]{1}))
+                        .as(name)
+                        .isInstanceOf(IllegalArgumentException.class);
+            }
+            server.verify();
+            assertThat(borrows).hasValue(0);
+        }
+
+        @Test
+        @DisplayName("an upload to another team's project is denied before any I/O")
+        void foreignProjectDenied() {
+            assertThatThrownBy(() -> client().upload(SOMEONE_ELSES, "requirements", "7", "a.txt",
+                    new byte[]{1}))
+                    .isInstanceOf(AlmAccessPolicy.AccessDeniedException.class);
+            assertThat(borrows).hasValue(0);
+        }
+
+        @Test
+        @DisplayName("delete addresses the attachment by id, never by name")
+        void deleteById() {
+            server.expect(requestTo(ATTACHMENTS + "/12?by-id=true"))
+                    .andExpect(method(HttpMethod.DELETE))
+                    .andExpect(header("X-XSRF-TOKEN", "xsrf-token-123"))
+                    .andRespond(withSuccess("{\"Fields\":[]}", MediaType.APPLICATION_JSON));
+
+            AlmWriteResult result = client().deleteAttachment(SANDBOX, "requirements", "7", "12");
+
+            server.verify();
+            assertThat(result.outcome()).isEqualTo(AlmWriteOutcome.COMMITTED);
+        }
+
+        @Test
+        @DisplayName("a file containing the boundary is refused rather than split by the server")
+        void boundaryCollision() {
+            assertThatThrownBy(() -> AlmWriteClient.multipart("XYZ", "a.txt",
+                    "before--XYZafter".getBytes()))
+                    .isInstanceOf(IllegalStateException.class);
+        }
+    }
 }

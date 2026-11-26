@@ -14,9 +14,11 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.net.URI;
 import java.net.URLEncoder;
+import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * The one place Alt-ALM writes to ALM. Every hazard probing found lives here rather than at a call
@@ -114,6 +116,85 @@ public final class AlmWriteClient {
     }
 
     /**
+     * What an upload did: the write outcome, and the name ALM actually stored the file under.
+     *
+     * <p>⚠️ {@code storedName} is not decoration. Probe 40: a second upload of {@code a.txt} to the
+     * same record answers <strong>201</strong> and stores the file as {@code a1.txt} — the name the
+     * caller sent is not necessarily the name that exists. It is empty unless ALM said so in a
+     * committed response.
+     */
+    public record UploadResult(AlmWriteResult result, Optional<String> storedName) {
+    }
+
+    /**
+     * Attaches one file to one record: {@code POST {collection}/{id}/attachments}, multipart.
+     *
+     * <p>The body is built by hand, and each detail of it is a probe finding rather than a style:
+     *
+     * <ul>
+     *   <li><strong>The {@code file} part is last</strong> (probe 6). PowerShell 7's {@code -Form}
+     *       produced a body this server rejects; a library's part ordering is not something to
+     *       depend on.
+     *   <li><strong>The {@code filename} form part is what ALM stores</strong> (probe 40). Given a
+     *       different name on the file part's own {@code Content-Disposition}, the form part wins;
+     *       without a form part at all, ALM answers <strong>500</strong> "File name and content
+     *       should be supplied". Both carry the same name here so the question never arises.
+     *   <li>⚠️ <strong>{@code override-existing-attachment} is never sent.</strong> With it, a
+     *       duplicate name <em>replaces the existing file's bytes in place</em>, under the same id,
+     *       and answers 201 (probe 40) — another user's attachment silently overwritten. Without it
+     *       ALM renames ({@code a.txt} → {@code a1.txt}), which loses nothing.
+     *   <li>⚠️ <strong>An empty file is refused here.</strong> ALM answers a 0-byte upload with
+     *       <strong>404</strong> {@code entity-not-found} naming an attachment id that does not
+     *       exist (probe 40) — accurate about nothing, and indistinguishable from a deleted parent.
+     * </ul>
+     *
+     * <p>A 5xx is {@code UNKNOWN} exactly as for any other write: the caller holds what identifies
+     * the file (which ids existed before, and the size it sent) and resolves it with {@link #verify}.
+     *
+     * @param fileName the name to store. Refused if it could break out of a multipart header
+     *                 (control characters, {@code "} or a backslash) — clean it before calling
+     * @throws IllegalArgumentException for an empty file or an unsafe name; nothing is sent
+     */
+    public UploadResult upload(AlmProjectRef project, String collection, String id,
+                               String fileName, byte[] content) {
+        policy.checkMethod("POST", project);
+        requireId(id);
+        if (content == null || content.length == 0) {
+            throw new IllegalArgumentException(
+                    "the file is empty — ALM cannot store a 0-byte attachment");
+        }
+        requireHeaderSafeName(fileName);
+
+        String boundary = "AltAlm" + UUID.randomUUID().toString().replace("-", "");
+        byte[] body = multipart(boundary, fileName, content);
+        Attempt attempt = attempt("POST", recordUrl(project, collection, id) + "/attachments",
+                MediaType.parseMediaType("multipart/form-data; boundary=" + boundary), body);
+
+        AlmWriteResult result = attempt.toResult(false);
+        Optional<String> stored = result.outcome() == AlmWriteOutcome.COMMITTED
+                ? fieldOf(attempt.body(), "name")
+                : Optional.empty();
+        return new UploadResult(result, stored);
+    }
+
+    /**
+     * Removes one attachment: {@code DELETE {collection}/{id}/attachments/{attachmentId}?by-id=true}.
+     *
+     * <p>By id, never by name — names collide, and ALM's own renaming (probe 40) means the name a
+     * caller remembers may not be the one stored. A second delete of the same id is a clean
+     * <strong>404</strong>, so a retry after an {@code UNKNOWN} cannot remove a different file.
+     */
+    public AlmWriteResult deleteAttachment(AlmProjectRef project, String collection, String id,
+                                           String attachmentId) {
+        policy.checkMethod("DELETE", project);
+        requireId(id);
+        requireId(attachmentId);
+        String url = recordUrl(project, collection, id) + "/attachments/"
+                + URLEncoder.encode(attachmentId, StandardCharsets.UTF_8) + "?by-id=true";
+        return attempt("DELETE", url, null, null).toResult(false);
+    }
+
+    /**
      * Resolves an {@code UNKNOWN} write by asking whether the row is actually there.
      *
      * <p>This is the other half of {@link AlmWriteOutcome#UNKNOWN} and the reason it is safe to
@@ -165,6 +246,13 @@ public final class AlmWriteClient {
     }
 
     private Attempt attempt(String method, String url, AlmEntityBody body) {
+        return body == null
+                ? attempt(method, url, null, null)
+                : attempt(method, url, MediaType.APPLICATION_JSON, body.toJson());
+    }
+
+    /** One request. {@code payload} is a JSON string or raw bytes; null sends no body. */
+    private Attempt attempt(String method, String url, MediaType contentType, Object payload) {
         AlmSession session;
         try {
             session = pool.borrow(borrowTimeout);
@@ -182,8 +270,8 @@ public final class AlmWriteClient {
                     // A wrong or absent Accept returns a branded HTML error page rather than JSON.
                     .accept(MediaType.APPLICATION_JSON);
 
-            if (body != null) {
-                spec = spec.contentType(MediaType.APPLICATION_JSON).body(body.toJson());
+            if (payload != null) {
+                spec = spec.contentType(contentType).body(payload);
             }
 
             ResponseEntity<String> response = spec.retrieve()
@@ -214,7 +302,7 @@ public final class AlmWriteClient {
         AlmWriteResult toResult(boolean retried) {
             AlmWriteOutcome result = outcome();
             if (result == AlmWriteOutcome.COMMITTED) {
-                return AlmWriteResult.committed(idOf(body).orElse(null), retried);
+                return AlmWriteResult.committed(fieldOf(body, "id").orElse(null), retried);
             }
             String errorId = jsonText(body, "Id");
             String errorTitle = jsonText(body, "Title");
@@ -225,13 +313,14 @@ public final class AlmWriteClient {
     }
 
     /**
-     * Pulls {@code id} out of a written entity's response.
+     * Pulls one field ({@code id}, or an upload's stored {@code name}) out of a written entity's
+     * response.
      *
      * <p>A DELETE returns no entity, and a write's response is a single entity rather than the
      * {@code entities[]} envelope reads use — hence a small dedicated reader rather than
      * {@code AlmEntityParser}, which is built for pages and would reject this shape.
      */
-    private static Optional<String> idOf(String responseBody) {
+    private static Optional<String> fieldOf(String responseBody, String name) {
         if (responseBody == null || responseBody.isBlank()) {
             return Optional.empty();
         }
@@ -244,7 +333,7 @@ public final class AlmWriteClient {
             return Optional.empty();
         }
         for (JsonNode field : root.path("Fields")) {
-            if ("id".equals(field.path("Name").asString(""))) {
+            if (name.equals(field.path("Name").asString(""))) {
                 JsonNode value = field.path("values").path(0).path("value");
                 String id = value.asString("");
                 return id.isBlank() ? Optional.empty() : Optional.of(id);
@@ -293,6 +382,69 @@ public final class AlmWriteClient {
     private String recordUrl(AlmProjectRef project, String collection, String id) {
         return collectionUrl(project, collection)
                 + "/" + URLEncoder.encode(id, StandardCharsets.UTF_8);
+    }
+
+    /**
+     * The multipart body, byte for byte: the {@code filename} form part, then the {@code file} part
+     * <strong>last</strong> (probe 6). CRLF throughout; names written as UTF-8, which is what
+     * round-tripped non-ASCII names exactly in probe 40.
+     *
+     * <p>The part's own {@code Content-Type} is {@code application/octet-stream} whatever the file
+     * is: the browser's claim about it is not evidence, and ALM derives the type it reports from the
+     * file extension anyway (probe 35).
+     */
+    static byte[] multipart(String boundary, String fileName, byte[] content) {
+        byte[] marker = ("--" + boundary).getBytes(StandardCharsets.US_ASCII);
+        if (indexOf(content, marker) >= 0) {
+            // A random 128-bit boundary inside the file will not happen by accident, and if it did
+            // the server would split the file at it. Refusing costs nothing.
+            throw new IllegalStateException("multipart boundary collides with the file content");
+        }
+        String crlf = "\r\n";
+        String head = "--" + boundary + crlf
+                + "Content-Disposition: form-data; name=\"filename\"" + crlf + crlf
+                + fileName + crlf
+                + "--" + boundary + crlf
+                + "Content-Disposition: form-data; name=\"file\"; filename=\"" + fileName + "\""
+                + crlf
+                + "Content-Type: application/octet-stream" + crlf + crlf;
+        String tail = crlf + "--" + boundary + "--" + crlf;
+
+        ByteArrayOutputStream out = new ByteArrayOutputStream(content.length + 512);
+        out.writeBytes(head.getBytes(StandardCharsets.UTF_8));
+        out.writeBytes(content);
+        out.writeBytes(tail.getBytes(StandardCharsets.UTF_8));
+        return out.toByteArray();
+    }
+
+    private static int indexOf(byte[] haystack, byte[] needle) {
+        outer:
+        for (int i = 0; i <= haystack.length - needle.length; i++) {
+            for (int j = 0; j < needle.length; j++) {
+                if (haystack[i + j] != needle[j]) {
+                    continue outer;
+                }
+            }
+            return i;
+        }
+        return -1;
+    }
+
+    /**
+     * Refuses a name that could end the quoted string or the header line it is written into.
+     *
+     * <p>A last line, not the cleaning step: the caller is expected to have replaced these already,
+     * and to tell the user it did. Refusing here rather than silently rewriting keeps the name this
+     * class sends and the name the caller reports the same name.
+     */
+    private static void requireHeaderSafeName(String fileName) {
+        if (fileName == null || fileName.isBlank()) {
+            throw new IllegalArgumentException("a file name is required");
+        }
+        if (fileName.chars().anyMatch(c -> c < 0x20 || c == 0x7F || c == '"' || c == '\\')) {
+            throw new IllegalArgumentException(
+                    "the file name contains a control character, quote or backslash");
+        }
     }
 
     private static void requireId(String id) {

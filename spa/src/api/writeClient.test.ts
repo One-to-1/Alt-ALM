@@ -152,7 +152,7 @@ describe('the ordinary outcomes', () => {
 
     const result: WriteResult = await createRecord(PROJECT, 'requirements', { name: 'x' })
 
-    expect(result).toEqual({ kind: 'committed', id: '7001', retried: false })
+    expect(result).toEqual({ kind: 'committed', id: '7001', retried: false, detail: 'committed' })
   })
 
   it('surfaces `retried`, which means this project’s metadata lied about a field', async () => {

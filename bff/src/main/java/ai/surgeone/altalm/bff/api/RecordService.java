@@ -44,9 +44,8 @@ public class RecordService {
      * Collections this API will write. A subset of {@link AlmCollections}'s read allowlist, and
      * narrower for reasons rather than caution.
      *
-     * <p>{@code attachments} is absent because an attachment is not a JSON entity: it needs a
-     * hand-built multipart body with {@code ref-subtype=1}, whose construction is client-stack
-     * dependent (PS7's {@code -Form} produced a body this server rejects). {@code runs} is absent
+     * <p>{@code attachments} is absent because an attachment is not a JSON entity: it is written
+     * through its own multipart routes, by {@code AttachmentService}. {@code runs} is absent
      * because runs <strong>cannot be created directly</strong> — {@code POST runs} fails
      * definitively, and the only working route is a status {@code PUT} on a test-instance that makes
      * the server synthesize a {@code Fast_Run}. Offering either here would be an endpoint that
@@ -250,7 +249,7 @@ public class RecordService {
         if (!WRITABLE_COLLECTIONS.contains(collection)) {
             throw new IllegalArgumentException(
                     "'" + collection + "' is readable but not writable through this API — "
-                            + "attachments need a multipart body and runs cannot be created "
+                            + "attachments have their own upload route and runs cannot be created "
                             + "directly (a status PUT on a test-instance makes ALM synthesize one)");
         }
         return AlmCollections.entityOf(collection);

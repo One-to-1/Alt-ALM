@@ -283,4 +283,14 @@ class AttachmentControllerTest {
             assertThat(result.getResponse().getContentAsByteArray()).isEmpty();
         }
     }
+
+    @Test
+    @DisplayName("a collection off the allowlist is refused before ALM is asked anything")
+    void collectionAllowlist() throws Exception {
+        for (String path : new String[]{"/api/attachments/site-users/1",
+                "/api/attachments/site-users/1/42/file", "/api/attachments/site-users/1/42/image"}) {
+            mvc.perform(get(path)).andExpect(status().isBadRequest());
+        }
+        org.mockito.Mockito.verifyNoInteractions(attachments);
+    }
 }

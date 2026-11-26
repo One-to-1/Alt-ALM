@@ -87,6 +87,7 @@ public class AttachmentController {
     public Map<String, List<AttachmentDto>> list(@PathVariable String collection,
                                                  @PathVariable String id,
                                                  @RequestParam(required = false) String project) {
+        requireModule(collection);
         List<AttachmentDto> items = attachments.list(resolve(project), collection, id).stream()
                 .map(AttachmentDto::of)
                 .toList();
@@ -105,6 +106,7 @@ public class AttachmentController {
                                        @PathVariable String id,
                                        @PathVariable String attachmentId,
                                        @RequestParam(required = false) String project) {
+        requireModule(collection);
         AlmAttachmentClient.AlmAttachmentBytes content =
                 attachments.content(resolve(project), collection, id, attachmentId);
 
@@ -127,6 +129,7 @@ public class AttachmentController {
                                         @PathVariable String id,
                                         @PathVariable String attachmentId,
                                         @RequestParam(required = false) String project) {
+        requireModule(collection);
         AlmAttachmentClient.AlmAttachmentBytes content =
                 attachments.content(resolve(project), collection, id, attachmentId);
 
@@ -246,6 +249,20 @@ public class AttachmentController {
             }
         }
         return true;
+    }
+
+    /**
+     * Refuses a collection that is not a browsable module.
+     *
+     * <p>{@code collection} is a path variable interpolated into the ALM URL, and
+     * {@link AlmCollections} is the one place that says what this BFF may reach. These routes
+     * skipped it until 2026-11-26 — URL-encoding kept a caller inside {@code {collection}/{id}/
+     * attachments}, but "any collection's attachments" was still wider than the allowlist claims.
+     */
+    private static void requireModule(String collection) {
+        if (!AlmCollections.isModule(collection)) {
+            throw new IllegalArgumentException("unknown collection '" + collection + "'");
+        }
     }
 
     /** Parses {@code DOMAIN/PROJECT}, defaulting to the credentialed project. */

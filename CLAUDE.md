@@ -162,7 +162,7 @@ finding in the project surfaced by product code under test rather than a hand-wr
   **bounded retry on 5xx reads** — separate from the 5xx-on-*write* verify-by-query rule (**Q46**).
 
 🟡 **P2 IN PROGRESS — the write core, the CRUD endpoints and the validation layer are in and
-verified live (2026-08-19). **394 BFF tests (438 with `-Pcontract`) + 161 SPA tests green** as of 2026-08-21. **CRUD is
+verified live (2026-08-19). **418 BFF tests + 167 SPA tests green** as of 2026-11-26 (`-Pcontract` not re-run since 2026-08-21, when it was 438). **CRUD is
 complete in the SPA (2026-08-20)** — read, create, edit, comment, delete — and the whole path is
 verified end to end against the live sandbox (probe 32), in the SPA's own request shapes.**
 `AlmWriteClient` is the single write path; `ApiIsReadOnlyTest` asserts writes *route through it*
@@ -290,10 +290,18 @@ is a URL the app built. ⚠️ The host in the memo's src is deliberately **not*
 a key into *this record's* attachments, so a memo pointing elsewhere either renders our copy from our
 origin or stays a placeholder. Neither sends a request to the host it named.
 
-⚠️ **`runs` and `attachments` are not writable through the API, by design** — `POST runs` fails
-definitively (the only route is a status `PUT` on a test-instance that makes ALM synthesize a
-`Fast_Run`), and an attachment needs a hand-built multipart body, not a JSON entity. Both are refused
-as endpoints rather than offered and failed.
+⚠️ **`runs` are not writable through the record API, by design** — `POST runs` fails definitively
+(the only route is a status `PUT` on a test-instance that makes ALM synthesize a `Fast_Run`), so it
+is refused as an endpoint rather than offered and failed.
+
+✅ **Attachments can be uploaded and removed (2026-11-26)** — their own routes,
+`POST/DELETE /api/records/{c}/{id}/attachments[/{attId}]`, through `AlmWriteClient.upload` (a
+hand-built multipart body, file part last), verified in Firefox. ⚠️ Probe 40: ALM **renames** a
+duplicate name (`a.txt` → `a1.txt`, HTTP 201) and with `override-existing-attachment=Y` it
+**overwrites the existing file in place** — that flag is never sent, and the name ALM *stored* is
+what the user is told. A 0-byte upload gets a misleading **404**, so the BFF refuses it first. A 5xx
+upload is verified by "exactly one new attachment with the size sent", never by name. The 50 MB
+limit is Alt-ALM's own; ALM's is UNVERIFIED above 10.5 MB.
 
 🟢 **P1 IS FEATURE-COMPLETE (2026-08-18).** Grid (metadata-driven
 columns, sort, filter, paging, **group-by with real counts**), folder tree, detail pane with a

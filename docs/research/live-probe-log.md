@@ -2390,3 +2390,31 @@ proves the happy path and nothing about the path this deployment actually takes.
     instance before P2 assumes single-entity writes are the only shape — a bulk path would change
     the write-safety design, since a partially-committed bulk is a worse version of the 5xx problem
     (§1.2).
+
+## Probe 40 - attachment UPLOAD: renames, overwrites, and what a 201 returns (2026-11-26)
+
+`scripts/probe/probe-attachment-upload.py`. Probes 6 and 35 settled the wire recipe (hand-built
+multipart, `file` part last). This probe asked what an upload button will actually run into.
+
+| question | answer |
+|---|---|
+| what does a 201 return? | the **attachment entity** (`id`, `name`, `file-size`) plus a `Location` header |
+| `filename` form part vs the file part's `filename=` | **the form part wins**. Omitting it → **500** `File name and content should be supplied` (nothing stored) |
+| duplicate name, no override flag | ⚠️ **201, silently RENAMED**: a second `a.txt` is stored as `a1.txt` (then `a2`, `a3` …) |
+| duplicate name, `override-existing-attachment=Y` | ⚠️ **201, bytes REPLACED IN PLACE** under the same id — someone else's file overwritten |
+| non-ASCII, spaces, `# ( ) & ' [ ] % ; ,`, no extension | all round-trip **exactly** (UTF-8 in the part headers) |
+| 0-byte file | ⚠️ **404** `qccore.entity-not-found` naming an attachment id that does not exist; nothing stored |
+| 10.5 MB (over the documented 10000 KB `MAX_REQUEST_LENGTH` default) | **201**, committed — the documented cap is not in force here. Real cap UNVERIFIED |
+| requirements / tests / defects / test-sets / releases | **201** on all five. test-instances, runs, design-steps, release-cycles had no record to try — UNVERIFIED |
+| `DELETE …/attachments/{id}?by-id=true` | **200**; a second delete is a clean **404** |
+| effect on the parent | `ver-stamp` moves (1 → 2) and the `attachment` flag goes to `Y` |
+
+**Verified afterwards through the app, in Firefox** (same day): the bytes download **byte-identical**,
+and a PNG sent with the part header `application/octet-stream` is still served by ALM as
+`image/png` — ALM takes the type from the **extension**, not from the part's `Content-Type`
+(this closes probe 35's inference).
+
+Consequences built into P2's upload path: never send `override-existing-attachment`; report the
+name ALM **stored**, not the one sent; refuse empty files before ALM sees them; and verify a 5xx
+upload by "exactly one new attachment with the size sent" — never by name, because the name may have
+been taken already and mine may have been renamed.

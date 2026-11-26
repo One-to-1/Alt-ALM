@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type {
   GridColumn,
   LinkTarget,
@@ -6,7 +6,15 @@ import type {
   RelatedTable,
   RelatedTableRows,
 } from '../api/client.ts'
-import { ApiError, attachmentFileUrl, deleteRecord, fetchTabRows, isScopable } from '../api/client.ts'
+import {
+  ApiError,
+  attachmentFileUrl,
+  deleteAttachment,
+  deleteRecord,
+  fetchTabRows,
+  isScopable,
+  uploadAttachment,
+} from '../api/client.ts'
 import { renderCell } from '../grid/renderers.tsx'
 import { LinkPicker } from './LinkPicker.tsx'
 import './RelatedRows.css'
@@ -135,14 +143,31 @@ export function RelatedRows({
   /** Bumped after a link or an unlink, to re-read this tab's rows. */
   const [reload, setReload] = useState(0)
 
+  /**
+   * Which record and tab the rows on screen belong to.
+   *
+   * ⚠️ A reload after a write keeps the current table mounted; only a NEW record or tab blanks it
+   * to the skeleton. Found live in Firefox: blanking on every reload unmounted the table, and with
+   * it the upload's "attached as a1.txt" note — set a moment earlier and gone before anyone saw it.
+   * A component test passed throughout, because it matched the note in the instant before the
+   * reload landed.
+   */
+  const identity = `${project}|${collection}|${entityId}|${tab.key}`
+  const shownFor = useRef<string | null>(null)
+
   useEffect(() => {
     let cancelled = false
-    setStatus('loading')
+    if (shownFor.current !== identity) {
+      // Another record's rows must never sit under this record's header, even for a moment.
+      setTables(null)
+      setStatus('loading')
+    }
     setError(null)
 
     fetchTabRows(project, collection, entityId, tab.key)
       .then((result) => {
         if (cancelled) return
+        shownFor.current = identity
         setTables(result)
         setStatus('ready')
       })
@@ -159,9 +184,10 @@ export function RelatedRows({
     return () => {
       cancelled = true
     }
-  }, [project, collection, entityId, tab.key, reload])
+  }, [project, collection, entityId, tab.key, reload, identity])
 
-  if (status === 'loading') {
+  // A reload with rows already on screen keeps showing them — see `shownFor`.
+  if (status === 'loading' && !tables) {
     return (
       <div className="related-skeleton" role="status" aria-label={`Loading ${tab.label}`}>
         {Array.from({ length: 4 }, (_, i) => (
@@ -271,6 +297,61 @@ function LinkTable({
    * copy of that rule, in the layer least able to enforce it.
    */
   const linkable = meta?.link != null && writable
+  /**
+   * Whether this table's name column should be a download link, and whether files can be attached.
+   *
+   * ⚠️ Keyed on the COLLECTION, not on the tab's label or key. A project can rename the tab;
+   * it cannot rename the collection, and a link built for the wrong table would point at an
+   * endpoint that answers 400 for every row.
+   */
+  const isAttachments = table.grid.collection === 'attachments'
+  /** Attach and remove files. Gated on the same project-writable flag as Link and Edit. */
+  const attachable = isAttachments && writable
+  /** Whether rows get a remove button — a link row, or a file. */
+  const removable = linkable || attachable
+
+  const fileInput = useRef<HTMLInputElement>(null)
+  const [uploading, setUploading] = useState(false)
+  /** The last upload's outcome, when it needs saying: a rename, an unknown, a refusal. */
+  const [uploadNote, setUploadNote] = useState<{
+    tone: 'info' | 'warn' | 'error'
+    text: string
+  } | null>(null)
+
+  async function attach(file: File) {
+    setUploading(true)
+    setUploadNote(null)
+    try {
+      const result = await uploadAttachment(owner.project, owner.collection, owner.entityId, file)
+      if (result.kind === 'committed') {
+        // "attached" is the plain case. Anything else is a rename — ALM's (a duplicate name,
+        // probe 40) or ours (a character a header cannot carry) — and the user must see the name
+        // the file now has, or they will look for it under the one they chose.
+        if (result.detail && result.detail !== 'attached') {
+          setUploadNote({ tone: 'info', text: `Attached as ${result.detail.replace(/^attached as /, '')}` })
+        }
+        onChanged()
+      } else if (result.kind === 'unknown') {
+        // ⚠️ No "try again". A second upload is not a retry: ALM stores it as a NEW file under a new
+        // name. A verified unknown found the file, so the list is refreshed to show it.
+        if (result.verified) onChanged()
+        setUploadNote({ tone: 'warn', text: result.detail })
+      } else if (result.kind === 'rejected') {
+        setUploadNote({ tone: 'error', text: result.detail || 'ALM refused the file.' })
+      } else {
+        setUploadNote({ tone: 'error', text: 'The file could not be attached.' })
+      }
+    } catch (err: unknown) {
+      setUploadNote({
+        tone: 'error',
+        text: err instanceof ApiError ? err.message : 'The file could not be attached.',
+      })
+    } finally {
+      setUploading(false)
+      // Cleared so choosing the same file again still fires `change`.
+      if (fileInput.current) fileInput.current.value = ''
+    }
+  }
 
   async function unlink(linkRowId: string) {
     setConfirming(null)
@@ -278,7 +359,12 @@ function LinkTable({
     // ⚠️ Deletes the LINK ROW, in the link collection — not the record at either end. `table.grid`
     // is the join table, so `row.id` is the join row's own id, which is exactly what must be
     // deleted. Passing the far-end id here would delete the linked record itself.
-    const result = await deleteRecord(owner.project, table.grid.collection, linkRowId)
+    //
+    // An attachment is the same shape one level down: `row.id` is the FILE's id, removed through
+    // its owning record, never as a record of its own.
+    const result = isAttachments
+      ? await deleteAttachment(owner.project, owner.collection, owner.entityId, linkRowId)
+      : await deleteRecord(owner.project, table.grid.collection, linkRowId)
     // ⚠️ A VERIFIED unknown counts as gone. Probe 39 watched a coverage delete answer HTTP 500 with
     // the row genuinely removed — and on this project that is the normal answer, not a rare one.
     // Refreshing only on `committed` would leave the removed link on screen, inviting a second
@@ -290,20 +376,13 @@ function LinkTable({
     // An unlink has no editor to keep open and nothing to preserve, so the whole outcome collapses
     // to one line above the table. `unknown` still says what it always says: go and look, do not
     // press again. Probe 38 saw a DELETE answer HTTP 500 with the row genuinely gone.
+    const what = isAttachments ? 'attachment' : 'link'
     setUnlinkError(
       result.kind === 'unknown'
-        ? 'ALM returned a server error and the link may or may not have been removed. Reload the record to see.'
-        : 'The link could not be removed.',
+        ? `ALM returned a server error and the ${what} may or may not have been removed. Reload the record to see.`
+        : `The ${what} could not be removed.`,
     )
   }
-  /**
-   * Whether this table's name column should be a download link.
-   *
-   * ⚠️ Keyed on the COLLECTION, not on the tab's label or key. A project can rename the tab;
-   * it cannot rename the collection, and a link built for the wrong table would point at an
-   * endpoint that answers 400 for every row.
-   */
-  const isAttachments = table.grid.collection === 'attachments'
   const columns = chooseColumns(table.grid.columns, table.grid.collection)
   const targets = Object.values(table.targets)
   const hasTargets = targets.length > 0
@@ -313,7 +392,7 @@ function LinkTable({
 
   return (
     <section className="related-section">
-      {(showCaption || canDrillIn || linkable) && (
+      {(showCaption || canDrillIn || linkable || attachable) && (
         <div className="related-caption-row">
           {showCaption && <h3 className="related-caption">{table.label}</h3>}
           {linkable && meta && (
@@ -326,6 +405,33 @@ function LinkTable({
             >
               {picking ? 'Cancel' : 'Link…'}
             </button>
+          )}
+          {attachable && (
+            <>
+              {/* A real <input type=file>, visually hidden, driven by a real button: the button
+                  keeps the tab's look and focus ring, the input keeps the browser's own picker. */}
+              <input
+                ref={fileInput}
+                type="file"
+                className="sr-only"
+                tabIndex={-1}
+                aria-hidden="true"
+                data-testid="attach-input"
+                onChange={(e) => {
+                  const file = e.target.files?.[0]
+                  if (file) void attach(file)
+                }}
+              />
+              <button
+                type="button"
+                className="related-link-add"
+                onClick={() => fileInput.current?.click()}
+                disabled={uploading}
+                title="Attach a file to this record"
+              >
+                {uploading ? 'Attaching…' : 'Attach file…'}
+              </button>
+            </>
           )}
           {canDrillIn && (
             <button
@@ -358,6 +464,15 @@ function LinkTable({
         />
       )}
 
+      {uploadNote && (
+        <p
+          className={`related-note related-note-${uploadNote.tone}`}
+          role={uploadNote.tone === 'info' ? 'status' : 'alert'}
+        >
+          {uploadNote.text}
+        </p>
+      )}
+
       {unlinkError && (
         <p className="related-empty related-error" role="alert">
           {unlinkError}
@@ -365,7 +480,9 @@ function LinkTable({
       )}
 
       {table.grid.rows.length === 0 ? (
-        <p className="related-empty">Nothing linked here yet.</p>
+        <p className="related-empty">
+          {isAttachments ? 'No files attached yet.' : 'Nothing linked here yet.'}
+        </p>
       ) : (
         <>
           <div className="related-scroll">
@@ -385,9 +502,9 @@ function LinkTable({
                   ))}
                   {/* No caption: the column holds one action per row and a header for it would
                       read as a data column. `scope="col"` still names it for a screen reader. */}
-                  {linkable && (
+                  {removable && (
                     <th scope="col" className="related-unlink-head">
-                      <span className="sr-only">Remove link</span>
+                      <span className="sr-only">{isAttachments ? 'Remove file' : 'Remove link'}</span>
                     </th>
                   )}
                 </tr>
@@ -450,7 +567,7 @@ function LinkTable({
                         }
                         return <td key={col.name}>{renderCell(col, row.values[col.name] ?? [])}</td>
                       })}
-                      {linkable && (
+                      {removable && (
                         <td className="related-unlink-cell">
                           {/* Two clicks, not a confirm dialog. Removing a link destroys no record
                               and is undone by linking again, so a modal would be heavier than the
@@ -463,9 +580,11 @@ function LinkTable({
                               className="related-unlink related-unlink-confirm"
                               onClick={() => void unlink(row.id)}
                               aria-label={
-                                target
-                                  ? `Confirm unlinking ${target.entity} ${target.id}`
-                                  : `Confirm removing link ${row.id}`
+                                isAttachments
+                                  ? `Confirm removing ${row.values.name?.[0] ?? `attachment ${row.id}`}`
+                                  : target
+                                    ? `Confirm unlinking ${target.entity} ${target.id}`
+                                    : `Confirm removing link ${row.id}`
                               }
                               // Looking away cancels. The armed state is the only thing standing
                               // between a stray click and a removed link, so it must not survive
@@ -485,14 +604,18 @@ function LinkTable({
                               // every row of the table. Found by a component test asking for the
                               // button the way a screen reader would.
                               aria-label={
-                                target
-                                  ? `Unlink ${target.entity} ${target.id}`
-                                  : `Remove link ${row.id}`
+                                isAttachments
+                                  ? `Remove ${row.values.name?.[0] ?? `attachment ${row.id}`}`
+                                  : target
+                                    ? `Unlink ${target.entity} ${target.id}`
+                                    : `Remove link ${row.id}`
                               }
                               title={
-                                target
-                                  ? `Unlink ${target.entity} ${target.id}`
-                                  : 'Remove this link'
+                                isAttachments
+                                  ? 'Remove this file from the record'
+                                  : target
+                                    ? `Unlink ${target.entity} ${target.id}`
+                                    : 'Remove this link'
                               }
                             >
                               ✕

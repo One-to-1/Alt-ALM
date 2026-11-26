@@ -729,8 +729,13 @@ export interface WriteProblem {
 }
 
 export type WriteResult =
-  /** The server confirmed it. */
-  | { kind: 'committed'; id: string | null; retried: boolean }
+  /**
+   * The server confirmed it.
+   *
+   * `detail` is the BFF's one-line account. Usually just "committed"; for an upload it is where a
+   * rename is reported — ALM stores a second `a.txt` as `a1.txt` rather than refusing it (probe 40).
+   */
+  | { kind: 'committed'; id: string | null; retried: boolean; detail?: string }
   /**
    * ⚠️ ALM returned a server error and the row's fate is genuinely unknown.
    *
@@ -775,7 +780,7 @@ function isWriteResponseBody(value: unknown): value is WriteResponseBody {
 function toWriteResult(body: WriteResponseBody): WriteResult {
   switch (body.outcome) {
     case 'COMMITTED':
-      return { kind: 'committed', id: body.id, retried: body.retried }
+      return { kind: 'committed', id: body.id, retried: body.retried, detail: body.detail }
     case 'UNKNOWN':
       return { kind: 'unknown', id: body.id, verified: body.verified, detail: body.detail }
     case 'REJECTED':
@@ -800,14 +805,17 @@ async function apiWrite(
   body?: unknown,
 ): Promise<WriteResult> {
   let response: Response
+  // A FormData body goes as-is, with NO Content-Type of ours: the browser has to write the
+  // multipart boundary into that header itself, and setting it by hand would omit the boundary.
+  const isForm = typeof FormData !== 'undefined' && body instanceof FormData
   try {
     response = await fetch(path, {
       method,
       headers:
-        body === undefined
+        body === undefined || isForm
           ? { Accept: 'application/json' }
           : { Accept: 'application/json', 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
     })
   } catch {
     // ⚠️ A network failure on a WRITE is not the same as one on a read. The request may have
@@ -827,6 +835,16 @@ async function apiWrite(
     parsed = await response.json()
   } catch {
     // Non-JSON body; handled below.
+  }
+
+  // Too large for the BFF to accept. Refused while the request was parsed, so nothing reached ALM —
+  // a definite "no", which the generic error path below would word as "may not have been applied".
+  if (response.status === 413) {
+    const detail =
+      typeof parsed === 'object' && parsed !== null && 'detail' in parsed
+        ? String((parsed as { detail: unknown }).detail)
+        : 'The file is too large. Nothing was sent to ALM.'
+    return { kind: 'rejected', errorId: 'too-large', detail }
   }
 
   // A version conflict has its own status and its own body shape.
@@ -972,6 +990,54 @@ export function attachmentImageUrl(
   return (
     `/api/attachments/${encodeURIComponent(collection)}/${encodeURIComponent(entityId)}` +
     `/${encodeURIComponent(attachmentId)}/image${projectQuery(project)}`
+  )
+}
+
+/**
+ * Attaches one file to a record.
+ *
+ * ⚠️ **The name may change, and `detail` says so.** ALM renames a duplicate rather than refusing it
+ * (`a.txt` → `a1.txt`, probe 40), and the BFF replaces characters a multipart header cannot carry.
+ * Show `detail` when it is not plain "attached".
+ *
+ * ⚠️ **Never offer "try again" on `unknown`.** A second upload is not a retry: ALM stores it as a new
+ * file under a new name, so the obvious button would leave two copies.
+ *
+ * An empty file is refused by the BFF (ALM answers a 0-byte upload with a misleading 404) — that
+ * arrives as a thrown `bad-request` ApiError, like any other request the BFF will not send.
+ */
+export function uploadAttachment(
+  project: string,
+  collection: string,
+  id: string,
+  file: File,
+): Promise<WriteResult> {
+  const form = new FormData()
+  form.append('file', file, file.name)
+  return apiWrite(
+    `/api/records/${encodeURIComponent(collection)}/${encodeURIComponent(id)}/attachments` +
+      projectQuery(project),
+    'POST',
+    form,
+  )
+}
+
+/**
+ * Removes one attachment from a record, by the attachment's own id.
+ *
+ * Not {@link deleteRecord}: an attachment is a sub-resource of the record it is filed against, so its
+ * address needs the owning record, and its id means nothing on its own.
+ */
+export function deleteAttachment(
+  project: string,
+  collection: string,
+  id: string,
+  attachmentId: string,
+): Promise<WriteResult> {
+  return apiWrite(
+    `/api/records/${encodeURIComponent(collection)}/${encodeURIComponent(id)}` +
+      `/attachments/${encodeURIComponent(attachmentId)}${projectQuery(project)}`,
+    'DELETE',
   )
 }
 

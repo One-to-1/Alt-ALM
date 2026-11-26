@@ -2,7 +2,26 @@
   "mcpServers": {
     "graphify": {
       "command": "graphify-mcp",
-      "args": ["--transport", "stdio", "--graph", "graphify-out/graph.json"]
+      "args": [
+        "--transport",
+        "stdio",
+        "--graph",
+        "graphify-out/graph.json"
+      ]
+    },
+    "firefox-devtools": {
+      "type": "stdio",
+      "command": "cmd",
+      "args": [
+        "/c",
+        "npx",
+        "-y",
+        "@mozilla/firefox-devtools-mcp@0.10.7",
+        "--connectExisting",
+        "--marionettePort",
+        "2828"
+      ],
+      "env": {}
     }
   }
 }

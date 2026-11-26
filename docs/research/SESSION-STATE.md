@@ -1,4 +1,4 @@
-# Session State — updated 2026-08-21 (**P1 COMPLETE**; P2 has CRUD, comments, choices, attachment reads and linking)
+# Session State — updated 2026-11-26 (**P1 COMPLETE**; P2 has CRUD, comments, choices, attachments read+upload+remove, and linking)
 
 Working state, written immediately before a context compact so the continuation loses nothing.
 Original kickoff: [docs/prompts/fable-5-research-and-plan.md](../prompts/fable-5-research-and-plan.md).
@@ -1446,6 +1446,38 @@ had simply selected a project with an empty Requirements root. Resolve the index
 `/api/projects` rather than hardcoding it, and **never put a project name in a script**.
 
 ---
+
+## Attachment upload and remove are in (2026-11-26) — read this first
+
+**418 BFF tests, 167 SPA tests green.** The Attachments tab has **Attach file…** and a two-click
+remove (✕ → "Remove?"), both gated on the project-writable flag like Edit and Link. Verified in
+Firefox against the sandbox: upload, byte-identical download, rename-on-duplicate shown, non-ASCII
+name exact, empty file refused, keyboard remove.
+
+- **Probe 40** shaped all of it (live-probe-log): ALM **renames** a duplicate (`a.txt` → `a1.txt`)
+  and answers 201; with `override-existing-attachment=Y` it **overwrites in place** — so that flag is
+  never sent. A 0-byte file gets a misleading 404, so the BFF refuses it first.
+- **BFF**: `AlmWriteClient.upload` / `deleteAttachment` (hand-built multipart, file part last, form
+  `filename` part = the name ALM stores) → `AttachmentService` (cleans the name, reports the stored
+  name, verifies a 5xx by *one new attachment with the size sent*) → `POST/DELETE
+  /api/records/{c}/{id}/attachments[/{attId}]` on `RecordController`. 50 MB limit is **ours**
+  (`application.properties`), answered as JSON 413 by `UploadLimitAdvice`.
+- **Fixed on the way**: `AttachmentController`'s three read routes never checked
+  `AlmCollections` — they now refuse a non-module collection with 400.
+- ⚠️ **A bug only the browser found**: the post-upload reload unmounted the table and took the
+  "attached as a1.txt" note with it. `RelatedRows` now keeps rows mounted on a reload and blanks
+  only for a new record/tab. The component test passed throughout because its mocked fetch answered
+  in the same microtask and React folded loading+ready into one render — the stub now waits a real
+  tick, and the test was confirmed to FAIL against the old code before being trusted.
+- ⚠️ **Driving the app with the Firefox MCP**: the collapsed tab rail clips full-width buttons, so a
+  centre-point click misses — activate rail tabs with `evaluate_script` (`el.click()`). The app's
+  project picker defaults to entry 0, which is **not** the sandbox — select the sandbox (resolved
+  at runtime, never by name) before any write.
+
+**Not done / next in P2**: attachment `description` (a memo — not offered yet); upload on
+test-instances/runs/design-steps/release-cycles is UNVERIFIED (no records to try); the row count
+says "records" for files. Remaining P2 scope: `rbt-*` risk writes + Analyze (#17–19), test
+parameters (#45), bulk update as a per-row loop (#106), filter-state persistence (#154–158).
 
 ## ✅ All three open decisions are DECIDED and BUILT (2026-08-21)
 

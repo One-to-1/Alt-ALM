@@ -16,7 +16,11 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -32,7 +36,8 @@ import java.util.Optional;
  * exist is a separate, obviously-named controller rather than a mixed one whose read-only claim
  * quietly stops holding.
  *
- * <p>Everything here reaches ALM through {@code AlmWriteClient}, via {@link RecordService}. That is
+ * <p>Everything here reaches ALM through {@code AlmWriteClient}, via {@link RecordService} (or
+ * {@link AttachmentService}, for files). That is
  * asserted by {@code ApiIsReadOnlyTest}, which fails the build on a write mapping that cannot — the
  * one place the sandbox rule, the canonical field order, the 5xx-is-UNKNOWN rule and the single
  * missing-required-field retry are all enforced together.
@@ -62,11 +67,14 @@ public class RecordController {
 
     private final RecordService records;
     private final LinkService links;
+    private final AttachmentService attachments;
     private final AlmCredentials credentials;
 
-    public RecordController(RecordService records, LinkService links, AlmCredentials credentials) {
+    public RecordController(RecordService records, LinkService links, AttachmentService attachments,
+                            AlmCredentials credentials) {
         this.records = records;
         this.links = links;
+        this.attachments = attachments;
         this.credentials = credentials;
     }
 
@@ -162,6 +170,39 @@ public class RecordController {
         WriteDto.WriteResponse response = links.link(resolve(project), collection, id, tabKey,
                 tableKey, request == null ? null : request.targetId());
         return respond(response, HttpStatus.CREATED);
+    }
+
+    /**
+     * Attaches a file to this record. 201 on a committed upload.
+     *
+     * <p>Here rather than on {@code AttachmentController} for the same reason this class exists:
+     * that controller serves bytes and has no write mapping, and keeping it that way keeps its
+     * read-only character a fact rather than a history.
+     *
+     * <p>⚠️ <strong>Read the response's {@code detail} for the stored name.</strong> ALM renames a
+     * duplicate rather than refusing it ({@code a.txt} → {@code a1.txt}, probe 40), so the name sent
+     * is not necessarily the name stored. A second upload after an {@code UNKNOWN} is not a retry —
+     * it is a second file.
+     */
+    @PostMapping("/{collection}/{id}/attachments")
+    public ResponseEntity<WriteDto.WriteResponse> attach(@PathVariable String collection,
+                                                         @PathVariable String id,
+                                                         @RequestParam(required = false) String project,
+                                                         @RequestPart("file") MultipartFile file)
+            throws IOException {
+        WriteDto.WriteResponse response = attachments.upload(resolve(project), collection, id,
+                file.getOriginalFilename(), file.getBytes());
+        return respond(response, HttpStatus.CREATED);
+    }
+
+    /** Removes one attachment from this record, by the attachment's id. */
+    @DeleteMapping("/{collection}/{id}/attachments/{attachmentId}")
+    public ResponseEntity<WriteDto.WriteResponse> detach(@PathVariable String collection,
+                                                         @PathVariable String id,
+                                                         @PathVariable String attachmentId,
+                                                         @RequestParam(required = false) String project) {
+        return respond(attachments.delete(resolve(project), collection, id, attachmentId),
+                HttpStatus.OK);
     }
 
     /**

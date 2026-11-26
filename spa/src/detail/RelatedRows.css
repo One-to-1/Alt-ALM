@@ -294,3 +294,40 @@
   color: var(--danger);
   font-weight: 600;
 }
+
+/* ---- attachments ---------------------------------------------------------------------------
+
+   An upload's outcome is a line above the table, in the table's own type size. Not a toast: the
+   rename case ("attached as a1.txt") names something the user then looks for in this very list,
+   so it belongs next to it. Each tone carries words, not just a colour. */
+
+.related-link-add:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.related-note {
+  margin: 0 0 var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+}
+
+.related-note-info {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.related-note-warn {
+  border-color: var(--warning);
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.related-note-error {
+  border-color: var(--danger);
+  background: var(--danger-bg);
+  color: var(--danger);
+}

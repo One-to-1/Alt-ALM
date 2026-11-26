@@ -438,7 +438,7 @@ class RecordServiceTest {
         void attachmentsAreNotWritable() {
             assertThatThrownBy(() -> service.create(SANDBOX, "attachments", body("name", "x")))
                     .isInstanceOf(IllegalArgumentException.class)
-                    .hasMessageContaining("multipart");
+                    .hasMessageContaining("own upload route");
         }
 
         @Test

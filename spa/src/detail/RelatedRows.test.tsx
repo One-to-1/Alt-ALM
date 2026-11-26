@@ -295,3 +295,128 @@ describe('⚠️ unlinking deletes the JOIN row', () => {
     expect(fetchMock.mock.calls.some((c) => c[1]?.method === 'DELETE')).toBe(false)
   })
 })
+
+/**
+ * Uploading and removing files. Probe 40 is why these cases exist: ALM renames a duplicate instead
+ * of refusing it, and a 5xx upload may have stored the file, so "try again" makes a second copy.
+ */
+describe('attaching and removing files', () => {
+  /** fetch that answers the tab read with ROWS and each write with the next queued response. */
+  function stubWrites(...writes: Array<{ status: number; body: unknown }>) {
+    const calls: Array<{ url: string; init?: RequestInit }> = []
+    const queue = [...writes]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        calls.push({ url, init })
+        if (init?.method && init.method !== 'GET') {
+          const next = queue.shift() ?? { status: 500, body: {} }
+          return { ok: next.status < 400, status: next.status, json: async () => next.body }
+        }
+        // ⚠️ A real tick, as a network read takes. Answered in the same microtask, React folds the
+        // reload's "loading" and "ready" into one render and the table never unmounts — which hid
+        // the lost-rename-note bug from this suite while Firefox showed it on the first try.
+        await new Promise((resolve) => setTimeout(resolve, 20))
+        return { ok: true, status: 200, json: async () => ROWS }
+      }),
+    )
+    return calls
+  }
+
+  const committed = (detail: string) => ({
+    status: 201,
+    body: { outcome: 'COMMITTED', id: '50', verified: false, retried: false, errorId: '', detail, problems: [] },
+  })
+
+  async function chooseFile(name = 'a.txt') {
+    await screen.findByRole('link', { name: /spec\.pdf/ })
+    const input = screen.getByTestId('attach-input') as HTMLInputElement
+    await userEvent.upload(input, new File(['hello'], name, { type: 'text/plain' }))
+  }
+
+  it('posts the file as multipart to the owning record, and refreshes the list', async () => {
+    const calls = stubWrites(committed('attached'))
+    renderTab()
+    await chooseFile()
+
+    await waitFor(() => expect(calls.filter((c) => !c.init?.method || c.init.method === 'GET')).toHaveLength(2))
+    const post = calls.find((c) => c.init?.method === 'POST')!
+    expect(post.url).toContain('/api/records/requirements/7001/attachments')
+    expect(post.init?.body).toBeInstanceOf(FormData)
+    // ⚠️ No Content-Type of ours: the browser must write the multipart boundary itself.
+    expect(((post.init?.headers ?? {}) as Record<string, string>)['Content-Type']).toBeUndefined()
+    expect(screen.queryByRole('status', { name: '' })).toBeNull()
+  })
+
+  it("says so when ALM stored the file under a different name — and it survives the reload", async () => {
+    const calls = stubWrites(
+      committed("attached as 'a1.txt' — a file named 'a.txt' is already attached to this record, so ALM renamed it"),
+    )
+    renderTab()
+    await chooseFile()
+
+    // ⚠️ Wait for the post-upload reload to land BEFORE looking. Found live in Firefox: the note
+    // was set, then the reload unmounted the table and took the note with it. Asserting
+    // immediately matched it in the instant before the reload and passed regardless.
+    await waitFor(() =>
+      expect(calls.filter((c) => !c.init?.method || c.init.method === 'GET')).toHaveLength(2),
+    )
+    await screen.findByRole('link', { name: /spec\.pdf/ })
+    expect(screen.getByText(/Attached as 'a1\.txt'/)).toBeTruthy()
+  })
+
+  it('⚠️ an unknown outcome warns and offers no retry', async () => {
+    stubWrites({
+      status: 502,
+      body: {
+        outcome: 'UNKNOWN', id: null, verified: false, retried: false, errorId: '',
+        detail: 'ALM returned a server error and the outcome is genuinely unknown',
+        problems: [],
+      },
+    })
+    renderTab()
+    await chooseFile()
+
+    expect((await screen.findByRole('alert')).textContent).toMatch(/genuinely unknown/)
+    expect(screen.queryByRole('button', { name: /retry|try again/i })).toBeNull()
+  })
+
+  it('a file over the size limit is a definite refusal, not "may not have been applied"', async () => {
+    stubWrites({ status: 413, body: { error: 'too-large', detail: 'The file is larger than Alt-ALM accepts (50 MB). Nothing was sent to ALM.' } })
+    renderTab()
+    await chooseFile()
+
+    expect((await screen.findByRole('alert')).textContent).toMatch(/Nothing was sent to ALM/)
+  })
+
+  it('removes a file through its owning record, by the FILE id, after a second click', async () => {
+    const calls = stubWrites({
+      status: 200,
+      body: { outcome: 'COMMITTED', id: '42', verified: false, retried: false, errorId: '', detail: 'removed', problems: [] },
+    })
+    renderTab()
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove spec.pdf' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm removing spec.pdf' }))
+
+    await waitFor(() => expect(calls.some((c) => c.init?.method === 'DELETE')).toBe(true))
+    const del = calls.find((c) => c.init?.method === 'DELETE')!
+    expect(del.url).toContain('/api/records/requirements/7001/attachments/42')
+  })
+
+  it('offers neither attach nor remove on a project that is not writable', async () => {
+    respondWith(ROWS)
+    render(
+      <RelatedRows
+        project="PROJ"
+        collection="requirements"
+        entityId="7001"
+        tab={TAB}
+        onNavigate={() => {}}
+        writable={false}
+      />,
+    )
+    await screen.findByRole('link', { name: /spec\.pdf/ })
+    expect(screen.queryByRole('button', { name: /attach file/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^remove/i })).toBeNull()
+  })
+})
