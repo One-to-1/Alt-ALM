@@ -200,14 +200,31 @@ interface AlmUnavailableBody {
   almStatus: number
 }
 
-type KnownErrorBody = AccessDeniedBody | BadRequestBody | AlmUnavailableBody
+/**
+ * The BFF's `RequestOriginGuard` (plan D1) refused the request before any controller ran: it looked
+ * like another website driving this browser (`cross-site-request`), or the server was reached by a
+ * name it does not recognise (`unknown-host`). Definite — nothing was sent to ALM — so it is shown as
+ * a refusal, never as "may not have been applied".
+ */
+interface RefusedRequestBody {
+  error: 'cross-site-request' | 'unknown-host'
+  detail: string
+}
+
+type KnownErrorBody = AccessDeniedBody | BadRequestBody | AlmUnavailableBody | RefusedRequestBody
 
 function isKnownErrorBody(value: unknown): value is KnownErrorBody {
   if (typeof value !== 'object' || value === null || !('error' in value)) {
     return false
   }
   const kind = (value as { error: unknown }).error
-  return kind === 'access-denied' || kind === 'bad-request' || kind === 'alm-unavailable'
+  return (
+    kind === 'access-denied' ||
+    kind === 'bad-request' ||
+    kind === 'alm-unavailable' ||
+    kind === 'cross-site-request' ||
+    kind === 'unknown-host'
+  )
 }
 
 async function toApiError(response: Response): Promise<ApiError> {
@@ -243,6 +260,15 @@ async function toApiError(response: Response): Promise<ApiError> {
           retryable: true,
           status: response.status,
           almStatus: body.almStatus,
+        })
+      case 'cross-site-request':
+      case 'unknown-host':
+        return new ApiError({
+          kind: 'access-denied',
+          message: body.detail,
+          retryable: false,
+          status: response.status,
+          detail: body.detail,
         })
     }
   }
@@ -904,6 +930,15 @@ function toApiErrorFrom(response: Response, body: unknown): ApiError {
           retryable: false,
           status: response.status,
           almStatus: body.almStatus,
+        })
+      case 'cross-site-request':
+      case 'unknown-host':
+        return new ApiError({
+          kind: 'access-denied',
+          message: body.detail,
+          retryable: false,
+          status: response.status,
+          detail: body.detail,
         })
     }
   }

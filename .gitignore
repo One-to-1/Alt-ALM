@@ -53,3 +53,7 @@ TDConnect/
 
 # graphify derived output (regenerate with: graphify update .)
 graphify-out/
+
+# JVM crash dumps (a surefire fork that ran out of memory leaves these in bff/)
+hs_err_pid*.log
+replay_pid*.log

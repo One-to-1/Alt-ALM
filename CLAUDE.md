@@ -55,10 +55,13 @@ scripts.
 - 🏢 **Deployment (user, 2026-11-26): one Windows server on the office LAN for the whole office, ONE
   shared API key, against a dev/qa/test ALM instance — no Alt-ALM login, accepted.** So the BFF must
   listen on the LAN (do **not** bind it to `127.0.0.1`), every office user can write to every enrolled
-  project, and ALM attributes every change to the API user (ADR 0004 Addendum 2, R22). Still owed: an
-  Origin/`Sec-Fetch-Site` check on writes (plan item **D1**) so an *outside* website cannot use an office
-  browser — the multipart upload route is a CORS simple request.
-- 🧭 **Replan (2026-11-26):** order is **D1 → P4a (generator over the existing write path) → P2
+  project, and ALM attributes every change to the API user (ADR 0004 Addendum 2, R22). ✅ **D1 is in**
+  (`RequestOriginGuard`, 2026-11-26): cross-site writes are refused (`Origin`/`Sec-Fetch-Site`), and a
+  **Host check, on by default**, refuses any name that is not the machine's own — the DNS-rebinding
+  defence. ⚠️ A DNS alias users type must be added to `alt-alm.security.allowed-hosts` or every page
+  gets 403 `unknown-host`. The Vite proxy uses `changeOrigin: false` on purpose so dev writes are
+  same-origin.
+- 🧭 **Replan (2026-11-26):** order is **D1 ✅ → P4a (generator over the existing write path) → P2
   remainder → P3 → P4b → P5 → P6** — see "Status and replan" at the top of `implementation-plan.md`.
   The generator writes one record per request (no bulk endpoint, probe 29).
 - **Other projects in the tenant** (user, 2026-08-14; write restriction since lifted, above). Eight
@@ -171,7 +174,7 @@ finding in the project surfaced by product code under test rather than a hand-wr
   **bounded retry on 5xx reads** — separate from the 5xx-on-*write* verify-by-query rule (**Q46**).
 
 🟡 **P2 IN PROGRESS — the write core, the CRUD endpoints and the validation layer are in and
-verified live (2026-08-19). **428 BFF tests + 175 SPA tests green** as of 2026-11-26 (`-Pcontract` not re-run since 2026-08-21, when it was 438). **CRUD is
+verified live (2026-08-19). **473 BFF tests + 176 SPA tests green** as of 2026-11-26 (`-Pcontract` not re-run since 2026-08-21, when it was 438). **CRUD is
 complete in the SPA (2026-08-20)** — read, create, edit, comment, delete — and the whole path is
 verified end to end against the live sandbox (probe 32), in the SPA's own request shapes.**
 `AlmWriteClient` is the single write path; `ApiIsReadOnlyTest` asserts writes *route through it*

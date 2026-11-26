@@ -35,14 +35,14 @@ sections below keep their scope detail, corrected in place where it was wrong.
 | P0 Foundations | ✅ Complete (2026-08-13) | — |
 | P1 Read-only Alt-ALM | ✅ Feature-complete (2026-08-18) | — (it also absorbed rich-text *display* from P5) |
 | P2 Write core | 🟡 Mostly done | `rbt-*` risk writes + Analyze (#17–19); bulk update as a per-row loop (#106); filter persistence (#154–158); editing a test parameter in place. Already absorbed from P5: attachment upload, memo images |
-| **D Deployment track** | 🆕 Next | See below — small, and D1 gates the office server |
-| **P4a Generator over the existing write path** | 🆕 After D1 | See P4 below — split off from P3 |
+| **D Deployment track** | 🟡 D1 done (2026-11-26) | D2–D4, when the office server is set up |
+| **P4a Generator over the existing write path** | 🆕 Next | See P4 below — split off from P3 |
 | P3 Test Lab + planning | Not started | Unchanged scope |
 | P4b Generator: Test Lab branch | After P3 | Test sets, instances, Fast_Run runs |
 | P5 Rich content | Shrunk | The memo **editor**, `<<<param>>>` tokens in step text, the generator's rich-text strategy, `IMAGE_COMPRESSION_LEVEL` |
 | P6 Optional + hardening | Not started | Unchanged; OTA sidecar still optional |
 
-**Order:** D1 → P4a → P2 remainder → P3 → P4b → P5 → P6. D2–D4 land whenever the office server is
+**Order:** D1 ✅ → P4a → P2 remainder → P3 → P4b → P5 → P6. D2–D4 land whenever the office server is
 set up; none of them blocks P4a.
 
 **Why the generator moved up (decided 2026-11-26; the user delegated the call).** P4 depended on P3
@@ -60,7 +60,11 @@ with **one shared API key**, against a **dev/qa/test** ALM instance. No Alt-ALM 
 consequences and revisit triggers: ADR 0004 Addendum 2, risk R22. The BFF therefore listens on the LAN
 and must **not** be bound to `127.0.0.1`.
 
-- **D1 — Origin check on writes (do first).** Refuse any non-GET request whose `Sec-Fetch-Site` is
+- ✅ **D1 — DONE 2026-11-26** (`RequestOriginGuard`; 43 unit cases + 2 MockMvc; verified live — a real
+  Firefox `fetch` and a hidden-form multipart post from another origin were both refused, the app's own
+  writes through the Vite proxy were not). Reviewed by a 4-lens adversarial workflow, whose 9 upheld
+  findings were fixed — chiefly a **Host check, on by default**, against DNS rebinding (below).
+  **D1 — Origin check on writes (do first).** Refuse any non-GET request whose `Sec-Fetch-Site` is
   `cross-site`, or whose `Origin` is present and is not the app's own origin. The LAN decision covers
   office *users*; it does not cover an outside website making an office browser post to the BFF —
   `POST …/attachments` is `multipart/form-data`, a CORS "simple" request that needs no preflight. Test:
@@ -69,9 +73,13 @@ and must **not** be bound to `127.0.0.1`.
 - **D2 — One deployable.** Spring Boot serves the built SPA as static resources: one origin, no CORS
   configuration (Q42, ADR 0001 Addendum 1).
 - **D3 — Windows service.** Run the jar as a service on the server; configuration and `Secrets/` live
-  outside the jar, readable only by the service account; actuator stays health-only.
-- **D4 — Operator note.** A short runbook: how to enrol or remove a project, how to rotate the key, and
-  a plain statement that everyone on the LAN can write to every enrolled project.
+  outside the jar, readable only by the service account; actuator stays health-only. Set
+  `alt-alm.security.allowed-hosts` if users will reach the server by any DNS alias — by default only
+  the machine's own names (hostname, FQDN, interface IPs, loopback) are accepted, and any other name
+  gets a 403 `unknown-host` on every page. That check is the DNS-rebinding defence; `*` disables it.
+- **D4 — Operator note.** A short runbook: how to enrol or remove a project, how to rotate the key, how
+  to add a server name to `alt-alm.security.allowed-hosts`, and a plain statement that everyone on the
+  LAN can write to every enrolled project.
 
 **Not in this track, by decision:** an Alt-ALM login or per-user identity. If Alt-ALM is ever reachable
 from outside the office network, or a production ALM instance is enrolled, that becomes a prerequisite

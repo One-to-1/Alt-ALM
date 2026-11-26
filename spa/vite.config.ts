@@ -12,7 +12,10 @@ export default defineConfig({
     proxy: {
       '/api': {
         target: 'http://localhost:8080',
-        changeOrigin: true,
+        // ⚠️ false on purpose: the BFF refuses a write whose Origin does not name the Host it was
+        // sent to (RequestOriginGuard, plan D1). Keeping the browser's Host (localhost:5173) makes a
+        // dev-server write look exactly like a deployed same-origin one, with no dev-only allowlist.
+        changeOrigin: false,
       },
     },
   },

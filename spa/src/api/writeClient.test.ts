@@ -224,6 +224,22 @@ describe('the ordinary outcomes', () => {
     expect(result).toMatchObject({ detail: expect.stringContaining('changed') })
   })
 
+  it('reads the BFF origin guard’s refusal as a definite refusal, with its own words', async () => {
+    // Plan D1: the guard answers before any controller runs, so nothing reached ALM. Showing the
+    // generic "the change may not have been applied" would be wrong in the other direction.
+    for (const error of ['cross-site-request', 'unknown-host']) {
+      respondWith(403, { error, detail: `refused: ${error}` })
+      await expect(createRecord(PROJECT, 'requirements', { name: 'x' })).rejects.toSatisfy(
+        (e: unknown) =>
+          e instanceof ApiError &&
+          e.kind === 'access-denied' &&
+          e.retryable === false &&
+          e.message === `refused: ${error}` &&
+          !/may not have been applied/.test(e.message),
+      )
+    }
+  })
+
   it('does not mistake a non-JSON error page for a write outcome', async () => {
     respondWithNonJson(500)
 

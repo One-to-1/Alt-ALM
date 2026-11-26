@@ -564,6 +564,33 @@ class RecordControllerTest {
         }
 
         @Test
+        @DisplayName("⚠️ D1: a cross-site multipart upload is refused before the controller — nothing reaches ALM")
+        void crossSiteUploadRefused() throws Exception {
+            mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                            .multipart("/api/records/requirements/7/attachments")
+                            .file(new org.springframework.mock.web.MockMultipartFile(
+                                    "file", "a.txt", "text/plain", new byte[]{1}))
+                            .header("Host", "localhost:8080")
+                            .header("Origin", "https://evil.example"))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.error").value("cross-site-request"));
+            verify(attachments, never()).upload(any(), any(), any(), any(), any());
+        }
+
+        @Test
+        @DisplayName("D1: the same upload from the app's own origin goes through")
+        void sameOriginUploadAllowed() throws Exception {
+            when(attachments.upload(any(), any(), any(), any(), any())).thenReturn(committed("9"));
+            mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                            .multipart("/api/records/requirements/7/attachments")
+                            .file(new org.springframework.mock.web.MockMultipartFile(
+                                    "file", "a.txt", "text/plain", new byte[]{1}))
+                            .header("Host", "localhost:8080")
+                            .header("Origin", "http://localhost:8080"))
+                    .andExpect(status().isCreated());
+        }
+
+        @Test
         @DisplayName("detach routes the attachment id, not the record id, to the delete")
         void detach() throws Exception {
             when(attachments.delete(any(), eq("requirements"), eq("7"), eq("12")))

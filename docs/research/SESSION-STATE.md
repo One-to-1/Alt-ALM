@@ -25,9 +25,11 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
 **D1 → P4a → P2 remainder → P3 → P4b → P5 → P6.**
 - **Deployment (user):** one Windows server on the office LAN, one shared API key, dev/qa/test ALM, no
   Alt-ALM login. Do **not** bind the BFF to `127.0.0.1`.
-- **D1, next:** an Origin/`Sec-Fetch-Site` check on non-GET requests, with a test that a cross-site
-  multipart POST is refused.
-- **P4a, then:** the generator over `AlmWriteClient` — releases, requirements + traces, tests + steps +
+- ✅ **D1 done (2026-11-26):** `bff/.../api/RequestOriginGuard.java` — cross-site writes refused, plus
+  a default-on Host check against DNS rebinding (own machine names unless
+  `alt-alm.security.allowed-hosts` is set). 473 BFF + 176 SPA tests. Verified live in Firefox. The Vite
+  proxy is now `changeOrigin: false` — keep it, or dev writes are refused as cross-origin.
+- **P4a, next:** the generator over `AlmWriteClient` — releases, requirements + traces, tests + steps +
   parameters, defects, links; one record per request; dry-run default; own allowlist. Spec:
   `data-generator-spec.md` §0 and §3.
 - Small loose end: `AlmQuery.quoteIfNeeded` quotes on whitespace only, while its javadoc says keywords
