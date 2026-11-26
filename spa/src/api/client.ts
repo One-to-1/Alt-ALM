@@ -1042,6 +1042,29 @@ export function deleteAttachment(
 }
 
 /**
+ * Adds a parameter to a test. Plain text throughout — the BFF escapes the two memo fields and sends
+ * the `ref-count` ALM silently requires (probe 9).
+ *
+ * ⚠️ A name already on the test, compared **case-insensitively**, comes back `rejected` with ALM's
+ * own message (`Duplicate Test Parameter: '…'`). ALM answers it with a 500 that stores nothing
+ * (probe 41), so the BFF reports a refusal rather than an unknown.
+ *
+ * Editing and removing a parameter are {@link updateRecord}/{@link deleteRecord} on
+ * `test-parameters`, like any row with an id.
+ */
+export function addTestParameter(
+  project: string,
+  testId: string,
+  parameter: { name: string; description?: string; defaultValue?: string },
+): Promise<WriteResult> {
+  return apiWrite(
+    `/api/records/tests/${encodeURIComponent(testId)}/parameters${projectQuery(project)}`,
+    'POST',
+    parameter,
+  )
+}
+
+/**
  * A field's value on the wire: a string, or an array of strings for a multi-value field.
  *
  * ⚠️ The model has exactly two multi-value fields, `target-rel` and `target-rcyc`, both References.

@@ -72,6 +72,13 @@ public final class WriteDto {
     public record LinkRequest(String targetId) {
     }
 
+    /**
+     * A new test parameter. Plain text throughout — {@link ParameterService} escapes the two memo
+     * fields, so a caller never builds HTML for them.
+     */
+    public record ParameterRequest(String name, String description, String defaultValue) {
+    }
+
     public record Problem(String field, String code, String detail) {
 
         static Problem of(AlmWriteValidator.Problem p) {

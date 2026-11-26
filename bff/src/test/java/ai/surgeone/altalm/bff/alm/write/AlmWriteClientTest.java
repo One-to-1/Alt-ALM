@@ -391,6 +391,59 @@ class AlmWriteClientTest {
     }
 
     @Nested
+    @DisplayName("a 5xx a probe showed stores nothing is REJECTED (AlmKnownRefusals)")
+    class KnownRefusals {
+
+        private static final String PARAMS =
+                "https://alm.example.invalid/qcbin/rest/domains/DOMAIN/projects/SANDBOX/test-parameters";
+
+        @Test
+        @DisplayName("a duplicate parameter name is a refusal, carrying ALM's own message")
+        void duplicateParameterIsRejected() {
+            // Probe 41, verbatim: the 500 a second `_a` on the same test answers. Nothing is stored.
+            server.expect(requestTo(PARAMS))
+                    .andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .body(qcError("qccore.general-error",
+                                    "Duplicate Test Parameter: 'p41_a'")));
+
+            AlmWriteResult result = client().create(SANDBOX, "test-parameters",
+                    AlmEntityBody.of("test-parameter").set("name", "p41_a").set("ref-count", "0"));
+
+            server.verify();
+            assertThat(result.outcome()).isEqualTo(AlmWriteOutcome.REJECTED);
+            assertThat(result.errorTitle()).isEqualTo("Duplicate Test Parameter: 'p41_a'");
+            // Not left for verification: a lookup by name would find the EXISTING parameter and
+            // report this refused write as one that took effect.
+            assertThat(result.needsVerification()).isFalse();
+        }
+
+        @Test
+        @DisplayName("a title that merely mentions the phrase is still UNKNOWN")
+        void onlyAnchoredTitlesQualify() {
+            server.expect(requestTo(PARAMS))
+                    .andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .body(qcError("qccore.general-error",
+                                    "Failed after Duplicate Test Parameter: check")));
+
+            AlmWriteResult result = client().create(SANDBOX, "test-parameters",
+                    AlmEntityBody.of("test-parameter").set("name", "p").set("ref-count", "0"));
+
+            server.verify();
+            assertThat(result.outcome()).isEqualTo(AlmWriteOutcome.UNKNOWN);
+        }
+
+        @Test
+        @DisplayName("an ordinary 5xx stays UNKNOWN — the list needs evidence per entry")
+        void unlistedTitlesStayUnknown() {
+            assertThat(AlmKnownRefusals.committedNothing("Invalid parent requirement")).isFalse();
+            assertThat(AlmKnownRefusals.committedNothing("")).isFalse();
+            assertThat(AlmKnownRefusals.committedNothing(null)).isFalse();
+        }
+    }
+
+    @Nested
     @DisplayName("verifying an UNKNOWN write")
     class Verification {
 

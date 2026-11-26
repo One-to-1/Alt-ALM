@@ -162,7 +162,7 @@ finding in the project surfaced by product code under test rather than a hand-wr
   **bounded retry on 5xx reads** — separate from the 5xx-on-*write* verify-by-query rule (**Q46**).
 
 🟡 **P2 IN PROGRESS — the write core, the CRUD endpoints and the validation layer are in and
-verified live (2026-08-19). **418 BFF tests + 167 SPA tests green** as of 2026-11-26 (`-Pcontract` not re-run since 2026-08-21, when it was 438). **CRUD is
+verified live (2026-08-19). **428 BFF tests + 175 SPA tests green** as of 2026-11-26 (`-Pcontract` not re-run since 2026-08-21, when it was 438). **CRUD is
 complete in the SPA (2026-08-20)** — read, create, edit, comment, delete — and the whole path is
 verified end to end against the live sandbox (probe 32), in the SPA's own request shapes.**
 `AlmWriteClient` is the single write path; `ApiIsReadOnlyTest` asserts writes *route through it*
@@ -302,6 +302,12 @@ duplicate name (`a.txt` → `a1.txt`, HTTP 201) and with `override-existing-atta
 what the user is told. A 0-byte upload gets a misleading **404**, so the BFF refuses it first. A 5xx
 upload is verified by "exactly one new attachment with the size sent", never by name. The 50 MB
 limit is Alt-ALM's own; ALM's is UNVERIFIED above 10.5 MB.
+
+✅ **Test parameters can be listed, added and removed on a test (2026-11-26, #45)** — probe 41.
+⚠️ A **duplicate name is a 500 that commits nothing** (case-insensitive), so `AlmKnownRefusals` maps
+it to `REJECTED`: the first, evidence-gated exception to "5xx → UNKNOWN" — add an entry only with a
+probe that re-read the collection. ⚠️ ALM **allows deleting a parameter a step still uses** (200) and
+turns the step's `<<<token>>>` into plain text; the UI warns via `ref-count`.
 
 🟢 **P1 IS FEATURE-COMPLETE (2026-08-18).** Grid (metadata-driven
 columns, sort, filter, paging, **group-by with real counts**), folder tree, detail pane with a

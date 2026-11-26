@@ -55,7 +55,10 @@ public class RecordService {
             "requirements", "tests", "defects", "design-steps",
             "test-sets", "test-instances", "test-folders", "test-set-folders",
             "releases", "release-cycles", "release-folders",
-            "defect-links", "req-traces", "requirement-coverages");
+            "defect-links", "req-traces", "requirement-coverages",
+            // Created through ParameterService, which owns the body ALM needs; edited and deleted
+            // here like any row with an id (probe 41).
+            "test-parameters");
 
     private final AlmWriteClient writes;
     private final AlmEntityClient reads;

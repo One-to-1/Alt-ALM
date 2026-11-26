@@ -1,4 +1,4 @@
-# Session State — updated 2026-11-26 (**P1 COMPLETE**; P2 has CRUD, comments, choices, attachments read+upload+remove, and linking)
+# Session State — updated 2026-11-26 (**P1 COMPLETE**; P2 has CRUD, comments, choices, attachments read+upload+remove, linking, and test parameters)
 
 Working state, written immediately before a context compact so the continuation loses nothing.
 Original kickoff: [docs/prompts/fable-5-research-and-plan.md](../prompts/fable-5-research-and-plan.md).
@@ -6,17 +6,17 @@ Original kickoff: [docs/prompts/fable-5-research-and-plan.md](../prompts/fable-5
 ## ⚠️ How to read this file
 
 It is **append-mostly and chronological**, so the early sections describe a world that no longer
-exists. Jump straight to **"Attachment upload and remove are in (2026-11-26)"**, then **"Where P1 stands after 2026-08-18"**, then the
+exists. Jump straight to **"Test parameters are in (2026-11-26)"**, then **"Attachment upload and remove are in"**, then **"Where P1 stands after 2026-08-18"**, then the
 **"Known residual issues"** and **"What P1 does NOT have"** lists directly under it. Everything above
 those is history, kept for the reasoning it records rather than as a plan — where a stale block could
 be mistaken for one, it is marked.
 
 **Current state in one paragraph (2026-11-26):** P0 and P1 are done; P2 has CRUD, comments, choice
-fields, multi-value fields, linking, and attachments read **plus upload/remove**. 418 BFF tests and
-167 SPA tests green; `main` has unpushed commits (first push needs a GitHub sign-in on this Windows user). Every write goes through
+fields, multi-value fields, linking, attachments read **plus upload/remove**, and **test parameters**
+(#45). 428 BFF tests and 175 SPA tests green; `main` has unpushed commits (first push needs a GitHub sign-in on this Windows user). Every write goes through
 `AlmWriteClient`, guarded by `ApiIsReadOnlyTest`. Changes are now checked live in Firefox (the
-agents profile, via the Firefox DevTools MCP) before committing. **Start at "Attachment upload and
-remove are in"** further down — it lists what is next. ⚠️ The paragraph that used to sit here
+agents profile, via the Firefox DevTools MCP) before committing. **Start at "Test parameters are
+in"** further down — it lists what is next. ⚠️ The paragraph that used to sit here
 ("there is still no write path") described August and is retired.
 
 ## Phase 0 decisions (user-confirmed)
@@ -1448,7 +1448,37 @@ had simply selected a project with an empty Requirements root. Resolve the index
 
 ---
 
-## Attachment upload and remove are in (2026-11-26) — read this first
+## Test parameters are in (2026-11-26) — read this first
+
+**428 BFF tests, 175 SPA tests green.** A test's detail pane has a **Test Parameters** tab (derived
+from the `testToParameterComposition` relation — no new read code, just `test-parameter` →
+`test-parameters` on the related allowlist). It lists name, default value, description and
+`ref-count`; **Add parameter…** opens an inline form; rows remove with the same two-click confirm as
+links and files. Verified in Firefox against sandbox test 22: list, add (`a<b & c` round-trips as
+text), the case-insensitive duplicate blocked in the form, the same duplicate sent straight to the BFF
+answered **400 REJECTED** with ALM's message, remove.
+
+- **Probe 41** (live-probe-log) shaped it: the flat read equals the nested one; a duplicate name is a
+  **500 that stores nothing**, case-insensitively; renaming a used parameter rewrites the step's
+  token; **deleting a used one is allowed (200) and turns the step's `<<<token>>>` into plain text**;
+  `order` is never renumbered.
+- **BFF**: `ParameterService` builds the create (`parent-id`, `name`, `ref-count` 0 always, memo
+  fields escaped from plain text) behind `POST /api/records/tests/{id}/parameters`; edit/delete are
+  the generic record routes (`test-parameters` is now writable).
+- ⚠️ **New: `AlmKnownRefusals`** — the first exception to "every 5xx is UNKNOWN". A 5xx whose title
+  matches a **probe-verified** nothing-committed refusal becomes `REJECTED`; only
+  `Duplicate Test Parameter: ` is listed. Each entry needs a probe that re-read the collection.
+  Without it, a typo'd duplicate showed "we cannot tell whether it was saved" — or, worse, verification
+  by name found the *existing* parameter and reported the refused write as done.
+- **SPA**: `ParameterAdder` (blocks a case-insensitive clash before sending), confirm text says
+  "Used in steps — remove?" when `ref-count` > 0. Row counts now say files/parameters, not records.
+
+**Not done**: editing a parameter in place (rename / default value — `PUT` is verified and the route
+exists, there is just no UI yet); reordering (deliberately not offered — no renumbering, and no
+multi-row transaction); step-parameters (actual values per test instance — that is Test Lab, P3).
+Remaining P2: `rbt-*` risk + Analyze (#17–19), bulk update (#106), filter persistence (#154–158).
+
+## Attachment upload and remove are in (2026-11-26)
 
 **418 BFF tests, 167 SPA tests green.** The Attachments tab has **Attach file…** and a two-click
 remove (✕ → "Remove?"), both gated on the project-writable flag like Edit and Link. Verified in

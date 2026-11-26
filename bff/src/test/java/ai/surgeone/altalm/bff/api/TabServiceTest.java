@@ -186,6 +186,25 @@ class TabServiceTest {
     }
 
     @Test
+    @DisplayName("a test has a Parameters tab, from its composition relation, filtered by parent-id")
+    void testHasAParametersTab() throws IOException {
+        when(metadata.relations(eq(PROJECT), eq("test"))).thenReturn(relations("test"));
+
+        TabDto.Tab params = service.strip(PROJECT, "tests").tabs().stream()
+                .filter(t -> t.collection().equals("test-parameters"))
+                .findFirst().orElseThrow();
+
+        // testToParameterComposition: the reference lives in the parameter, as parent-id. Probe 41
+        // read the flat collection that way and got exactly the nested route's rows.
+        assertThat(params.relations()).contains("testToParameterComposition");
+        assertThat(params.tables()).singleElement().satisfies(t -> {
+            assertThat(t.scopeField()).isEqualTo("parent-id");
+            // Not a link: a parameter is created by its own route, not by pointing at a record.
+            assertThat(t.link()).isNull();
+        });
+    }
+
+    @Test
     @DisplayName("each table carries the filter that would scope a drill-in to the open record")
     void tableCarriesItsScopeFilter() throws IOException {
         when(metadata.relations(eq(PROJECT), eq("requirement"))).thenReturn(relations("requirement"));

@@ -331,3 +331,62 @@
   background: var(--danger-bg);
   color: var(--danger);
 }
+
+/* ---- test parameters -------------------------------------------------------------------------
+
+   The add form sits inside the tab, above the table, for the LinkPicker's reason: the parameters
+   already there stay visible while a name is chosen, which is what makes the duplicate warning
+   checkable. Label/input pairs on a two-column grid so three short fields read as one row of
+   intent, and stack on a narrow pane. */
+
+.param-adder {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+}
+
+.param-adder-fields {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+  margin-bottom: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.param-adder-fields label {
+  color: var(--text-muted);
+}
+
+.param-adder-fields input {
+  font: inherit;
+  min-width: 0;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-h);
+}
+
+.param-adder-fields input:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.param-adder-fields input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.param-adder-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+@media (max-width: 480px) {
+  .param-adder-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

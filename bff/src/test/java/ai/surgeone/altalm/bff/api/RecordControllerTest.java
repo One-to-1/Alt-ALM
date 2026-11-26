@@ -76,6 +76,43 @@ class RecordControllerTest {
     @MockitoBean
     private AttachmentService attachments;
 
+    @MockitoBean
+    private ParameterService parameters;
+
+    @Nested
+    @DisplayName("test parameters")
+    class Parameters {
+
+        @Test
+        @DisplayName("adding one passes plain text through, 201 on commit")
+        void add() throws Exception {
+            when(parameters.create(any(), eq("22"), eq("browser"), eq("which one"), eq("firefox")))
+                    .thenReturn(committed("31"));
+
+            mvc.perform(post("/api/records/tests/22/parameters")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"name\":\"browser\",\"description\":\"which one\","
+                                    + "\"defaultValue\":\"firefox\"}"))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.id").value("31"));
+        }
+
+        @Test
+        @DisplayName("⚠️ a duplicate name is a 400 refusal with ALM's message, not a 502")
+        void duplicateIs400() throws Exception {
+            when(parameters.create(any(), any(), any(), any(), any())).thenReturn(
+                    new WriteDto.WriteResponse("REJECTED", null, false, false,
+                            "qccore.general-error", "Duplicate Test Parameter: 'browser'",
+                            List.of()));
+
+            mvc.perform(post("/api/records/tests/22/parameters")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"name\":\"Browser\"}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.detail").value("Duplicate Test Parameter: 'browser'"));
+        }
+    }
+
     private static WriteDto.WriteResponse committed(String id) {
         return new WriteDto.WriteResponse("COMMITTED", id, false, false, "", "committed", List.of());
     }

@@ -57,7 +57,10 @@ public final class AlmCollections {
             "defect-link", "defect-links",
             "req-trace", "req-traces",
             "requirement-coverage", "requirement-coverages",
-            "attachment", "attachments");
+            "attachment", "attachments",
+            // Probe 41: the flat read with {parent-id[test]} returns exactly the nested
+            // tests/{id}/test-parameters rows, so the test's own composition relation fills it.
+            "test-parameter", "test-parameters");
 
     private AlmCollections() {
     }

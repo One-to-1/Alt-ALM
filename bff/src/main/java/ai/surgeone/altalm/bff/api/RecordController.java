@@ -68,13 +68,15 @@ public class RecordController {
     private final RecordService records;
     private final LinkService links;
     private final AttachmentService attachments;
+    private final ParameterService parameters;
     private final AlmCredentials credentials;
 
     public RecordController(RecordService records, LinkService links, AttachmentService attachments,
-                            AlmCredentials credentials) {
+                            ParameterService parameters, AlmCredentials credentials) {
         this.records = records;
         this.links = links;
         this.attachments = attachments;
+        this.parameters = parameters;
         this.credentials = credentials;
     }
 
@@ -192,6 +194,28 @@ public class RecordController {
             throws IOException {
         WriteDto.WriteResponse response = attachments.upload(resolve(project), collection, id,
                 file.getOriginalFilename(), file.getBytes());
+        return respond(response, HttpStatus.CREATED);
+    }
+
+    /**
+     * Adds a parameter to a test. 201 on a committed write.
+     *
+     * <p>A route of its own because the create body is ALM knowledge the SPA should not hold — see
+     * {@link ParameterService}. Editing and removing one are {@link #update}/{@link #delete} on
+     * {@code test-parameters}, like any row with an id.
+     *
+     * <p>⚠️ A duplicate name — case-insensitively — is a 400 {@code REJECTED} carrying ALM's message,
+     * not a 502: probe 41 showed ALM's 500 for it stores nothing.
+     */
+    @PostMapping("/tests/{id}/parameters")
+    public ResponseEntity<WriteDto.WriteResponse> addParameter(@PathVariable String id,
+                                                               @RequestParam(required = false) String project,
+                                                               @RequestBody WriteDto.ParameterRequest request) {
+        if (request == null) {
+            throw new IllegalArgumentException("a parameter is required");
+        }
+        WriteDto.WriteResponse response = parameters.create(resolve(project), id, request.name(),
+                request.description(), request.defaultValue());
         return respond(response, HttpStatus.CREATED);
     }
 

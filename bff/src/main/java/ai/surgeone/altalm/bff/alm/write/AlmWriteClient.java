@@ -306,6 +306,11 @@ public final class AlmWriteClient {
             }
             String errorId = jsonText(body, "Id");
             String errorTitle = jsonText(body, "Title");
+            // A 5xx is UNKNOWN unless a probe has shown that this particular refusal stores
+            // nothing — see AlmKnownRefusals for why that list needs evidence per entry.
+            if (result == AlmWriteOutcome.UNKNOWN && AlmKnownRefusals.committedNothing(errorTitle)) {
+                return AlmWriteResult.rejected(errorId, errorTitle, retried);
+            }
             return result == AlmWriteOutcome.REJECTED
                     ? AlmWriteResult.rejected(errorId, errorTitle, retried)
                     : AlmWriteResult.unknown(errorId, errorTitle, retried);

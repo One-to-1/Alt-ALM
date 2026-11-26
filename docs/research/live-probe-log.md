@@ -2418,3 +2418,40 @@ Consequences built into P2's upload path: never send `override-existing-attachme
 name ALM **stored**, not the one sent; refuse empty files before ALM sees them; and verify a 5xx
 upload by "exactly one new attachment with the size sent" — never by name, because the name may have
 been taken already and mine may have been renamed.
+
+## Probe 41 - test parameters as a UI feature: duplicates are a 500, deletes leave steps behind (2026-11-26)
+
+`scripts/probe/probe-test-parameters.py`. Probe 9 settled how to *create* a parameter (the
+generator's half). This probe asked what a Parameters tab on a test will run into. Subject: a fresh
+test (sandbox id 22); records kept, attributed by the before/after diff.
+
+| question | answer |
+|---|---|
+| flat `test-parameters?query={parent-id[T]}` vs nested `tests/{T}/test-parameters` | **identical rows** (same ids). The flat read is what the tab path uses |
+| `order-by={order[DESC]}` on the flat read | honoured |
+| what does a create return? | **201 + the entity** (`id`, `order` auto-assigned 1, 2, 3 …, `ref-count` 0, `parent-id`) |
+| create without `ref-count` | still the opaque **500** `missing required field TP_REF_COUNT` (probe 9 reproduced) |
+| duplicate name on the same test | ⚠️ **500** `Duplicate Test Parameter: '<name>'` — and **nothing is stored** (row count unchanged). The check is **case-insensitive**: `_A` against `_a` is the same 500 |
+| rename onto an existing name | the same **500**, nothing changed |
+| space, non-ASCII, `<x>`, `.`/`-` in a name | **201**, all stored exactly |
+| name of 260 chars / empty name | clean **400** (`'Parameter Name' field value length must not exceed 255.` / `required-field-missing`) |
+| `PUT` `description` | 200; a memo — comes back wrapped as `<html><body>\n…\n</body></html>` |
+| `PUT` `default-value` | 200; ⚠️ came back **unwrapped** (`dv 1`) here, though probe 9 read back a wrapped value. Store what the user typed; render either |
+| `PUT` `order` | 200, but ⚠️ **no renumbering** — two parameters can now both be `order` 1 |
+| effect on the parent test | **`ver-stamp` moves on every parameter write** (create moved it 6 → 9; each PUT by 2) |
+| rename a parameter a design step uses (token, `ref-count` 1) | 200, and ✅ the **step text follows**: `<<<old>>>` became `<<<new>>>` |
+| `DELETE test-parameters/{id}`, unused | **200**; again → clean **404** `entity-not-found` |
+| `DELETE` a **used** parameter (`ref-count` 1) | ⚠️ **200, allowed.** The step's token was rewritten from `&lt;&lt;&lt;name&gt;&gt;&gt;` to `&lt;name&gt;` — no longer a token — while the step's `has-params` stays `Y`. Mechanism UNVERIFIED (only one deletion observed) |
+
+Consequences for P2 #45:
+
+- The tab needs no new read code: `test-parameter` → `test-parameters` joins the related-collection
+  allowlist and `testToParameterComposition` (already in the relation metadata) does the rest.
+- ⚠️ **A duplicate name is a 5xx that did not commit**, so the generic "5xx → UNKNOWN" rule would
+  show "we can't tell whether it was saved" for an ordinary typo. Verify a create by **a new id with
+  that name appearing** (ids listed before and after), which turns this 500 into a verified
+  REJECTED. The SPA should also refuse a case-insensitive duplicate before sending.
+- Deleting a parameter a step still uses is allowed by ALM and quietly breaks the step's token, so the
+  UI must say so (show `ref-count`, warn on delete when it is above 0).
+- `order` is not offered for editing: ALM does not renumber, and a reorder UI would have to rewrite
+  every sibling — a multi-row write with no transaction (probe 29).

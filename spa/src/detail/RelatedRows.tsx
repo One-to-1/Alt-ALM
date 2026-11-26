@@ -17,6 +17,7 @@ import {
 } from '../api/client.ts'
 import { renderCell } from '../grid/renderers.tsx'
 import { LinkPicker } from './LinkPicker.tsx'
+import { ParameterAdder } from './ParameterAdder.tsx'
 import './RelatedRows.css'
 
 interface Props {
@@ -75,6 +76,15 @@ const COLUMNS_BY_COLLECTION: Record<string, string[]> = {
   'defect-links': ['second-endpoint-type', 'second-endpoint-status', 'link-type', 'comment'],
   'req-traces': ['comment', 'owner', 'last-modified'],
   attachments: ['name', 'file-size', 'last-modified'],
+  // `ref-count` is how many step references use the parameter — the number that says whether
+  // removing it breaks a step (probe 41).
+  'test-parameters': ['name', 'default-value', 'description', 'ref-count'],
+}
+
+/** How many design-step references use a parameter row, from its `ref-count`. 0 when unknown. */
+function usesOf(values: Record<string, string[]>): number {
+  const n = Number(values['ref-count']?.[0] ?? '0')
+  return Number.isFinite(n) && n > 0 ? n : 0
 }
 
 /** Fallback ordering for a link table this build has no pinned set for — a project may define one. */
@@ -307,8 +317,17 @@ function LinkTable({
   const isAttachments = table.grid.collection === 'attachments'
   /** Attach and remove files. Gated on the same project-writable flag as Link and Edit. */
   const attachable = isAttachments && writable
-  /** Whether rows get a remove button — a link row, or a file. */
-  const removable = linkable || attachable
+  /**
+   * A test's parameters: added through their own route, removed like any row with an id.
+   *
+   * Keyed on the rows' collection AND the owner being a test — the add route is a test's, and
+   * a parameter table reached from anywhere else would post to an owner that cannot hold one.
+   */
+  const isParameters = table.grid.collection === 'test-parameters'
+  const parameterEditable = isParameters && owner.collection === 'tests' && writable
+  /** Whether rows get a remove button — a link row, a file, or a parameter. */
+  const removable = linkable || attachable || parameterEditable
+  const [addingParameter, setAddingParameter] = useState(false)
 
   const fileInput = useRef<HTMLInputElement>(null)
   const [uploading, setUploading] = useState(false)
@@ -376,7 +395,7 @@ function LinkTable({
     // An unlink has no editor to keep open and nothing to preserve, so the whole outcome collapses
     // to one line above the table. `unknown` still says what it always says: go and look, do not
     // press again. Probe 38 saw a DELETE answer HTTP 500 with the row genuinely gone.
-    const what = isAttachments ? 'attachment' : 'link'
+    const what = isAttachments ? 'attachment' : isParameters ? 'parameter' : 'link'
     setUnlinkError(
       result.kind === 'unknown'
         ? `ALM returned a server error and the ${what} may or may not have been removed. Reload the record to see.`
@@ -392,7 +411,7 @@ function LinkTable({
 
   return (
     <section className="related-section">
-      {(showCaption || canDrillIn || linkable || attachable) && (
+      {(showCaption || canDrillIn || linkable || attachable || parameterEditable) && (
         <div className="related-caption-row">
           {showCaption && <h3 className="related-caption">{table.label}</h3>}
           {linkable && meta && (
@@ -433,6 +452,17 @@ function LinkTable({
               </button>
             </>
           )}
+          {parameterEditable && (
+            <button
+              type="button"
+              className="related-link-add"
+              onClick={() => setAddingParameter((open) => !open)}
+              aria-expanded={addingParameter}
+              title="Add a parameter to this test"
+            >
+              {addingParameter ? 'Cancel' : 'Add parameter…'}
+            </button>
+          )}
           {canDrillIn && (
             <button
               type="button"
@@ -464,6 +494,16 @@ function LinkTable({
         />
       )}
 
+      {addingParameter && parameterEditable && (
+        <ParameterAdder
+          project={owner.project}
+          testId={owner.entityId}
+          existingNames={table.grid.rows.map((r) => r.values.name?.[0] ?? '').filter(Boolean)}
+          onAdded={onChanged}
+          onClose={() => setAddingParameter(false)}
+        />
+      )}
+
       {uploadNote && (
         <p
           className={`related-note related-note-${uploadNote.tone}`}
@@ -481,7 +521,11 @@ function LinkTable({
 
       {table.grid.rows.length === 0 ? (
         <p className="related-empty">
-          {isAttachments ? 'No files attached yet.' : 'Nothing linked here yet.'}
+          {isAttachments
+            ? 'No files attached yet.'
+            : isParameters
+              ? 'This test has no parameters.'
+              : 'Nothing linked here yet.'}
         </p>
       ) : (
         <>
@@ -504,7 +548,9 @@ function LinkTable({
                       read as a data column. `scope="col"` still names it for a screen reader. */}
                   {removable && (
                     <th scope="col" className="related-unlink-head">
-                      <span className="sr-only">{isAttachments ? 'Remove file' : 'Remove link'}</span>
+                      <span className="sr-only">
+                        {isAttachments ? 'Remove file' : isParameters ? 'Remove parameter' : 'Remove link'}
+                      </span>
                     </th>
                   )}
                 </tr>
@@ -512,6 +558,10 @@ function LinkTable({
               <tbody>
                 {table.grid.rows.map((row) => {
                   const target = table.targets[row.id]
+                  const paramName = row.values.name?.[0] ?? `parameter ${row.id}`
+                  // ⚠️ ALM lets a parameter a step still uses be deleted, answers 200, and rewrites
+                  // the step's <<<token>>> into plain text (probe 41). The confirm says so.
+                  const uses = isParameters ? usesOf(row.values) : 0
                   return (
                     <tr key={row.id}>
                       {hasTargets && (
@@ -582,6 +632,9 @@ function LinkTable({
                               aria-label={
                                 isAttachments
                                   ? `Confirm removing ${row.values.name?.[0] ?? `attachment ${row.id}`}`
+                                  : isParameters
+                                    ? `Confirm removing parameter ${paramName}` +
+                                      (uses > 0 ? `, which ${uses === 1 ? 'a step uses' : `${uses} step references use`}` : '')
                                   : target
                                     ? `Confirm unlinking ${target.entity} ${target.id}`
                                     : `Confirm removing link ${row.id}`
@@ -592,7 +645,7 @@ function LinkTable({
                               onBlur={() => setConfirming((id) => (id === row.id ? null : id))}
                               autoFocus
                             >
-                              Remove?
+                              {uses > 0 ? 'Used in steps — remove?' : 'Remove?'}
                             </button>
                           ) : (
                             <button
@@ -606,6 +659,8 @@ function LinkTable({
                               aria-label={
                                 isAttachments
                                   ? `Remove ${row.values.name?.[0] ?? `attachment ${row.id}`}`
+                                  : isParameters
+                                    ? `Remove parameter ${paramName}`
                                   : target
                                     ? `Unlink ${target.entity} ${target.id}`
                                     : `Remove link ${row.id}`
@@ -613,6 +668,10 @@ function LinkTable({
                               title={
                                 isAttachments
                                   ? 'Remove this file from the record'
+                                  : isParameters
+                                    ? uses > 0
+                                      ? 'Remove this parameter — steps that use it keep their text, but it stops being a parameter'
+                                      : 'Remove this parameter from the test'
                                   : target
                                     ? `Unlink ${target.entity} ${target.id}`
                                     : 'Remove this link'
@@ -630,7 +689,11 @@ function LinkTable({
             </table>
           </div>
           <p className="related-count">
-            {table.grid.rows.length} {table.grid.rows.length === 1 ? 'record' : 'records'}
+            {table.grid.rows.length}{' '}
+            {(() => {
+              const noun = isAttachments ? 'file' : isParameters ? 'parameter' : 'record'
+              return table.grid.rows.length === 1 ? noun : `${noun}s`
+            })()}
             {/* Never "of N": the server's TotalResults describes the page, not the collection. */}
             {table.grid.page.mayHaveMore && ' — more may exist'}
           </p>
