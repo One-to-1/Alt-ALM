@@ -366,9 +366,11 @@ See [docs/plan/implementation-plan.md](docs/plan/implementation-plan.md) for P1'
 [docs/research/SESSION-STATE.md](docs/research/SESSION-STATE.md) for the P1 status section
 (what works, the UI decisions not to re-litigate, and the known gaps).
 
-✅ **Toolchain ready**: Node 24.13.1, git 2.54, **JDK 25.0.4 Temurin** (machine-level `JAVA_HOME`
-set by its installer — do NOT add user-level Java env vars, they shadow it). No local Maven/Gradle
-needed; the wrapper handles it. ⚠️ The repo sits in a **OneDrive-synced folder**, which locks
+✅ **Toolchain ready** (updated 2026-11-26): Node 24.22.3, git 2.56.1, **JDK 25.0.5 Temurin**
+(machine-level `JAVA_HOME` set by its installer — do NOT add user-level Java env vars, they shadow
+it). No local Maven/Gradle needed; the wrapper handles it. graphify 0.9.106 is a `uv` tool in
+`~/.local/bin` (on the user PATH). ⚠️ The Windows user changed (2026-11): git needs this repo in
+`safe.directory`, and a shell opened before a toolchain update still holds the OLD `JAVA_HOME`. ⚠️ The repo sits in a **OneDrive-synced folder**, which locks
 `bff/target` and breaks `mvnw clean` — run without `clean`, or exclude `bff/target` and
 `spa/node_modules` from sync.
 
