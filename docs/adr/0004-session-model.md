@@ -139,3 +139,35 @@ ALM key in browser-readable storage is rejected outright on three independent gr
 origin-scoped so ALM would never receive it anyway; a JS-readable cookie is exposed to any XSS or
 compromised dependency; and an ALM API key inherits its user's full permission scope rather than being
 a scoped token (api-ref §2.4).
+
+## Addendum 2 — no app-level user model for the office deployment (2026-11-26)
+
+**User decision, 2026-11-26:** Alt-ALM will be deployed on a Windows server for the whole office on
+the local network, keeping **one** API key, because the target is a **dev/qa/test** ALM instance —
+*"so it's fine"*. The single service-account key stands (it was already the decision); what changes
+is the bullet promising Alt-ALM its **own, independent app-level user model**. For this deployment
+there is none: no Alt-ALM login, no Alt-ALM users.
+
+Accepted consequences — written down so they are a choice, not a discovery:
+
+- **Attribution is one identity, end to end.** ALM's history shows the API user for every change, and
+  the Decision's mitigation ("set `detected-by`/owner per Alt-ALM user") has no Alt-ALM user to set —
+  those fields are whatever the person filling the form chooses. Who changed what is not recoverable
+  from either system.
+- **Reach is the network.** Anyone on the office LAN who can open the page can create, edit and
+  delete in every enrolled project. Enrolment (`alt-alm.alm.readable-projects`) is the only control,
+  and it is per server, not per person.
+- **The blast radius of the key is the blast radius of the LAN.** Rotating the key at Site Admin
+  still works as before.
+
+**Revisit if** Alt-ALM is reached from outside the office network, or a production ALM instance is
+enrolled, or someone needs to know who made a change. The session manager's interface boundary is
+unchanged, so either an app-level login or per-user keys can still be added without a redesign.
+
+**Also corrected (plan review):** the "validation layer must independently enforce
+Required/Editable/List-binding" bullet describes a validator that was deliberately **not** built.
+`AlmWriteValidator` does not enforce required-on-create or editable — probe 9's `ref-count` is
+`required:false, editable:false` and a create fails without it, so either check would refuse writes
+ALM accepts. It does check lookup-list membership (since 2026-08-20), and validates nothing when the
+list evidence is missing. The workflow-bypass gap stays a permanent, documented limitation, as the
+Decision says.

@@ -1,12 +1,17 @@
 # Alt-ALM — Architecture
 
-Status: Draft, lead-decision-bound. Elaborates decisions D1–D7 in
+Status: Draft, lead-decision-bound. **Corrected 2026-11-26** against the code and probe log
+(`plan-review-2026-11-26.md` §2) and updated for the office-LAN deployment decision (§1 Deployment);
+each correction is marked in place. Elaborates decisions D1–D7 in
 [`_lead-decision-brief.md`](_lead-decision-brief.md); does not overturn them. Every load-bearing claim
 cites `docs/research/alm-api-reference.md` (api-ref) or `docs/research/alm-data-model.md` (data-model)
 by section; `UNVERIFIED` items are labelled, never assumed. Constraints carried from `CLAUDE.md`:
 documented REST (+ OTA/COM as an allowed fallback) only, undocumented endpoints go to the risk
-register not the implementation, `Secrets/` is never read into a document or logged, writes are
-sandbox-only behind an allowlist, unverified claims stay labelled.
+register not the implementation, `Secrets/` is never read into a document or logged, unverified
+claims stay labelled. ⚠️ *Corrected 2026-11-26 (plan review):* this header used to say "writes are
+sandbox-only behind an allowlist". That rule was **lifted by the user on 2026-08-18** — Alt-ALM may
+write to any **enrolled** project, and enrolment is the only control (§1 Targets). Probe scripts still
+write to the sandbox only, and the generator still refuses any target not on its own allowlist.
 
 ---
 
@@ -20,7 +25,7 @@ third-party origin. The only workable shape is a server that owns the ALM sessio
 clean JSON API to the SPA.
 
 ```
-┌─────────────┐        HTTPS, Alt-ALM's own JSON API, app-level auth (cookie/JWT)
+┌─────────────┐        HTTP(S), Alt-ALM's own JSON API — no app-level login (§1 Deployment)
 │   Browser    │ ───────────────────────────────────────────────────┐
 │  React+TS    │                                                     │
 │     SPA      │ ◄───────────────────────────────────────────────────┘
@@ -47,7 +52,8 @@ clean JSON API to the SPA.
         └───────────────────────────────┘                    └───────────────────────────────┘
                         ▲
                         │ present only where a REST gap is verified genuine (D3)
-                        │ step-parameters · BPT components · similar-defects
+                        │ BPT components · similar-defects · + ADR 0003 Add. 3 surfaces
+                        │ (step-parameters left this list — plain REST since probe 9)
 
         ┌───────────────────────────────┐
         │  Secrets/ (git-ignored)        │   read by BFF process only, at startup / per-call;
@@ -55,11 +61,33 @@ clean JSON API to the SPA.
         └───────────────────────────────┘
 ```
 
-**Targets.** The BFF is configured with one or more named ALM domain/project targets. Every target
-carries an explicit `sandbox: true|false` flag. Generator writes and any "designated sandbox" UI
-affordance check this flag; production targets are read-only unless a human has explicitly flipped it,
-per `CLAUDE.md`'s hard constraint. The allowlist (D6) is a superset check on top of this: even a
-sandbox-flagged target must also appear in the generator's explicit allowlist before writes proceed.
+**Targets.** The BFF is configured with one or more enrolled ALM domain/project targets
+(`alt-alm.alm.readable-projects`). ⚠️ *Corrected 2026-11-26 (plan review):* this paragraph used to
+describe a per-target `sandbox: true|false` flag and "production targets are read-only unless a human
+has explicitly flipped it". **No such flag exists**, and the read-only rule was **lifted by the user on
+2026-08-18** (confirmed 2026-08-19: every enrolled project is readable *and* writable). `AlmAccessPolicy`
+permits writes to any enrolled project, so **enrolment is the only control** — the SPA's Edit button is
+gated on exactly that. Two separate guards remain: `ApiIsReadOnlyTest` fails the build if a write
+mapping can bypass `AlmWriteClient`, and the generator (D6) refuses any target not on its **own**
+explicit allowlist, independent of enrolment.
+
+**Deployment (2026-11-26, user decision).** Alt-ALM runs on **one Windows server on the office LAN**,
+used by the whole office, as a Windows service. It holds **one shared API key** (the "PAT"); the ALM
+target is a **dev/qa/test instance**. There is **no per-user ALM identity and no Alt-ALM login** — the
+user accepted this explicitly. Accepted consequences, stated so nobody mistakes them for oversights:
+
+- every ALM change is attributed to the single API user (ALM history cannot say which person made it);
+- anyone who can reach the server on the LAN can read and write every enrolled project;
+- enrolment stays the only control over *what* can be written.
+
+The BFF therefore **listens on the LAN**, not on `127.0.0.1`. One thing the LAN decision does not cover
+is an **outside website** using an office browser as its proxy: the multipart attachment upload is a
+CORS "simple" request, so any page open in a browser on the LAN could submit it without a preflight
+(reasoned from the code, not demonstrated — `plan-review-2026-11-26.md` §1). Hence deployment-track
+item **D1: refuse write requests whose `Origin`/`Sec-Fetch-Site` is not Alt-ALM's own origin**, with a
+test that a cross-site multipart POST is rejected. An app-level user model (ADR 0004) is **not part of
+this deployment**; it stays the documented option if Alt-ALM ever leaves the LAN or the ALM instance
+stops being dev/qa/test.
 
 **Deployment shape** (detail in §4.4): SPA static assets + BFF ship as one Spring Boot JAR (embedded
 Tomcat serves both the API and the built SPA bundle). The OTA bridge, when present, is a separate
@@ -87,19 +115,27 @@ API key in `Secrets/` (D4). Responsibilities: `oauth2/login` handshake (api-ref 
 `GET`/`PUT site-session` before `REST_SESSION_MAX_IDLE_TIME` (default 60 min, api-ref §2.2) elapses,
 XSRF header injection (the `XSRF-TOKEN` cookie value echoed as `X-XSRF-TOKEN` on every non-GET —
 api-ref §2.2, 401-verified), and session-loss recovery (re-login on `qccore.session-has-expired` or a
-liveness-check failure via `GET /qcbin/v2/rest/is-authenticated`, api-ref §2.3 — note the legacy Core
-path is JSON-hostile, 406 on `Accept: application/json`). Sits behind an interface so a future
-per-user-API-key mode can slot in without a redesign (D4, ADR 0004).
+failed `GET site-session` keepalive). ⚠️ *Corrected 2026-11-26 (plan review):* this used to name
+`GET /qcbin/v2/rest/is-authenticated` as the liveness check. It is **not one** — it returns 200 while
+every project call returns 401 (probe 13); the liveness signal is the `GET site-session` keepalive.
+Logout is two calls, both needing XSRF (`DELETE site-session`, then `POST authentication-point/logout`,
+best-effort — probe 13). Sits behind an interface so a future per-user-API-key mode can slot in without
+a redesign (D4, ADR 0004) — not planned for the office-LAN deployment (§1 Deployment).
 
 **Metadata service.** Fetches `customization/entities/{entity}/fields`, `.../types`,
-`used-lists`/`lists`, and `customization/users` per project, caches with explicit invalidation (manual
-refresh action + TTL fallback — exact TTL is a config value, not a verified server behaviour).
-Discovers tree roots at runtime via `?query={parent-id[0]}` rather than hardcoding them (data-model
-§2.1) — the user-supplied defaults (requirement root id 0, test-folder root id 2 "Subject", test-set
-root id 0 "Root") are a documented **sanity check** the service asserts against post-discovery, not a
-hardcoded fallback path, because test-folder and release-folder roots are stated to be project-specific
-(data-model §2.1; release-folder root is explicitly `UNVERIFIED`, discover-before-hardcode). List-Ids
-are instance-specific and must never be hardcoded either (api-ref §6.8).
+`used-lists`, and `customization/users` per project, caches with **explicit invalidation only** —
+project-scoped, single-flight, a failed load not cached. ⚠️ *Corrected 2026-11-26 (plan review):* this
+used to say "manual refresh + TTL fallback". There is **no TTL**, deliberately (`AlmMetadataCache`,
+ADR 0005): an operator lever, not luck. One `GET customization/used-lists` returns all lists **with
+their items inline** (39 lists / 125 items on the sandbox, 2026-08-20) — no per-list fetch.
+Discovers tree roots at runtime rather than hardcoding them. ⚠️ *Corrected 2026-11-26 (plan review):*
+the rule is **`{parent-id[-1]}` first, falling back to `{parent-id[0]}`** (probe 15). The earlier
+`?query={parent-id[0]}` rule resolves only 2 of 6 trees and for `test-set-folders` silently returns
+**Recycle Bin** — HTTP 200, one row, indistinguishable from correct. All six roots are verified on the
+sandbox, including the release-folder root (id 1 "Releases", probe 15) that this section used to list as
+`UNVERIFIED`. The user-supplied defaults (requirement root id 0, test-folder root id 2 "Subject",
+test-set root id 0 "Root") remain a **sanity check**, not a hardcoded fallback — roots are
+project-specific. List-Ids are instance-specific and must never be hardcoded either (api-ref §6.8).
 
 **Write-safety client** (D7 — the single implementation every write, UI- or generator-originated,
 flows through). Enumerated hazards, each with its probe citation:
@@ -107,12 +143,12 @@ flows through). Enumerated hazards, each with its probe citation:
 | Hazard | Enforcement | Citation |
 |---|---|---|
 | `Fields` array JSON member order affects server behaviour (wrong order → NPE-style 500s on otherwise-identical data) | Serialize every entity write with a fixed, deterministic field order (name → relational ids → type/subtype fields last); never rely on map/dict iteration order | api-ref §3.2 |
-| HTTP 5xx on a write is not proof the row wasn't committed (one 500 silently committed a row, found via `father-name` cross-reference) | Every 5xx write response is "unknown outcome" — verify by GET/query before any retry; retries are dedup-checked, never blind | api-ref §3.3 |
+| HTTP 5xx on a write is not proof the row wasn't committed (one 500 silently committed a row, found via `father-name` cross-reference) | Every 5xx write response is "unknown outcome" — verify by GET/query before any retry; retries are dedup-checked, never blind. **One evidence-gated exception (added 2026-11-26):** `AlmKnownRefusals` maps a 5xx whose error title matches a listed pattern to `REJECTED`. Each entry is a claim that a 5xx committed nothing and must cite a probe that re-read the collection; the only entry is `^Duplicate Test Parameter: ` (probe 41) | api-ref §3.3; probe 41 |
 | XSRF header missing → 401, but the gate runs pre-business-logic so there is no silent-commit risk on that specific failure | Inject `X-XSRF-TOKEN` on every non-GET automatically; treat this 401 shape as retryable-after-refresh, not fatal | api-ref §2.2 |
-| Bulk POST/PUT is non-transactional; 409 = partial failure with a per-item `BulkEntry` body | Always parse the 409 body per-item; never assume all-or-nothing on a bulk call | api-ref §4.5 |
+| ~~Bulk POST/PUT is non-transactional; 409 = partial failure with a per-item `BulkEntry` body~~ ⚠️ *Corrected 2026-11-26 (plan review):* **this server has no bulk write endpoint** — a multi-entity JSON body is parsed as one entity and 500s, the XML `<Entities>` wrapper is refused 400 (probe 29). Writes are **single-entity only** | Every multi-record operation (UI bulk update, generator batches) is a **per-row loop**, each row with its own outcome and its own 5xx verification. Do not design against a batch endpoint | probe 29 (supersedes api-ref §4.5 for this server) |
 | `page-size` silently caps at 2000 on Core (`REST_API_MAX_PAGE_SIZE`); Deprecated throws instead | Cap client-requested page sizes below 2000 and detect silent truncation by comparing returned count to `TotalResults` | api-ref §4.4 |
 | Roots and List-Ids are project-specific | Never hardcode; always resolve through the metadata service's runtime discovery | api-ref §6.1, §6.8; data-model §2.1 |
-| Multipart body construction is a library-specific compatibility risk (a PowerShell `-Form`-built body was rejected server-side; a hand-built body with explicit boundary/CRLF discipline and `file` part last succeeded 3/3) | Whatever HTTP client Java uses for multipart, integration-test it against the real server before relying on it in the generator's image-upload path | api-ref §6.6, data-model §6 |
+| Multipart body construction is a library-specific compatibility risk (a PowerShell `-Form`-built body was rejected server-side; a hand-built body with explicit boundary/CRLF discipline and `file` part last succeeded 3/3) | Whatever HTTP client Java uses for multipart, integration-test it against the real server before relying on it in the generator's image-upload path. **Done 2026-11-26:** `AlmWriteClient.upload` hand-builds the body, file part last, verified live (probe 40) | api-ref §6.6, data-model §6, probe 40 |
 | Design-step parameter tokens (`<<<name>>>`) are destroyed by the rich-text sanitizer unless HTML-entity-pre-encoded | Rich-text writer HTML-entity-encodes literal `<`/`>` in any free-text content it did not itself construct as valid markup | api-ref §6.4, data-model §6 |
 | Release-cycle dates outside the parent release's window are rejected server-side | Validate cycle dates client-side against the parent release before sending, to fail fast with a clearer message than the server's | api-ref §6.7, data-model §6 |
 | Direct `POST runs` is a dead end (8/8 failed across two rounds) | Route all run creation through Fast_Run synthesis (`PUT test-instances/{id}` status) — never attempt direct run POST in product code | data-model §2.9, §6 |
@@ -138,30 +174,48 @@ than hiding them:
 **Validation layer.** REST writes bypass workflow-script validation by default
 (`CLIENT_TYPES_BYPASS_REST_WF`, api-ref §6.8, "advanced project scripts apply to Web Client only" unless
 the site param is changed) — Alt-ALM gets free status-setting but **no server-side auto-population of
-derived values**. This layer re-derives, from the same runtime metadata the renderer registry uses
-(Required / Editable / List bindings, System=read-only), the checks the stock client's workflow scripts
-would otherwise have performed: required-field presence, list-membership, and editable/System field
-protection before a write is dispatched. It is explicitly **not** a reimplementation of arbitrary
-VBScript business logic — that is out of reach by design (§5) — only of the metadata-declared
-constraints REST itself exposes.
+derived values**. ⚠️ *Corrected 2026-11-26 (plan review):* this section used to specify a validator
+enforcing **Required / Editable / List** bindings. The one that was built (`AlmWriteValidator`)
+deliberately enforces only what metadata states *and behaviour confirms*, because metadata does not
+fully describe writes — probe 9's `test-parameter.ref-count` is `required:false, editable:false` and
+the create still fails without it. A validator enforcing those flags would refuse writes ALM accepts,
+and the failure would look like an ALM limitation.
+
+- **Enforced:** unknown, virtual and server-owned fields; date and datetime grammar; declared size;
+  the memo-is-HTML trap; `supportsMultivalue` (the one flag enforced, checked against behaviour in
+  probe 33); **lookup-list membership**, softened — an unreadable list set, an empty list, or
+  `listId == 0` validates nothing ("when the evidence is absent, let ALM decide").
+- **Not enforced, on purpose:** required-on-create, `editable`, and whether a reference or user
+  target exists. Decimal Numbers are accepted because integer-ness is `UNVERIFIED`.
+
+It is explicitly **not** a reimplementation of arbitrary VBScript business logic — that is out of reach
+by design (§5) — and, being the only validation there is, it is necessarily incomplete.
 
 **Generator engine.** DAG-ordered creation, dry-run by default, allowlist-gated writes, seedable PRNG
-(D6). Detailed in the forthcoming `data-generator-spec.md`; the DAG order and its probe citations live
+(D6), writing **one record at a time through `AlmWriteClient`** (no bulk endpoint, probe 29). Split
+2026-11-26: **P4a** (generator over the existing write path — releases, requirements, tests,
+design-steps, parameters, defects and their links) starts next; **P4b** (the Test Lab branch:
+test-sets, instances, Fast_Run) follows P3. Detailed in `data-generator-spec.md`; the DAG order and its probe citations live
 in data-model §2.11 and are restated in the phasing skeleton (`_lead-decision-brief.md` D6).
 
 **Capability flags.** A small runtime registry the BFF exposes to the SPA and gates internally:
 
 | Flag | Source of truth | Effect when absent/false |
 |---|---|---|
-| `otaBridgeAvailable` | Bridge health-check reachable at startup + periodic ping | step-parameter definition, BPT component operations, similar-defects degrade to "unavailable" UI state, not silent no-ops (ADR 0003) |
-| `bptLicensed` | `GET /components` returns 403 (license/permission-gated) vs. 404 (absent) — api-ref §6.7b, data-model §2.9 | BPT authoring surfaces hidden entirely; a 404 target hides them permanently, a 403 target shows a "not licensed" state |
+| `otaBridgeAvailable` | Bridge health-check reachable at startup + periodic ping | BPT component operations, similar-defects and the ADR 0003 Addendum 3 surfaces degrade to "unavailable" UI state, not silent no-ops (ADR 0003). Step-parameter definition is **not** gated on it — plain REST since probe 9 |
+| ~~`bptLicensed`~~ | ⚠️ *Withdrawn 2026-11-26 (plan review):* the flag's premise — REST 403 on `/components` means "not licensed" — is wrong. The 403 is **structural** (components must sit under a subfolder's `ComponentFactory`), not a licence gate; BPT is writable over OTA on the same target (probe 8) | BPT availability follows `otaBridgeAvailable`; REST has no BPT surface either way |
 | `saasOnlyOpsAvailable` | Whether the target's Swagger doc's `SAAS_ONLY`-flagged Site Admin ops (28 of 178 — api-ref §1) respond, probed once per target at connect time | On-prem targets hide audits/customers/orphan-users/some `roles` SA screens rather than surfacing a hard error per click |
 | `versionControlSupported(entity)` | Static: requirements, tests, resources only (data-model §5) | Check-in/out UI hidden for every other entity type |
 
 ### 2.3 OTA bridge sidecar (optional)
 
-Detailed in ADR 0003. Owns exactly three verified-genuine REST gaps (test-parameter *definition*,
-BPT components, similar-defects) and nothing else — it is not a general escape hatch for convenience.
+Detailed in ADR 0003. ⚠️ *Corrected 2026-11-26 (plan review):* this used to say the sidecar owns
+"exactly three" REST gaps. Test-parameter definition left the list — it is plain REST (probe 9) and is
+now built (probe 41, P2 #45). The two remaining **REST-unreachable** gaps are BPT components and
+similar-defects; on top of those, ADR 0003 **Addendum 3** names the further OTA-only surfaces from the
+NO-verdict recheck (Business View graphs, report templates, KPI types, alerts, data-hiding per group),
+all **read-only verified — writes `UNVERIFIED`** (Q39), plus a one-time per-project read of the RBT
+Testing Policy matrix for Analyze. It is not a general escape hatch for convenience.
 
 > **⚠️ UPDATE 2026-08-13 — sidecar has a verified reachable target [probe8].** Probe 7's "no reachable
 > target" conclusion is superseded: using ALM's own deployed client
@@ -265,14 +319,18 @@ ALM's documented `Id` catalogue (api-ref §3.4) maps to Alt-ALM user-facing cate
 | `lock-failure`, `check-in-failure`, `check-out-failure`, `undo-check-out-failure` | 409/other | Concurrency/VC conflict | "Someone else is editing this" UI state |
 | `operation-forbidden` | 403 | Permission | Standard 403 UI state; also the BPT-license-gate signal (§2.2 capability flags) |
 | `session-has-expired` | 401 | Session | Silent re-login + retry once, transparent to user |
-| `bulk-operation-failed` | 409 | Partial bulk failure | Per-item result table, not a single error banner |
+| ~~`bulk-operation-failed`~~ | ~~409~~ | — | ⚠️ *Removed 2026-11-26 (plan review):* documented, but unreachable on this server — there is no bulk write endpoint (probe 29). Alt-ALM's own multi-row operations report a per-row outcome list built from single-entity writes |
 
 `400` and `403` are explicitly documented **catch-alls** covering multiple distinct causes each
 (api-ref §3.4) — the BFF must never infer a specific cause from status code alone; it always parses
-`Id`/`Title`. Any HTTP status **not** in this table (**5xx-verify**: every 5xx on a write is
+`Id`/`Title`. Errors are **per request, never per field or per row** (probe 29): a refused field is named
+by its **display label** in prose with `problems: []` (probe 32), so mapping it back to an input is a
+labelled heuristic. Any HTTP status **not** in this table (**5xx-verify**: every 5xx on a write is
 "unknown outcome," per the write-safety client's §2.2 hazard entry) triggers the verify-by-query flow
 before any user-facing error is shown, so the user is never told "failed" when the row may in fact
-exist.
+exist. The one exception is a 5xx title listed in `AlmKnownRefusals` (probe-gated; one entry,
+probe 41), which is reported as a refusal. An unresolved `UNKNOWN` is served as HTTP 502 and the UI
+never offers Retry on it.
 
 ### 4.2 Logging and masking
 
@@ -287,8 +345,8 @@ the convention already established in `live-probe-log.md`.
 
 ### 4.3 Configuration
 
-Per-target config (domain, project, base URL, `sandbox: true|false`, generator allowlist membership)
-lives outside `Secrets/` in ordinary application config; only the API key/secret pair is
+Per-target config (domain, project, base URL, enrolment, generator allowlist membership — there is
+**no** `sandbox:` flag, see §1) lives outside `Secrets/` in ordinary application config; only the API key/secret pair is
 secret-classified. Capability flags (§2.2) are probed at connect time and cached per target, not
 globally, since SaaS-only op availability and BPT licensing are properties of the target, not of
 Alt-ALM itself.
@@ -303,6 +361,13 @@ whole BFF onto Windows; isolating it keeps the mainline deployable on any OS the
 "bridge absent" a normal, first-class runtime state (capability flags, §2.2) rather than a startup
 failure.
 
+**Chosen target (2026-11-26, user):** one Windows server on the office LAN, the JAR run as a Windows
+service, bound to the LAN interface (not `127.0.0.1`), one shared API key, no app-level login — see
+§1 Deployment for the accepted consequences and deployment-track item D1 (Origin/`Sec-Fetch-Site`
+check on writes). Because the host is Windows, the OTA bridge *can* share it if it is ever built; the
+reasons for keeping it a separate process (32-bit host, COM registration, optional at runtime) still
+apply.
+
 ---
 
 ## 5. Honest gaps — what Alt-ALM will NOT do
@@ -315,8 +380,8 @@ failure.
 | Alert rules and follow-up flags | Confirmed absent from the resource-list inventory; zero REST hits (api-ref §9) |
 | Full BPT (Business Process Testing) authoring via REST | `GET /components` → 403 or 404 depending on target; `GET /business-components` → 404. Effectively out of REST reach — the REST API itself has no BPT surface, regardless of OTA. **As of 2026-08-13, BPT authoring is confirmed reachable and writable via the OTA bridge** (`ComponentFactory` → subfolder → `ComponentFactory.AddItem`; a component was created and deleted — `live-probe-log.md` Probe 8), reversing the earlier "REST 403 = licence gate" read: the 403 was structural (owner/subfolder requirements), not permission-related. Scoped as an OTA-bridge feature per ADR 0003, not a general BPT client (data-model §2.9, `_lead-decision-brief.md` D3) |
 | Dashboard/graph **authoring** (Alt-ALM will read existing dashboards) | Report/graph design is desktop-UI/client-side only; no REST creation surface. Alt-ALM's fallback is rendering its own charts client-side from raw entity queries, which is a different feature, not dashboard-authoring parity (alm-ui-feature-inventory.md) |
-| Test-parameter *definition* via REST | Every REST shape fails with `"Test parameter does not exist"` — the underlying "Test parameter" object has no REST creation path (api-ref §9, data-model §6). **As of 2026-08-13, the OTA bridge closes the registration half of this gap**: a design step containing a `<<<token>>>` registers the parameter over OTA (`Count` 0→1 verified, `live-probe-log.md` Probe 8) — declaring one directly (`Test.Params.AddParam`) is a no-op. Setting the registered parameter's *default value* still fails (`"Invalid field type definition."`) and remains `UNVERIFIED`. With the OTA bridge absent, the generator still skips parameter definition per its capability flag (D6) |
-| All 23 `OTA`-verdict features in the feasibility matrix (Baselines, Libraries, Alerts, Timeslots, Follow-up flags, Purge-runs, etc. — see `feasibility-matrix.md`) | **As of 2026-08-13, these are confirmed implementable via the OTA sidecar** — Probe 8 (`live-probe-log.md`) shows OTA connects, authenticates, and writes against this SaaS deployment using ALM's own deployed client; every candidate factory checked (Baseline, Library, Host, HostGroup, Milestone, KPI, ScopeItem, plus PurgeRuns/PurgeRuns2/SynchronizeFollowUps/AlertManager/ExtendedStorage on the connection) was reachable. They remain gated on building the Windows-only 32-bit OTA sidecar (ADR 0003), not on target reachability; REST itself still cannot reach any of them |
+| ~~Test-parameter *definition* via REST~~ ⚠️ **No longer a gap** (corrected 2026-11-26, plan review) | Retracted by probe 9: test parameters are fully REST-writable (`test-parameters` with `parent-id`, `name`, `ref-count`), and Alt-ALM now lists, adds and removes them (probe 41, P2 #45). The original text follows for the record: Every REST shape fails with `"Test parameter does not exist"` — the underlying "Test parameter" object has no REST creation path (api-ref §9, data-model §6). **As of 2026-08-13, the OTA bridge closes the registration half of this gap**: a design step containing a `<<<token>>>` registers the parameter over OTA (`Count` 0→1 verified, `live-probe-log.md` Probe 8) — declaring one directly (`Test.Params.AddParam`) is a no-op. Setting the registered parameter's *default value* still fails (`"Invalid field type definition."`) and remains `UNVERIFIED`. With the OTA bridge absent, the generator still skips parameter definition per its capability flag (D6) |
+| All 29 `OTA`-verdict features in the feasibility matrix (23 from the first OTA spike + 6 from the 2026-08-13 NO-verdict recheck, ADR 0003 Addendum 3; corrected 2026-11-26) (Baselines, Libraries, Alerts, Timeslots, Follow-up flags, Purge-runs, etc. — see `feasibility-matrix.md`) | **As of 2026-08-13, these are confirmed implementable via the OTA sidecar** — Probe 8 (`live-probe-log.md`) shows OTA connects, authenticates, and writes against this SaaS deployment using ALM's own deployed client; every candidate factory checked (Baseline, Library, Host, HostGroup, Milestone, KPI, ScopeItem, plus PurgeRuns/PurgeRuns2/SynchronizeFollowUps/AlertManager/ExtendedStorage on the connection) was reachable. They remain gated on building the Windows-only 32-bit OTA sidecar (ADR 0003), not on target reachability; REST itself still cannot reach any of them |
 | PPT scope items, KPIs, Scorecard | No REST surface found; UI-inventory marks these NOT-VIA-API (alm-ui-feature-inventory.md) |
 | Send-by-email (matching ALM's own templated send) | `POST .../{entity}/{id}/mail` body shape is undocumented and failed every probed shape (3 JSON + 1 XML, api-ref §9); Alt-ALM sends its own mail instead of replicating ALM's send-by-email feature |
 | Arbitrary VBScript workflow-script behaviour | REST writes bypass workflow scripts by default (`CLIENT_TYPES_BYPASS_REST_WF`, api-ref §6.8); Alt-ALM's validation layer (§2.2) re-derives metadata-declared constraints only, not custom script logic, which is fundamentally unreachable over REST |
@@ -329,9 +394,13 @@ failure.
   query translation layer's conservative stance (§2.2) is a design mitigation, not a confirmed-safe
   workaround; a live probe should settle both before the query builder ships filter types that depend
   on them.
-- `alm-web` dialect body shape (api-ref §3.5) is unprobed; Alt-ALM's grid/aggregation views do not
-  currently plan to consume it, but if a future performance need arises, it needs its own probe first.
+- `alm-web` dialect: settled by probe 15 (Q2/R11 closed) — group-by runs server-side on plain JSON;
+  the dialect's flat envelope-free reads are undocumented, so a risk-register entry, not an
+  implementation.
 - Whether `IMAGE_COMPRESSION_LEVEL` (25.1+) re-encodes uploaded image bytes server-side is
   `UNVERIFIED` (api-ref §6.6) — relevant to the generator's byte-comparable image round-trip tests.
-- Release-folder root id is `UNVERIFIED` (data-model §2.1, §7) — the metadata service's runtime
-  discovery (§2.2) covers this without needing the value pinned in this document.
+- ~~Release-folder root id is `UNVERIFIED`~~ — closed by probe 15 (id 1 "Releases" on the sandbox);
+  still discovered at runtime, never pinned.
+- Alt-ALM's own authentication is **not** carried forward for the office-LAN deployment (user,
+  2026-11-26, §1 Deployment); it becomes a prerequisite again only if Alt-ALM leaves the LAN or
+  targets an ALM instance that is not dev/qa/test.

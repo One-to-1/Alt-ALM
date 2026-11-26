@@ -103,3 +103,27 @@ That needs no CORS configuration at all, whereas splitting the SPA onto static h
 elsewhere would require owning a CORS config *and* cross-site cookie handling (`SameSite=None`, plus
 Safari tracking-prevention behaviour) for no benefit. Running both on `localhost` is the same shape
 and costs nothing, which is the current plan (see `risks-and-open-questions.md` Q42).
+
+## Addendum 2 — what the BFF enforces, and where it runs (2026-11-26)
+
+Recorded after a plan review against the code and probe log (`docs/plan/plan-review-2026-11-26.md`).
+The Decision above stands; three of its premises changed.
+
+- ⚠️ **There is no bulk write to parse.** The "bulk-write 409 partial-failure parsing" bullet described
+  an endpoint this server does not have (probe 29): a multi-entity JSON body is parsed as one entity
+  and 500s, and the XML `<Entities>` wrapper is refused 400. Writes are **single-entity**; anything
+  "bulk" in Alt-ALM — the generator, a future bulk update (#106) — is a per-row loop in the BFF with
+  per-row verification. The bullet is superseded, not merely unimplemented.
+- **5xx-on-write = unknown has one evidence-gated exception.** `AlmKnownRefusals` lists error titles a
+  probe has shown commit nothing, and maps them to `REJECTED`. One entry so far (`Duplicate Test
+  Parameter:`, probe 41). Each entry is a claim about the server that needs its own probe — the
+  default remains "verify by query".
+- **Deployment (user decision, 2026-11-26).** Alt-ALM runs on **one Windows server on the office LAN**
+  for the whole office, using **one shared API key**, against a **dev/qa/test** ALM instance. The
+  "app-level auth" in the Decision's first line is **not** part of that deployment — see ADR 0004
+  Addendum 2. The BFF therefore listens on the LAN, and any office machine can read and write every
+  enrolled project. What the BFF still owes, because the LAN decision does not cover it: an
+  **Origin / `Sec-Fetch-Site` check on writes**. `POST …/attachments` takes `multipart/form-data`, a
+  CORS "simple" request, so without it a page on *any outside website*, open in an office browser,
+  could make that browser upload into an enrolled project. That is scheduled as the deployment track's
+  first item in `implementation-plan.md`.

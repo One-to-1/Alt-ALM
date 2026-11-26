@@ -8,6 +8,12 @@ the phase exit criteria in [`implementation-plan.md`](implementation-plan.md). C
 `Secrets/` never read/logged/printed; sandbox writes only against an explicit allowlist; `UNVERIFIED`
 claims stay labelled.
 
+> **Revised 2026-11-26 (plan review).** Three things here were wrong against the probe log and are
+> corrected in place, each marked "(corrected 2026-11-26)": bulk-write tests for an API this server
+> does not have (probe 29), the contract-test cleanup gate (cleanup-by-deletion was retired by the user
+> on 2026-08-20), and the generator's cleanup test. The suite as built is JUnit (`./mvnw test`, opt-in
+> live tests with `-Pcontract`) plus vitest + jsdom in the SPA.
+
 ---
 
 ## 1. Test pyramid
@@ -50,7 +56,13 @@ Pure logic, no network, no fixtures. Deterministic, fast, no credentials needed.
 - **Seedable PRNG wrapper**: same seed → identical output sequence.
 - **Field-type→strategy dispatch** (generator): correct strategy selection for each of the 8 types
   (`api-ref §8`), correct refusal to generate a value for `Editable=false AND System=true` fields (191
-  of 432 probed fields — `api-ref §8`).
+  of 432 probed fields — `api-ref §8`). ⚠️ Do **not** test that `Required`/`Editable` metadata
+  decides what a create sends — it does not (probe 9: `ref-count` is `required:false,
+  editable:false` and the create fails without it); the minimal field set per entity comes from the
+  probe-verified recipes.
+- **Plan uniqueness** (generator): the resolver never emits a duplicate link tuple or two parameter
+  names on one test that are equal ignoring case — ALM answers both with a 500 that commits nothing
+  (probes 38, 41), and for links verification would then misreport the pre-existing row as success.
 
 ## 3. Layer 2 — Fixture-based tests (every commit, no server)
 
@@ -63,8 +75,11 @@ fixtures) without any live call.
   "TotalResults": n}` collection-read shape (`api-ref §3.1`) parse/serialize correctly, including the
   rule that a GET payload must never be round-tripped directly into a POST/PUT body (calculated fields
   like `id`, `vc-*`, `father-name` would be rejected — `api-ref §3.1`).
-- Bulk 409 body parsing against the captured `BulkOperationFailed`/`BulkEntry[]` shape (`api-ref §4.5`)
-  — per-item `Successful`/`EntityId`/`EntityType` extraction, never assumed all-or-nothing.
+- ~~Bulk 409 body parsing against `BulkEntry[]`~~ — **removed (corrected 2026-11-26)**: there is no
+  bulk write on this deployment (probe 29), so there is no 409 body to parse. Its replacement is the
+  error-envelope fixture: failures are per **request** — a `QCRestException` (`Id`/`Title`/
+  `ExceptionProperties`) with no `entities` envelope — and `EntityStatus` has only ever held
+  `"Success"` (probe 29, `tests/fixtures/entities/`).
 - Legacy-naming-trap regression fixtures: `run.cycle-id` (test-set id, typed `String`) vs.
   `run.testcycl-id` (test-instance id, typed `Reference`) vs. `test-instance.cycle-id` (also test-set
   id) — parse the `r3-fastrun-full-entity.json` fixture and assert the internal model does not conflate
@@ -75,10 +90,17 @@ fixtures) without any live call.
 
 ## 4. Layer 3 — Contract tests (live sandbox, opt-in, credential-gated)
 
-Run only when sandbox credentials are configured (never in a default CI run — see §6). Every write
-uses the `ALTALM-*` name prefix (probe convention), cleanup runs in a `finally`/equivalent block
-regardless of pass/fail, and a post-suite orphan sweep (query by prefix, assert zero unexpected
-survivors) is a required assertion, not a manual cleanup step.
+Run only when sandbox credentials are configured (never in a default CI run — see §7). Every write
+uses the `ALTALM-*` name prefix (probe convention) and goes to the sandbox only.
+
+*(Corrected 2026-11-26.)* This used to require cleanup in a `finally` block and a post-suite orphan
+sweep asserting zero survivors. **Cleanup-by-deletion was retired by the user on 2026-08-20**: records
+are **kept** and attributed by a before/after snapshot diff (`scripts/probe/probe_state.py`), which
+catches strictly more than a prefix sweep — a 5xx that commits returns no id and need not carry the
+prefix. Tests therefore assert on the **delta** (what this test added or changed), never on absolute
+counts. ⚠️ The snapshot cannot read link collections by `name` (a `req-trace` has none, probe 38);
+count link rows explicitly. ⚠️ Stop any locally running BFF before `-Pcontract` — both share one API
+key, and a test pool's logout ends the running app's authentication (CLAUDE.md, 2026-08-20).
 
 Must-have cases (minimum set — each traces to a probe-log finding):
 
@@ -106,9 +128,13 @@ Must-have cases (minimum set — each traces to a probe-log finding):
    assert a `Fast_Run_...` run is synthesized with run-steps auto-copied matching the design-step count
    exactly, and that a direct `POST runs` is *not* attempted anywhere in the write path
    (`data-model §2.9`, `probe log` Probe 6).
-7. **Bulk 409 per-item parsing**: live bulk write against the sandbox with a mix of valid/invalid
-   entities, assert the client correctly separates per-item success/failure from the 409 body rather
-   than treating the whole batch as failed (`api-ref §4.5`).
+7. **5xx-that-committed, live** *(replaces "bulk 409 per-item parsing", corrected 2026-11-26 — that
+   was a test of an API this server does not expose, probe 29)*: create a `requirement-coverage`
+   through the write client — on this deployment it **always** answers 5xx and commits (probes 38,
+   39) — and assert the outcome is `UNKNOWN` with `verified: true` and exactly one new row in the
+   delta, never `COMMITTED` and never a retry. A companion case creates a duplicate test-parameter
+   name and asserts `REJECTED` with zero rows added — the `AlmKnownRefusals` path (probe 41); every
+   future entry on that list gets a case of this shape.
 8. **XSRF-missing 401 handling**: a contract test that deliberately omits `X-XSRF-TOKEN` on a POST and
    asserts 401 with the documented `qccore.general-error` envelope, and — separately — asserts the
    client's normal path always includes the header (`api-ref §2.2`).
@@ -126,10 +152,13 @@ Must-have cases (minimum set — each traces to a probe-log finding):
 
 - **Primary**: SPA driven against a stubbed BFF (fixture-backed fake responses) — covers grid
   rendering, form validation, tree navigation, generator wizard flows, without touching the network or
-  requiring credentials. Runs on every commit alongside layers 1–2.
-- **Secondary, thin**: a small smoke set against the real sandbox (login → view a requirement → create
-  an `ALTALM-*`-prefixed requirement → delete it → orphan sweep) — opt-in/credential-gated like layer
-  3, exists to catch BFF↔real-ALM integration breaks that a stubbed BFF cannot.
+  requiring credentials. Runs on every commit alongside layers 1–2. (As built: vitest + jsdom
+  component tests over a stubbed `fetch`.)
+- **Secondary, thin**: a small smoke set against the real sandbox (view a requirement → create an
+  `ALTALM-*`-prefixed requirement → edit it → delete it, asserting on the snapshot delta — corrected
+  2026-11-26 from "→ orphan sweep") — opt-in/credential-gated like layer 3, exists to catch
+  BFF↔real-ALM integration breaks that a stubbed BFF cannot. In practice so far: probe scripts through
+  the running BFF (probes 32, 39) and manual checks in Firefox.
 
 ---
 
@@ -143,9 +172,19 @@ Must-have cases (minimum set — each traces to a probe-log finding):
 - **Allowlist refusal tests**: attempting a write against any domain/project not on the explicit
   allowlist must be refused with zero HTTP calls made — verified by asserting the mock HTTP layer saw
   no requests, not just that the response was an error (D6, `CLAUDE.md` hard constraint).
-- **Cleanup completeness**: after a full generator run against the sandbox, the cleanup sweep by
-  `ALTALM-GEN-<runid>` prefix must return zero orphans — this is itself a contract test, not a manual
-  verification step, and must fail loudly (not just log) if any prefixed record survives.
+- **The generator's own cleanup feature** (spec §2.6 — a user-facing "clean up this run", unaffected by
+  the 2026-08-20 retirement, which applies to *test* hygiene): after a sandbox run, manifest-replay
+  cleanup must delete every manifest id and nothing else, and the prefix sweep must find zero
+  `ALTALM-GEN-<runid>` survivors — a contract test that fails loudly. *(Clarified 2026-11-26: this is
+  a test **of** the cleanup feature; the suite itself does not clean up after its other tests.)*
+- **Manifest ↔ snapshot agreement**: after a P4a sandbox run, the before/after snapshot delta equals
+  the manifest — no row the generator did not record (a 5xx that committed but was not verified) and
+  no manifest row that is absent.
+- **Per-row write loop**: with a stubbed write client, a `REJECTED` row skips (or stops, per plan) and
+  its dependants are never attempted; an unresolved `UNKNOWN` stops the run; no request ever carries
+  more than one entity (probe 29).
+- **Throughput measurement**: P4a's first sandbox run records rows/minute and requests/row per entity
+  type into the probe log — currently **UNVERIFIED**, and plan sizing depends on it.
 
 ---
 

@@ -8,6 +8,36 @@ API behaviour." Every API-behaviour claim below cites `alm-data-model.md` or `al
 by section; design defaults (distributions, prefixes, phrasing of refusal messages) are stated as
 such and are not API facts.
 
+> **Revised 2026-11-26 (plan review, `plan-review-2026-11-26.md`).** This spec was drafted before
+> probes 15–41 and carried five wrong assumptions: a bulk write endpoint (there is none, probe 29), the
+> `{parent-id[0]}` root rule (wrong for two trees, probe 15), only two defect-link types (five work,
+> probe 38), per-list `used-lists/{id}/items` reads (one call returns all lists, 2026-08-20), and
+> hardcoded requirement-type ids (forbidden by ADR 0005). Each corrected passage is marked
+> "(corrected 2026-11-26)". Where this spec and `live-probe-log.md` disagree, the probe log wins.
+
+---
+
+## 0. Phasing — P4a now, P4b after Test Lab (decided 2026-11-26)
+
+The generator was gated behind P3 (Test Lab) as a whole, but only one branch of its DAG needs Test
+Lab. It is split:
+
+| Phase | Branches (§4) | Write path | When |
+|---|---|---|---|
+| **P4a** | release-folder → release → release-cycle / milestone; requirement tree + `req-trace`; test-folder → test → design-step / test-parameter / step-parameter; `requirement-coverage`; defect + `defect-link` (endpoint types `defect`, `requirement`, `test`, `test-set`, `test-config`) | the existing `AlmWriteClient` path the UI already uses — every write it needs is live-verified | **next**, after the 2026-11-26 doc pass and the Origin check on writes |
+| **P4b** | test-set-folder → test-set → test-instance → Fast_Run `run` (+ auto-copied `run-step`), run pass/fail mix | needs P3's Test Lab writes and the Fast_Run component | after P3 |
+
+P4a also gives the write path its first sustained-volume test, which nothing exercises today. In the
+DAG below, P4b nodes are marked **[P4b]**. Note `defect-link` to `test-set` is P4a only when the
+test-set already exists (a pre-existing one in the project, or after P4b) — P4a creates no test sets.
+
+**Deployment context (user, 2026-11-26).** Alt-ALM runs on one Windows server on the office LAN with
+**one shared API key** against a dev/qa/test ALM instance; there is no per-user ALM identity and no
+Alt-ALM login. So every generator write is attributed in ALM to the single API user, and anyone on the
+LAN who can open the generator panel can run it against any enrolled project. The safety model of §2
+(dry-run default, explicit allowlist, provenance prefix) is therefore the generator's **only**
+guard — keep it a hard gate, never a warning.
+
 ---
 
 ## 1. Purpose & product placement
@@ -121,12 +151,23 @@ generator engine.
   entity-creation "nodes" (§4) with actual counts (ranges sampled once, deterministically, from the
   seed) — this resolved DAG is what dry-run previews and what the manifest is checked against.
   Execution then walks the DAG level by level (a level = a set of nodes with no unresolved
-  dependencies among themselves), issuing writes via D7 and recording each success in the manifest
-  before advancing to the next level. A level MUST NOT begin until every write in the previous level
-  has been confirmed created (via response `id` or, after a 5xx, via verify-by-query, §8) — this is
-  the direct consequence of bulk being non-transactional (`alm-api-reference.md` §4.5): a generator
-  that fires bulk requests for level *N+1* referencing unconfirmed ids from level *N* risks writing
-  child records that point at nothing.
+  dependencies among themselves) as a **per-row loop**: one single-entity write via D7, then that
+  row's outcome settled — `COMMITTED` with an id, or `UNKNOWN` resolved by verify-by-query (§8) —
+  then the manifest entry flushed, then the next row. A level MUST NOT begin until every write in the
+  previous level has been confirmed (response `id` or post-5xx verification); a row whose outcome
+  stays unresolved halts the run rather than letting children point at an id nobody has. *(Corrected
+  2026-11-26: this paragraph used to justify the level barrier by bulk writes being
+  non-transactional. There are no bulk writes on this deployment — a multi-entity JSON body 500s and
+  the XML `<Entities>` wrapper is refused 400, while the single-entity form commits 201
+  (`live-probe-log.md` probe 29). Writes are one row per request, full stop.)*
+- **Throughput is one request per row, plus a verification read for every 5xx.** ⚠️ Coverage writes
+  on this deployment **always** answer 5xx and commit (probes 38, 39), so every coverage row costs at
+  least two requests. No per-write latency has been measured — any rows-per-minute estimate is
+  **UNVERIFIED** until P4a's first sandbox run records one; size plans and the progress UI accordingly
+  and do not promise a duration. Execution is **sequential** in P4a. One API key holds 50+ concurrent
+  sessions (probe 10), so parallel writers are possible later, but whether ALM tolerates concurrent
+  writes into one tree without the field-order-style opaque 500s is UNVERIFIED — measure before
+  parallelising.
 - **Checkpointing.** The manifest is an append-only log (entity type, ordinal, resolved payload
   digest, server-assigned id, timestamp) flushed after every confirmed write, not batched — a crashed
   or killed run can be resumed by replaying the plan, skipping any node whose manifest entry already
@@ -150,33 +191,48 @@ underlying DAG is not a single chain — releases/milestones, requirements, and 
 **independent branches** that only join at (a) `requirement-coverage` (needs a requirement *and* a
 test) and (b) `requirement.target-rel`/`target-rcyc` (needs a requirement *and* a release, write path
 deferred, §9). D6's list is a valid topological sort of that DAG, not evidence of a direct
-release→requirement dependency; the generator's executor should run the release branch, requirement
-branch, and test branch as parallel levels rather than strictly sequentially, since nothing in the
-verified model requires releases to exist before requirements or tests are created.
+release→requirement dependency. The branches are independent, so their levels may be interleaved in
+any order; P4a still executes them **one row at a time** (§3 — corrected 2026-11-26, previously
+"parallel levels").
+
+**Roots (corrected 2026-11-26).** Every tree root is discovered at runtime with
+`{parent-id[-1]}` **first, falling back to `{parent-id[0]}`** — never `{parent-id[0]}` alone, which
+for `test-set-folders` silently returns **Recycle Bin** (HTTP 200, one row) and for `release-folders`
+returns nothing (probe 15). Root ids differ per tree (0, 1, 2 on the sandbox), which is why they are
+discovered, not hardcoded; the ids shown below are the sandbox's, for orientation only.
 
 ```
-release-folder (root: UNVERIFIED — discover via {parent-id[0]} at runtime, never hardcode)  [§9]
+release-folder (root: id 1 "Releases" on the sandbox, probe 15 — discover, never hardcode)
   └─ release            name, start-date, end-date, parent-id            VERIFIED  [api-ref §6.7]
        ├─ release-cycle name, start-date, end-date, parent-id            VERIFIED  [api-ref §6.7]
        │                (dates MUST fall inside parent release's window — server-enforced 500 otherwise)
        └─ milestone     name, parent-id (=MS_RELEASE_ID, i.e. the release id)   VERIFIED  [data-model §2.8]
 
-requirements/0 "Requirements" (root VERIFIED)
-  └─ requirement        name, type-id, parent-id                        VERIFIED  [api-ref §6.1]
+requirements/0 "Requirements" (root VERIFIED; its parent -1 is a sentinel, not a row — probe 27)
+  └─ requirement        name, parent-id, type-id                        VERIFIED  [api-ref §6.1]
+       │   (type-id resolved from customization/entities/requirement/types — never a hardcoded id)
        ├─ req-trace         from-req-id, to-req-id                      VERIFIED  [api-ref §6.3]
        │   (no name field — provenance transitive via both endpoint ids)
        ├─ requirement-coverage  requirement-id, test-id, entity-type="test"  VERIFIED [api-ref §6.2]
        │   (needs a test to exist first — cross-branch join; no name field)
-       │    └─ test-config-coverage  AUTO-CREATED side effect, do not POST directly  VERIFIED (side-effect only)
+       │   ⚠️ ALWAYS answers 5xx and commits on this deployment (probes 38, 39) — every
+       │   coverage row goes through verify-by-query; a duplicate is a 500 that commits nothing
+       │    └─ test-config-coverage  AUTO-CREATED side effect, do not POST directly; deleted with
+       │                             its coverage (probe 38)          VERIFIED (side-effect only)
        └─ target-rel / target-rcyc   DEFERRED — write path UNVERIFIED (§9, data-model §2.10)
 
 test-folders/2 "Subject" (root VERIFIED, project-specific — discover at runtime, never hardcode)
   └─ test-folder        name, parent-id                                 VERIFIED  [data-model §3]
+       │   (⚠️ the ROOT folder accepts folders but NOT tests — 500 "Test can't be created in the
+       │    root subject folder", probe 38; always create at least one test-folder first)
        └─ test          name, parent-id, subtype-id="MANUAL"            VERIFIED  [api-ref §6.4]
-            ├─ test-parameter  name, ref-count (test-id supplied via URL) VERIFIED  [api-ref §6.4]
-            │   (Route A — preferred, deterministic; retracts the
-            │    "DEFERRED, no REST create path" note this DAG carried
-            │    until Probe 9 closed the gap)
+            ├─ test-parameter  parent-id(=test id), name, ref-count=0   VERIFIED  [probes 9, 41]
+            │   (Route A — preferred, deterministic. Flat POST test-parameters
+            │    with parent-id is what Alt-ALM's ParameterService uses (probe 41,
+            │    P2 #45); the nested tests/{id}/test-parameters form also works
+            │    (probe 9). ⚠️ duplicate name on one test, CASE-INSENSITIVE, is a
+            │    500 that commits nothing → REJECTED via AlmKnownRefusals; the
+            │    plan resolver MUST make names unique per test ignoring case)
             │    └─ step-parameter  parent-id=THIS test-parameter's id
             │         [TRAP, not the test/design-step id]; used-by-owner-id
             │         = a design-step or the test itself                 VERIFIED  [api-ref §6.4]
@@ -188,7 +244,7 @@ test-folders/2 "Subject" (root VERIFIED, project-specific — discover at runtim
             └─ test-config   DEFERRED for direct create — UNVERIFIED (§9, data-model §2.6);
                               generator relies on the implicit default config a test carries
 
-test-set-folders/0 "Root" (root VERIFIED)
+[P4b] test-set-folders/0 "Root" (root VERIFIED; {parent-id[0]} returns Recycle Bin here — probe 15)
   └─ test-set-folder    name, parent-id (type LookupList, not Number — see §5 trap)   VERIFIED
        └─ test-set      name, subtype-id="hp.qc.test-set.default", parent-id  VERIFIED [api-ref §6.7b]
             └─ test-instance  test-id, cycle-id(=test-set id, TRAP), subtype-id  VERIFIED
@@ -202,20 +258,28 @@ test-set-folders/0 "Root" (root VERIFIED)
 
 defect                name, detected-by, creation-time, severity          VERIFIED  [api-ref §6.5]
   └─ defect-link       first-endpoint-id, second-endpoint-id,
-                       second-endpoint-type ∈ {defect, requirement} (only 2 confirmed values)  VERIFIED
+                       second-endpoint-type ∈ {defect, requirement, test, test-set, test-config}
+                       VERIFIED (probe 38; corrected 2026-11-26 — was "only 2 confirmed values").
+                       test-instance / run / run-step remain UNVERIFIED.
+                       ⚠️ which endpoint is "first" depends on the side you link from (probe 38) —
+                       build the body through D7's relation-derived link shape, not by hand.
+                       ⚠️ a duplicate link is a 500 that commits nothing, and verification then
+                       finds the pre-existing row — the plan resolver MUST never emit a duplicate pair.
                        (no name field — provenance transitive via both endpoint ids)
 
-attachment (any entity id; octet-stream+Slug always works; multipart ref-subtype=1 CONFIRMED)  VERIFIED
+attachment (any entity id; hand-built multipart, file part last, through D7's upload — probe 40)  VERIFIED
   (used by the rich-text/image strategy, §6, not a standalone generator node)
 ```
 
-**Execution levels** (each level's writes MUST complete/verify before the next begins, per §3):
+**Execution levels** (each level's writes MUST complete/verify before the next begins, per §3; the
+order below is one valid sequence, executed row by row):
 `[release-folder]` → `[release]` → `[release-cycle, milestone]` (parallel with) `[requirement]` and
 `[test-folder]` → `[requirement's children: req-trace]` and `[test]` → `[design-step, test-parameter]`
 (parallel — test-parameter does not depend on design-step) → `[step-parameter]` (needs the owning
 `test-parameter` id; may reference either a `design-step` or the `test` via `used-by-owner-id`) and
-`[requirement-coverage]` (needs both requirement and test levels done) → `[test-set-folder]` →
-`[test-set]` → `[test-instance]` → `[run via Fast_Run PUT]` → `[defect]` → `[defect-link]`.
+`[requirement-coverage]` (needs both requirement and test levels done) → **[P4b]** `[test-set-folder]`
+→ `[test-set]` → `[test-instance]` → `[run via Fast_Run PUT]` → `[defect]` → `[defect-link]`. In P4a
+the bracketed P4b levels are simply absent; `defect` and `defect-link` follow coverage directly.
 
 ---
 
@@ -224,8 +288,17 @@ attachment (any entity id; octet-stream+Slug always works; multipart ref-subtype
 Per `alm-data-model.md` §4 and `alm-api-reference.md` §8 (8 types, no Boolean). For every field the
 strategy dispatch is: **skip if `System=true AND Editable=false`** (191 of 432 probed fields —
 non-negotiable, never write `id`, any `vc-*`, any `has-*`, `last-modified`, or a `Size=99999`
-virtual/computed field) → else look up `Required` to decide whether omission is legal → else dispatch
-by `Type`.
+virtual/computed field) → else dispatch by `Type`.
+
+⚠️ *(Corrected 2026-11-26.)* This used to say "look up `Required` to decide whether omission is
+legal". **Metadata does not describe writes reliably**: `test-parameter.ref-count` is
+`required:false, editable:false` and the create 500s without it (probe 9). Which fields a create
+needs is decided per entity from the probe-verified recipes (§4's minimal field sets), and D7's single
+missing-required-field retry covers a field metadata failed to declare. The BFF's
+`AlmWriteValidator` deliberately does **not** enforce `required` or `editable`; it **does** check
+lookup-list membership (since 2026-08-20), softened — an unreadable list set, an empty list, or
+`listId == 0` validates nothing. Reference and user existence are not checked. The generator picks
+list values from the real lists (below), so its writes pass the validator either way.
 
 | Type | Strategy | Constraints / traps |
 |---|---|---|
@@ -234,7 +307,7 @@ by `Type`.
 | **Number** | Integer/decimal in a plan-configured range; for id-like Number fields that are actually foreign keys (e.g. `requirement-id` on `requirement-coverage`), pull from the manifest of already-created ids for that entity type, never randomly | `run.cycle-id` is typed `String` despite being numeric-looking — send as a JSON string, not a bare number, in every field regardless of declared type (the whole envelope is string-typed) [data-model §2.7] |
 | **Date** | `yyyy-MM-dd` literal, sampled from a plan-configured window | Release-cycle dates MUST be sampled inside the parent release's own `start-date`/`end-date` window — server-enforced 500 otherwise [api-ref §6.7]. No documented timezone rule — `UNVERIFIED`, treat as server-local |
 | **DateTime** | `yyyy-MM-dd HH:mm:ss` literal | Same format rule as Date; no separate timezone finding beyond Date's `UNVERIFIED` note |
-| **LookupList** | Fetch valid values for the field's `List-Id` at runtime (`customization/used-lists/{id}/items` — the list-of-values editor, not the unrelated `list-items` project-entity collection, `alm-api-reference.md` §5) and weighted-random-pick per §7's distribution defaults | List-Ids are per-instance — **never hardcode a list id or its item values**. `test-set.parent-id` (`CY_FOLDER_ID`) and `test-set-folder.parent-id` (`CF_FATHER_ID`) are typed `LookupList` even though semantically they are tree-parent references — the generator must still write the target folder's id as the value despite the type oddity [data-model §4] |
+| **LookupList** | Fetch valid values for the field's `List-Id` at runtime — **one** `GET customization/used-lists` returns every list with its items inline (39 lists / 125 items on the sandbox, live-verified 2026-08-20; corrected 2026-11-26 from a per-list `used-lists/{id}/items` read). Not the unrelated `list-items` project-entity collection. Weighted-random-pick per §7's distribution defaults. ⚠️ Casing is mixed within one object (PascalCase list, lowerCamel items). An empty list or `listId == 0` → leave the field unset rather than invent a value | List-Ids are per-instance — **never hardcode a list id or its item values**. `test-set.parent-id` (`CY_FOLDER_ID`) and `test-set-folder.parent-id` (`CF_FATHER_ID`) are typed `LookupList` even though semantically they are tree-parent references — the generator must still write the target folder's id as the value despite the type oddity [data-model §4] |
 | **UsersList** | Pick uniformly (or per §7 weighting) from the pool of project users seeded by the pre-run **user-seeding step** (`POST /qcbin/v2/sa/api/site-users` then `POST .../projects/{p}/users`, both confirmed reachable under the sandbox's Customer Admin role) [data-model §6, api-ref §6.9] | Without seeding, every `UsersList` field (77 fields across 11 entities) degenerates to the single existing project user — the generator MUST run (or the operator MUST have already run) user seeding before any plan with `count > 1` unique-user expectations |
 | **Reference** | Foreign-key pull from the manifest of already-created ids of the referenced entity type, honoring the DAG level ordering of §4 | Only 2 fields in the whole probed model are multivalue — both `Reference`, both on `requirement` (`target-rel`, `target-rcyc`) — write path UNVERIFIED, **deferred**, not attempted in the MVP (§9) [data-model §2.10, §4] |
 
@@ -277,7 +350,9 @@ text.
 **Parameter authoring — retracted gap, now in scope (Probe 9).** §9's previous "Test-parameter
 *definition*" row treated this as REST-unreachable and OTA-gated; that was wrong (`live-probe-log.md`
 Probe 9). The generator **MUST use Route A** — a direct `POST tests/{testId}/test-parameters` create
-(body: `name` + `ref-count`; `parent-id` comes from the URL) — as the authoritative way to define a
+(body: `name` + `ref-count`; `parent-id` comes from the URL), or equivalently the flat
+`POST test-parameters` with `parent-id` + `name` + `ref-count` = 0 that Alt-ALM's `ParameterService`
+uses (probe 41, verified live 2026-11-26) — as the authoritative way to define a
 parameter, because it is deterministic and does not depend on the sanitizer or on the design-step's
 free text. The entity-encoded `<<<name>>>` token above still MUST be emitted in step text for
 UI-authenticity (it also registers a `test-parameter` as a side effect, "Route B" in `api-ref §6.4`),
@@ -291,7 +366,10 @@ design-step or test id. Default values are written via `PUT test-parameters/{id}
 TP_REF_COUNT"` — the generator MUST always send it (`api-ref §3.6`).
 
 **Embedded images** — two confirmed, REST-only paths, either usable by the `richText.embeddedImages`
-plan toggle (default off, §9):
+plan toggle (default off, §9). *(Note 2026-11-26: Alt-ALM's built upload is path 2, hand-built
+multipart through `AlmWriteClient.upload` (probe 40); the generator MUST call that rather than build
+its own request. Probe 40 also showed ALM silently renames a duplicate filename (`a.txt` → `a1.txt`),
+so the `<img src>` MUST use the name ALM returns, not the name sent.)*
 1. Upload via `application/octet-stream` + `Slug: <filename>` (`ref-subtype=0`), then reference it with
    an **absolute REST attachment URL** in `<img src>` (a relative path or bare filename silently drops
    the `src` attribute, per above).
@@ -315,7 +393,7 @@ dates must stay inside the release window regardless of the distribution chosen)
 
 | Knob | Default shape | Notes |
 |---|---|---|
-| Requirement tree depth | 3–4 levels | Root-level nodes typed `Folder`(1)/`Group`(2); leaf-level nodes typed `Functional`(3) or `Testing`(5) so they carry direct coverage eligibility |
+| Requirement tree depth | 3–4 levels | Root-level nodes typed `Folder`/`Group`; leaf-level nodes typed `Functional` or `Testing` so they carry direct coverage eligibility. ⚠️ The plan names types by **name**; their `type-id`s are resolved at runtime from `customization/entities/requirement/types` (corrected 2026-11-26 — the ids 1/2/3/5 written here before are the sandbox's and are per-project customization, ADR 0005). A plan naming a type the project lacks is a plan-validation refusal, not a fallback |
 | Requirement tree fanout | 2–6 children per non-leaf node, right-skewed (most nodes near the low end) | Avoids a uniformly-bushy, unrealistic tree |
 | Test-folder tree depth/fanout | 2–3 levels, 3–8 tests per leaf folder | Mirrors typical "module → sub-feature → tests" shapes |
 | Requirement coverage density | 60–80% of coverage-eligible requirements (type Functional/Testing/Performance/Business Model) linked to ≥1 test | Remaining 20–40% intentionally left uncovered — realistic gap for coverage-report testing |
@@ -323,7 +401,7 @@ dates must stay inside the release window regardless of the distribution chosen)
 | Defect status mix | New 40% / Open 25% / Fixed 15% / Closed 15% / Rejected 5% | REST bypasses workflow scripts by default (`CLIENT_TYPES_BYPASS_REST_WF`, api-ref §6.11) so any status is settable directly — the generator must synthesize this mix itself, no server-side state machine to lean on |
 | Defect severity mix | 1-Low 30% / 2-Medium 35% / 3-High 20% / 4-Critical 10% / 5-Urgent 5% | Values are literal list strings (e.g. `"1-Low"`), fetched from the real list at runtime per §5, not hardcoded — this row states relative weights only |
 | Run pass/fail mix (post Fast_Run) | Passed 65% / Failed 20% / No Run 10% / Blocked 5% | Set via a second `PUT test-instances/{id}` status call after synthesis, or via `status` on the synthesized run/run-steps directly |
-| Cross-link density (defect-links) | 5–10% of generated defects linked to another defect or to a requirement | Split roughly 70/30 defect↔defect vs. defect↔requirement, reflecting the two confirmed `second-endpoint-type` values only |
+| Cross-link density (defect-links) | 5–10% of generated defects linked to another defect, a requirement, or a test | Default split ~50/30/20 defect↔defect / defect↔requirement / defect↔test. `test-set` and `test-config` are also verified endpoint types (probe 38) and available as knobs, but P4a creates neither, so they default to 0 |
 
 ---
 
@@ -345,17 +423,25 @@ per the lead brief. What the generator relies on D7 for, and what it must supply
   is an exact `{name["ALTALM-GEN-<runid>-REQ-014"]}` lookup, not a fuzzy match. For unnamed join
   entities (req-trace, requirement-coverage, defect-link), the dedup key is the tuple of foreign keys
   (e.g. `from-req-id`+`to-req-id`) queried via the same mechanism.
-- **Bulk usage policy**: size cap 2000 (`REST_API_MAX_BULK_SIZE`, api-ref §4.5), used only *within* a
-  single DAG level (§3/§4) for same-entity-type batches — never across levels, since bulk is
-  **non-transactional** (a 409 partial failure must be parsed per-item, `BulkEntry[]` with
-  `Successful`/`EntityId`/`EntityType`) and the executor cannot let level *N+1* start writing children
-  that reference a level-*N* id that turned out to be one of the failed bulk entries. On a 409, the
-  generator marks the failed ordinals' manifest entries `FAILED` and either retries them individually
-  (small remainder) or aborts the level, per plan configuration — it MUST NOT silently proceed to the
-  next level with gaps in the manifest.
+  ⚠️ Verification is only sound if the generator never asks for something that already exists: ALM
+  refuses a duplicate link (all three link collections) and a case-insensitive duplicate test-parameter
+  name with a **500 that commits nothing** (probes 38, 41). For parameters, `AlmKnownRefusals` turns
+  that 500 into `REJECTED`; for links it does not (yet), so a query would "verify" the pre-existing row
+  as this write's success. The plan resolver therefore MUST emit unique link tuples and
+  case-insensitively unique parameter names per test, and link endpoints are only records this run
+  created.
+- **One row per request — no bulk** *(corrected 2026-11-26; replaces the former "bulk usage policy")*.
+  The previous text planned same-level bulk batches capped at 2000 with 409 per-item `BulkEntry[]`
+  recovery. That API is not available here: a multi-entity JSON body is parsed as one entity and 500s,
+  the XML `<Entities>` wrapper is refused 400, bulk `PUT` fails the same way, and nothing commits
+  (probe 29). The generator issues exactly one single-entity write per manifest row, settles its
+  outcome, flushes the manifest, and moves on. A row that ends `REJECTED` is marked `FAILED` in the
+  manifest and, per plan configuration, either skipped (its dependants skipped too, and recorded as
+  such) or stops the run; a row that ends unresolved `UNKNOWN` always stops the run. It MUST NOT
+  proceed to a dependant with a gap in the manifest.
 - **Paging for verification reads**: `page-size`/`start-index` (1-based), default 100, silently capped
-  at 2000 (`alm-api-reference.md` §4.4) — the generator's cleanup-by-prefix-sweep (§2.6) and any
-  bulk-verify query MUST page through full result sets rather than assuming a single page holds every
+  at 2000 (`alm-api-reference.md` §4.4; `page-size=max` exists, out-of-range is 404 not 400, probe 15)
+  — the generator's cleanup-by-prefix-sweep (§2.6) and any verification query MUST page through full result sets rather than assuming a single page holds every
   match, especially on a project that has accumulated multiple prior runs' orphans.
 
 ---
@@ -372,9 +458,10 @@ or is entirely out of scope, with its evidence pointer.
 | **Mail** (`POST .../{id}/mail`) | Body shape genuinely undocumented — 3 JSON shapes + 1 XML shape all failed | `alm-api-reference.md` §9 | N/A to record generation; not attempted |
 | **`requirement.target-rel`/`target-rcyc`** (and the parallel `requirement-target-releases`/`-cycles` collections) | Write path UNVERIFIED — unclear whether the requirement's own multivalue field or the separate collections are the real join surface; neither probed | `alm-data-model.md` §2.10, §7 | Deferred behind `targetRelCycle` capability flag; generated requirements carry no release/cycle targeting links until settled |
 | **`test-config` direct create** | UNVERIFIED — existence and the auto-bound relationship on synthesized runs are confirmed; a from-scratch `POST test-configs` was never probed | `alm-data-model.md` §2.6, §3, §7 | Generator never POSTs `test-configs` directly; relies on the implicit default config every test carries |
-| **`release-folder` root** | UNVERIFIED — every probed release create used `parent-id=1` without a prior root-discovery query; unlike the other three trees, no confirmed root value exists | `alm-data-model.md` §2.1, §7 | Generator MUST run `release-folders?query={parent-id[0]}` at runtime before the first release-folder create in any plan; MUST NOT reuse the other trees' hardcoded-root convenience |
+| ~~**`release-folder` root** — UNVERIFIED~~ | **CLOSED (probe 15).** Root is id 1 `Releases`, parent `-1`, on the sandbox; `{parent-id[0]}` returns *nothing* for this tree | `live-probe-log.md` probe 15 | Generator discovers it with the §4 rule (`{parent-id[-1]}` first, then `{parent-id[0]}`) like every other tree — corrected 2026-11-26 from "MUST run `{parent-id[0]}`", which is the query that fails here |
 | **`run-step` independent CRUD** | Only the Fast_Run auto-copy path is confirmed; standalone POST/PUT/DELETE never probed | `alm-data-model.md` §3, §7 | Generator never attempts a standalone run-step create; run-steps only ever appear via Fast_Run synthesis, then may be PUT to set status per §7's pass/fail mix |
-| **`defect-links` beyond `defect`/`requirement`** | Only those two `second-endpoint-type` values confirmed; test/run/test-instance UNVERIFIED | `alm-data-model.md` §2.5; `alm-api-reference.md` §6.5 | Generator restricts defect-link generation to the two confirmed types |
+| **`defect-links` beyond the verified five** | `defect`, `requirement`, `test`, `test-set`, `test-config` create live (probe 38); `test-instance`, `run`, `run-step` UNVERIFIED (the sandbox had none) | `live-probe-log.md` probe 38 | Generator restricts defect-link generation to the five verified types (corrected 2026-11-26 from two). The other three are a P4b probe once Fast_Run data exists |
+| **Duplicate-link 500 as a known refusal** | A duplicate link is a 500 that commits nothing (probe 38), but it is not on the `AlmKnownRefusals` list, so verification reports the pre-existing row as success | `live-probe-log.md` probe 38 | Avoided by construction (unique tuples, §8). Adding it to `AlmKnownRefusals` needs its own probe that re-reads the collection, per that list's evidence rule |
 | **Direct `POST runs`** | Definitively FAILS (8 attempts, two distinct 500 modes) — not a gap so much as a closed door, restated here because it shapes the entire Test Lab strategy | `alm-data-model.md` §2.9; `alm-api-reference.md` §6.7b | Generator exclusively uses `PUT test-instances/{id}.status` (Fast_Run synthesis); direct run POST is never attempted, not even as a fallback |
 
 ---
@@ -422,9 +509,11 @@ Testable statements; each should map to an automated check in the eventual test 
     committed record for that logical (seed, entity-type, ordinal) key — never zero (silent failure)
     and never two (duplicate from a naive retry).
 13. **Parameter authoring end-to-end.** For every generated design-step whose plan enables parameter
-    generation, a `test-parameter` exists (created via Route A, `POST tests/{testId}/test-parameters`,
-    never omitting `ref-count`), at least one `step-parameter` referencing it by the `test-parameter`'s
+    generation, a `test-parameter` exists (created via Route A — `POST test-parameters` with
+    `parent-id`, as `ParameterService` does, or the nested `tests/{testId}/test-parameters` form —
+    never omitting `ref-count`, and with no two names on one test equal ignoring case), at least one `step-parameter` referencing it by the `test-parameter`'s
     own id (never the test/design-step id) round-trips its `actual-value`, and a `PUT
-    test-parameters/{id}` `default-value` write reads back intact — verified by `GET
+    test-parameters/{id}` `default-value` write reads back (⚠️ wrapped in `<html><body>` in probe 9,
+    unwrapped in probe 41 — compare the text content, not the markup) — verified by `GET
     tests/{testId}/test-parameters` showing `ref-count` matching the number of `step-parameters` created
     against it.

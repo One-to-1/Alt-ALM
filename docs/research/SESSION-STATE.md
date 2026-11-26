@@ -16,8 +16,24 @@ fields, multi-value fields, linking, attachments read **plus upload/remove**, an
 (#45). 428 BFF tests and 175 SPA tests green; `main` has unpushed commits (first push needs a GitHub sign-in on this Windows user). Every write goes through
 `AlmWriteClient`, guarded by `ApiIsReadOnlyTest`. Changes are now checked live in Firefox (the
 agents profile, via the Firefox DevTools MCP) before committing. **Start at "Test parameters are
-in"** further down — it lists what is next. ⚠️ The paragraph that used to sit here
+in"** further down for P2 detail. ⚠️ The paragraph that used to sit here
 ("there is still no write path") described August and is retired.
+
+**What is next (replanned 2026-11-26 — supersedes the "next" list under "Test parameters are in"):**
+the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`), and
+`implementation-plan.md` now opens with a **"Status and replan"** table that is the authority on order:
+**D1 → P4a → P2 remainder → P3 → P4b → P5 → P6.**
+- **Deployment (user):** one Windows server on the office LAN, one shared API key, dev/qa/test ALM, no
+  Alt-ALM login. Do **not** bind the BFF to `127.0.0.1`.
+- **D1, next:** an Origin/`Sec-Fetch-Site` check on non-GET requests, with a test that a cross-site
+  multipart POST is refused.
+- **P4a, then:** the generator over `AlmWriteClient` — releases, requirements + traces, tests + steps +
+  parameters, defects, links; one record per request; dry-run default; own allowlist. Spec:
+  `data-generator-spec.md` §0 and §3.
+- Small loose end: `AlmQuery.quoteIfNeeded` quotes on whitespace only, while its javadoc says keywords
+  too (Q47).
+- Claude Code tooling: `.claude/hooks/memory-checkpoint.py` (Stop hook) asks for a memory checkpoint
+  once the context passes ~150k tokens, then every further 100k.
 
 ## Phase 0 decisions (user-confirmed)
 

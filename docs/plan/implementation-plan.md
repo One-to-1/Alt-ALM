@@ -7,16 +7,75 @@ does not restructure the sequence. Feature scoping is sourced from
 write-hazard and gap detail from [`alm-api-reference.md`](../research/alm-api-reference.md) (`api-ref
 §N`) and [`alm-data-model.md`](../research/alm-data-model.md) (`data-model §N`); ground truth from
 [`live-probe-log.md`](../research/live-probe-log.md) (`probe log`). Constraints carried from
-`CLAUDE.md`: documented REST (+ OTA/COM fallback) only; `Secrets/` never read/logged; writes are
-sandbox-only behind an explicit allowlist; `UNVERIFIED` claims stay labelled. No dates or estimates —
+`CLAUDE.md`: documented REST (+ OTA/COM fallback) only; `Secrets/` never read/logged; writes go to
+**enrolled** projects (the sandbox-only rule was lifted by the user on 2026-08-18 — enrolment is the only
+control; the generator keeps its own, separate allowlist); `UNVERIFIED` claims stay labelled. No dates or estimates —
 phases are ordered, not scheduled. Architecture detail lives in [`architecture.md`](architecture.md);
 generator field/content detail in [`data-generator-spec.md`](data-generator-spec.md).
 
 Every phase ends with the **sandbox contract-test gate**: writes made against the sandbox during that
-phase's contract tests use the `ALTALM-*` name prefix (probe convention, `probe log`), cleanup runs in
-a `finally`/equivalent block regardless of test outcome, and a post-suite orphan sweep (query by
-prefix, assert zero unexpected survivors) is a required, not optional, CI/manual step before the phase
-is considered closed.
+phase's contract tests use the `ALTALM-*` name prefix (probe convention, `probe log`), and tests assert
+on the **delta** of a before/after snapshot (`scripts/probe/probe_state.py`), never on absolute counts.
+⚠️ **Corrected 2026-11-26:** this gate used to require cleanup in `finally` plus a zero-survivor orphan
+sweep. **Cleanup-by-deletion was retired by the user on 2026-08-20** — records are kept and attributed
+by the snapshot diff, which also catches a 5xx that committed without returning an id. Wherever a phase
+below still says "cleanup in `finally`", this paragraph supersedes it. (The generator's own
+user-facing cleanup feature, `data-generator-spec.md` §2.6, is a product feature and is unaffected.)
+
+---
+
+## Status and replan — 2026-11-26 (read this first)
+
+A plan review against the code and probe log (`plan-review-2026-11-26.md`) found the phase map no
+longer described the work. This section is now the authority on **order and status**; the phase
+sections below keep their scope detail, corrected in place where it was wrong.
+
+| Phase | Status | What is actually left |
+|---|---|---|
+| P0 Foundations | ✅ Complete (2026-08-13) | — |
+| P1 Read-only Alt-ALM | ✅ Feature-complete (2026-08-18) | — (it also absorbed rich-text *display* from P5) |
+| P2 Write core | 🟡 Mostly done | `rbt-*` risk writes + Analyze (#17–19); bulk update as a per-row loop (#106); filter persistence (#154–158); editing a test parameter in place. Already absorbed from P5: attachment upload, memo images |
+| **D Deployment track** | 🆕 Next | See below — small, and D1 gates the office server |
+| **P4a Generator over the existing write path** | 🆕 After D1 | See P4 below — split off from P3 |
+| P3 Test Lab + planning | Not started | Unchanged scope |
+| P4b Generator: Test Lab branch | After P3 | Test sets, instances, Fast_Run runs |
+| P5 Rich content | Shrunk | The memo **editor**, `<<<param>>>` tokens in step text, the generator's rich-text strategy, `IMAGE_COMPRESSION_LEVEL` |
+| P6 Optional + hardening | Not started | Unchanged; OTA sidecar still optional |
+
+**Order:** D1 → P4a → P2 remainder → P3 → P4b → P5 → P6. D2–D4 land whenever the office server is
+set up; none of them blocks P4a.
+
+**Why the generator moved up (decided 2026-11-26; the user delegated the call).** P4 depended on P3
+only for its Test Lab branch. Releases/cycles/milestones, requirements and traces, tests with design
+steps and parameters, defects, and every link type the generator needs are writable **today** through
+`AlmWriteClient` — the path the UI uses, which already carries ordered serialization, verify-by-query
+and `AlmKnownRefusals`. Building it now delivers the second product without waiting on Test Lab, and
+it is the first thing that will exercise the write path at volume, which nothing does yet. The P2
+remainder is smaller UI work that loses nothing by waiting.
+
+### D — Deployment track (added 2026-11-26)
+
+**Decision (user, 2026-11-26):** one Windows server on the **office LAN**, used by the whole office,
+with **one shared API key**, against a **dev/qa/test** ALM instance. No Alt-ALM login. Accepted
+consequences and revisit triggers: ADR 0004 Addendum 2, risk R22. The BFF therefore listens on the LAN
+and must **not** be bound to `127.0.0.1`.
+
+- **D1 — Origin check on writes (do first).** Refuse any non-GET request whose `Sec-Fetch-Site` is
+  `cross-site`, or whose `Origin` is present and is not the app's own origin. The LAN decision covers
+  office *users*; it does not cover an outside website making an office browser post to the BFF —
+  `POST …/attachments` is `multipart/form-data`, a CORS "simple" request that needs no preflight. Test:
+  a cross-site multipart POST is refused, a same-origin one is not. (Reasoned from the code, not
+  demonstrated — the test is the demonstration.)
+- **D2 — One deployable.** Spring Boot serves the built SPA as static resources: one origin, no CORS
+  configuration (Q42, ADR 0001 Addendum 1).
+- **D3 — Windows service.** Run the jar as a service on the server; configuration and `Secrets/` live
+  outside the jar, readable only by the service account; actuator stays health-only.
+- **D4 — Operator note.** A short runbook: how to enrol or remove a project, how to rotate the key, and
+  a plain statement that everyone on the LAN can write to every enrolled project.
+
+**Not in this track, by decision:** an Alt-ALM login or per-user identity. If Alt-ALM is ever reachable
+from outside the office network, or a production ALM instance is enrolled, that becomes a prerequisite
+again.
 
 ---
 
@@ -137,6 +196,8 @@ user granted **read-only access to the tenant's other projects** on 2026-08-14, 
 validates against live data **without** the record generator, which stays a P4 concern for write
 testing. Real project name is in git-ignored `Secrets/alm-read-projects.json`.
 
+*(Historical — P1's constraint. Writes arrived in P2 and the sandbox-only rule was lifted on
+2026-08-18; `ApiIsReadOnlyTest` now asserts every write routes through `AlmWriteClient`.)*
 ⚠️ **Read-only means read-only, and it is a code constraint, not a convention.** The BFF must refuse
 non-GET requests to any project other than the designated sandbox, using the same explicit-allowlist
 mechanism the generator already requires (`CLAUDE.md`). These are other teams' live projects in the
@@ -207,7 +268,7 @@ returned by both the collection and detail reads and are genuinely populated (`d
 - **Empty memo fields still get a tab** (ALM shows them), but the tab is marked empty rather than
   silently omitted — omitting it makes the field look absent from the project rather than blank on
   this record.
-- Rendering stays **plain text**, not HTML: memo bodies are a full `<html><body>` document and the
+- *(Superseded 2026-08-18: rich text renders, sanitised in the browser — probes 27, 37; see the next section.)* Rendering stays **plain text**, not HTML: memo bodies are a full `<html><body>` document and the
   sanitiser's allowed set is deployment-specific (`CLAUDE.md`), so real rich-text display remains a
   P5 concern. The tabs are the structure; P5 fills them in.
 - ⚠️ **Read-only.** These are text *editors* in ALM. P1 renders; editing is P2/P5.
@@ -353,7 +414,8 @@ UX).
   see `SESSION-STATE.md` for the three traps in that derivation, and probes 38/39 for the live
   verification. `requirement-coverages` still auto-creates one `test-config-coverage` row, and probe
   38 confirms deleting the coverage removes it, so unlinking leaves no orphan.
-- Attachments: octet-stream+`Slug` upload (`ref-subtype=0` only) and a basic multipart client
+- ✅ *Done 2026-11-26 (probe 40), built as a hand-built multipart body with the file part last — the
+  octet-stream+`Slug` route was not used.* Attachments: octet-stream+`Slug` upload (`ref-subtype=0` only) and a basic multipart client
   (full `ref-subtype=1` embed flow deferred to P5, but multipart must be integration-tested against
   the real server now per D2's named risk).
 - Risk-Based Testing (RBT) matrix (`matrix #17–#19`, `live-probe-log.md` Probe 12 §12.1): Testing
@@ -403,7 +465,8 @@ task from a formatting decision into a data-loss defence:
   comments other people wrote in the stock client, and answers HTTP 200. Comment writes must be
   **read-modify-write in the BFF** (one enforcement point, D7), never in the SPA.
 - That inherits the **lost-update** problem: two people commenting at once, last writer wins,
-  silently. `ver-stamp` increments on write; whether it works as an optimistic-concurrency token is
+  silently. ✅ *Settled: it is **not** one (probe 31 — a stale `ver-stamp` is accepted), and the stale-write guard
+compares field values instead (probe 34, `AlmStaleWriteGuard`).* `ver-stamp` increments on write; whether it works as an optimistic-concurrency token is
   **UNVERIFIED** and P2 must settle it before the comment UX ships.
 - ⚠️ **The field name differs per entity and does not track the physical name**: requirement
   `comments` (`RQ_DEV_COMMENTS`), defect `dev-comments` (`BG_DEV_COMMENTS`), test `dev-comments`
@@ -459,12 +522,25 @@ the fallback taken if not.
 parent test-instance/test-set ancestry, not by name pattern alone.
 
 **Deferred probes executed at phase start**: release-folder root id (`live-probe-log.md` §Open items
-#10 — `data-model §2.1` flags this UNVERIFIED; probe `release-folders?query={parent-id[0]}` before any
+#10 — ✅ *answered: id 1 "Releases", found via `{parent-id[-1]}` (probe 15) — still discover it, never
+hardcode.* `data-model §2.1` flagged this UNVERIFIED; probe `release-folders?query={parent-id[0]}` before any
 hardcoded release-folder creation); test-set→release/cycle assignment field (`matrix #61`).
 
 ---
 
 ## P4 — Generator MVP
+
+⚠️ **Split on 2026-11-26** (see "Status and replan" at the top):
+- **P4a — now, over the existing write path:** release → cycle → milestone; requirement hierarchy
+  (types resolved from metadata, never hardcoded ids) + req-traces; test folders → tests → design
+  steps → test parameters → step parameters; defects; links (requirement coverage, and defect-links to
+  requirement/test/test-set/test-config — probe 38). Runs inside the BFF on `AlmWriteClient`, so every
+  write gets ordered serialization, 5xx verify-by-query and `AlmKnownRefusals`. **One record per
+  request** — there is no bulk endpoint (probe 29) — sequential within a DAG level, each 5xx settled
+  before a dependent write. Dry-run by default; its own allowlist, separate from enrolment.
+- **P4b — after P3:** test sets → test instances → Fast_Run runs.
+
+The rest of this section describes P4 as one phase; its P3 dependency applies to P4b only.
 
 **Objective**: the DAG-ordered generator engine (D6) — dry-run by default, allowlist-gated writes,
 seedable, with provenance marking and cleanup; user seeding so `UsersList` fields don't degenerate.
@@ -499,16 +575,16 @@ Route A above and needs no rich-text infrastructure.
   config-coverage row (`api-ref §6.2`); treat as a side effect, not a separate DAG node.
 - Run generation goes through the P3 Fast_Run route exclusively — never attempts direct `POST runs`.
 
-**Dependencies**: P2 (write-safety, entity CRUD), P3 (test-lab chain, Fast_Run route).
+**Dependencies**: P2 (write-safety, entity CRUD) for P4a; P3 (test-lab chain, Fast_Run route) for P4b only.
 
 **Exit criteria**: seed reproducibility test passes; dry-run golden-file test passes; allowlist
 refusal test passes (attempted write against a non-allowlisted project/domain is refused, zero calls
 made); a full happy-path DAG run against the sandbox creates a realistic interlinked dataset end-to-end
-and the cleanup sweep afterward returns zero orphans.
+and the generator's own cleanup feature, run afterwards, removes exactly the records it created (a
+product feature under test, not the retired probe-cleanup rule).
 
-**Sandbox contract-test gate**: full gate, generator-specific prefix (`ALTALM-GEN-<runid>` rather than
-bare `ALTALM-*`) — cleanup in `finally`, orphan sweep is itself a named contract test (not just an
-ops step).
+**Sandbox contract-test gate**: generator-specific prefix (`ALTALM-GEN-<runid>` rather than bare
+`ALTALM-*`); assertions on the snapshot delta, per the corrected gate at the top of this document.
 
 ---
 
@@ -644,8 +720,9 @@ the phase that needs the answer):
 | Deferred probe | Executed in |
 |---|---|
 | ~~`alm-web` dialect body shape~~ ✅ **DONE (probe 15)** | ~~P1~~ closed — Q2/R11 closed, R15 opened |
-| Comments-append banner convention | P2 (write core, memo-field writes) |
-| Release-folder root id | P3 (releases/cycles/milestones) |
+| ~~Comments-append banner convention~~ | Not probeable without a comment written in ALM's own UI; isolated behind one function (CLAUDE.md) |
+| ~~Release-folder root id~~ ✅ **DONE (probe 15)** — id 1, discovered via `{parent-id[-1]}` | closed — Q6 |
+| Duplicate-link 500 commits nothing? (Q49) | P4a — the first thing that writes links in volume |
 | Test-set → release/cycle assignment field (`matrix #61`) | P3 |
 | `IMAGE_COMPRESSION_LEVEL` round-trip | P5 (rich content) |
 | Mail POST body shape | P6 (hardening) |
@@ -669,6 +746,9 @@ P0 Foundations
                                                       OTA-bridge tasks additionally
                                                       gated on tdconnect.exe supply
 ```
+
+⚠️ **Superseded 2026-11-26** — the diagram above is the original plan. The current order is
+D1 → P4a → P2 remainder → P3 → P4b → P5 → P6 (see "Status and replan" at the top).
 
 Strictly ordered: P0 → P1 → P2. From P2, P3 and P5's editor-independent groundwork can proceed in
 parallel, but P5's generator-integration needs P4, and P4 needs P3's Fast_Run route — so the practical

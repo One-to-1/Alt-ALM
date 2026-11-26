@@ -3,8 +3,15 @@
 A full read of the plan set against what the code and the probe log now say: `implementation-plan.md`,
 `architecture.md`, `risks-and-open-questions.md`, `test-strategy.md`, `data-generator-spec.md`,
 `_lead-decision-brief.md`, and ADRs 0001–0005. The user asked for it because the set was drafted by
-an earlier, less capable model. Nothing in the plan documents has been changed yet — this file lists
-what should change, so the edits can be agreed first.
+an earlier, less capable model.
+
+> **Outcome (2026-11-26, same day).** The user decided: deploy on one Windows server on the office LAN
+> for the whole office, one shared API key, dev/qa/test ALM instance, no Alt-ALM login — so §1's
+> "bind to 127.0.0.1" and "auth as a prerequisite" are **withdrawn**, and only the Origin check survives
+> (as plan item D1). The user delegated the generator call: P4 is split, and P4a starts after D1. §2,
+> §3 and §4 were applied in place across the plan set, ADRs 0001/0004/0005 got dated addenda, and the
+> register gained R22–R24 and Q49. ⚠️ One finding §4 did not anticipate: `AlmQuery.quoteIfNeeded`'s
+> javadoc says it quotes grammar keywords, but the code quotes only values containing whitespace (Q47).
 
 **Verdict.** The *decisions* hold up: BFF-only (ADR 0001, now probe-proven), Java/Spring (0002),
 OTA isolated in a sidecar (0003), one service-account key (0004) and metadata-driven rendering (0005)

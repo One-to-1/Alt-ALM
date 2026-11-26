@@ -52,6 +52,15 @@ scripts.
   What it means in practice: a local run reports **9 of 9 projects writable**, and the SPA's Edit
   button is gated on exactly that flag, so Alt-ALM will offer editing on the other teams' live
   records. The only control is which projects are enrolled.
+- 🏢 **Deployment (user, 2026-11-26): one Windows server on the office LAN for the whole office, ONE
+  shared API key, against a dev/qa/test ALM instance — no Alt-ALM login, accepted.** So the BFF must
+  listen on the LAN (do **not** bind it to `127.0.0.1`), every office user can write to every enrolled
+  project, and ALM attributes every change to the API user (ADR 0004 Addendum 2, R22). Still owed: an
+  Origin/`Sec-Fetch-Site` check on writes (plan item **D1**) so an *outside* website cannot use an office
+  browser — the multipart upload route is a CORS simple request.
+- 🧭 **Replan (2026-11-26):** order is **D1 → P4a (generator over the existing write path) → P2
+  remainder → P3 → P4b → P5 → P6** — see "Status and replan" at the top of `implementation-plan.md`.
+  The generator writes one record per request (no bulk endpoint, probe 29).
 - **Other projects in the tenant** (user, 2026-08-14; write restriction since lifted, above). Eight
   were reachable with the same key; `PROJECT-5` (233 reqs / 129 tests / 80 defects / 227
   test-instances / 178 runs) was the P1 read target — real names in git-ignored
@@ -171,9 +180,9 @@ rather than that none exist, and now has real endpoints to guard. See `SESSION-S
 ⚠️ **The BFF validation layer is the ONLY validation there is, and it is incomplete on purpose.**
 `AlmWriteValidator` enforces what metadata states (unknown/virtual/server-owned fields, date and
 datetime grammar, declared size, the memo-is-HTML trap). It deliberately does **not** enforce
-`required` or `editable` — probe 9's field is both false and still required by the server — does not
-check lookup-list membership (no list client yet; every Y/N flag is a list, so a wrong guess rejects
-correct writes), and **accepts decimal Numbers because integer-ness is UNVERIFIED**. A validator that
+`required` or `editable` — probe 9's field is both false and still required by the server — checks
+lookup-list membership only **softly** (since 2026-08-20; an unreadable, empty or unbound list
+validates nothing, because a wrong rejection makes a field unfillable), and **accepts decimal Numbers because integer-ness is UNVERIFIED**. A validator that
 helpfully enforced those would refuse writes ALM accepts, and the failure would look like an ALM
 limitation rather than our own rule.
 

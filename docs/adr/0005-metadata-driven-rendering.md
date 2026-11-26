@@ -112,3 +112,23 @@ build time.
   metadata is explicitly project-admin-editable at any time (customization is a documented, expected
   ALM admin activity, not a rare event) — a never-refreshed cache would drift from the live schema
   indefinitely with no operator lever to fix it short of restarting the BFF.
+
+## Addendum 1 — the root rule and the validator, corrected (2026-11-26)
+
+Recorded after the plan review (`docs/plan/plan-review-2026-11-26.md`); the Decision stands, two of
+its specifics were wrong.
+
+- ⚠️ **The root query in the Decision fails.** `?query={parent-id[0]}` resolves only 2 of 6 trees, and
+  for `test-set-folders` it returns **Recycle Bin** — HTTP 200, one row, indistinguishable from a
+  correct answer (probe 15). The rule is **`{parent-id[-1]}` first, falling back to
+  `{parent-id[0]}`**; all six roots were verified that way (probes 15–16), including the release-folder
+  root that was UNVERIFIED here. The "default root table as a sanity check" bullet is unaffected —
+  and the Recycle Bin case is the reason it is worth having: a discovery query can be confidently
+  wrong.
+- **Metadata does not describe writes completely.** The Consequences bullet saying the validator reuses
+  metadata "for Required/Editable/List-binding checks" overstates it: Required and Editable are
+  deliberately **not** enforced (probe 9 — a `required:false, editable:false` field the create needs),
+  lookup-list membership is, softened to "validate nothing" when the list evidence is missing. The
+  generator follows the same rule: metadata flags inform it, they do not gate it.
+- **No TTL.** The cache is invalidated explicitly only, as the Decision says; documents that mention a
+  TTL fallback are wrong.
