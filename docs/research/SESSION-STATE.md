@@ -6,17 +6,18 @@ Original kickoff: [docs/prompts/fable-5-research-and-plan.md](../prompts/fable-5
 ## ⚠️ How to read this file
 
 It is **append-mostly and chronological**, so the early sections describe a world that no longer
-exists. Jump straight to **"Where P1 stands after 2026-08-18 (read this first)"**, then the
+exists. Jump straight to **"Attachment upload and remove are in (2026-11-26)"**, then **"Where P1 stands after 2026-08-18"**, then the
 **"Known residual issues"** and **"What P1 does NOT have"** lists directly under it. Everything above
 those is history, kept for the reasoning it records rather than as a plan — where a stale block could
 be mistaken for one, it is marked.
 
-**Current state in one paragraph:** P0 and P1 are done bar rich-text rendering, which the user
-deferred. 221 tests green (`./mvnw test` in `bff/`), SPA builds and lints clean, nothing running,
-5 commits unpushed on `main`. The app reads Requirements / Test Plan / Test Lab / Test Runs /
-Defects against live ALM with a tree-grid, group-by, a detail pane with a collapsing tab rail,
-History, related-record tabs with cross-module navigation, and ALM's module rail. **There is still
-no write path**, enforced in four independent places.
+**Current state in one paragraph (2026-11-26):** P0 and P1 are done; P2 has CRUD, comments, choice
+fields, multi-value fields, linking, and attachments read **plus upload/remove**. 418 BFF tests and
+167 SPA tests green; `main` has unpushed commits (first push needs a GitHub sign-in on this Windows user). Every write goes through
+`AlmWriteClient`, guarded by `ApiIsReadOnlyTest`. Changes are now checked live in Firefox (the
+agents profile, via the Firefox DevTools MCP) before committing. **Start at "Attachment upload and
+remove are in"** further down — it lists what is next. ⚠️ The paragraph that used to sit here
+("there is still no write path") described August and is retired.
 
 ## Phase 0 decisions (user-confirmed)
 
