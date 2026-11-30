@@ -14,6 +14,11 @@ such and are not API facts.
 > probe 38), per-list `used-lists/{id}/items` reads (one call returns all lists, 2026-08-20), and
 > hardcoded requirement-type ids (forbidden by ADR 0005). Each corrected passage is marked
 > "(corrected 2026-11-26)". Where this spec and `live-probe-log.md` disagree, the probe log wins.
+>
+> **Revised again 2026-11-30 (P4a build plan, slice S1).** Milestone dates, multi-value
+> `target-rel`/`target-rcyc` (verified by probe 33), the step-parameter body (probe 9), verification
+> as the caller's finder, AC13's `ref-count` clause, P4a's "pending probe" entities, provenance for
+> design-steps/parameters, and the `<<<name>>>` token (deferred to P5). Marked "(corrected 2026-11-30)".
 
 ---
 
@@ -24,7 +29,7 @@ Lab. It is split:
 
 | Phase | Branches (§4) | Write path | When |
 |---|---|---|---|
-| **P4a** | release-folder → release → release-cycle / milestone; requirement tree + `req-trace`; test-folder → test → design-step / test-parameter / step-parameter; `requirement-coverage`; defect + `defect-link` (endpoint types `defect`, `requirement`, `test`, `test-set`, `test-config`) | the existing `AlmWriteClient` path the UI already uses — every write it needs is live-verified | **next**, after the 2026-11-26 doc pass and the Origin check on writes |
+| **P4a** | release-folder → release → release-cycle / milestone *(pending probe 43)*; requirement tree + `req-trace`; test-folder → test → design-step / test-parameter / step-parameter *(pending probe 44)*; `requirement-coverage`; defect + `defect-link` (endpoint types `defect`, `requirement`, `test`, `test-set`, `test-config`) | the existing `AlmWriteClient` path the UI already uses. Every write is live-verified **except the two marked pending probe** *(corrected 2026-11-30)*: milestones and step-parameters were verified by hand-built PowerShell probes (5 and 9), never through `AlmEntityBody`'s field order, and neither is in the BFF's writable collections yet. Step-parameters were also only ever posted against a **token-registered** parameter, never against a Route-A-only one, which is the case every P4a row hits. The build plan runs probe 43 (milestones, slice S6) and probe 44 (step-parameters, slice S7) before any code writes them; if probe 44 fails, step-parameters move to P5 | **next**, after the 2026-11-26 doc pass and the Origin check on writes |
 | **P4b** | test-set-folder → test-set → test-instance → Fast_Run `run` (+ auto-copied `run-step`), run pass/fail mix | needs P3's Test Lab writes and the Fast_Run component | after P3 |
 
 P4a also gives the write path its first sustained-volume test, which nothing exercises today. In the
@@ -88,17 +93,22 @@ generator engine.
    partial checkpoint file behind (or mark the checkpoint `REFUSED` if one was already opened for
    planning). Refusal is not an exception bubbling up from a failed API call — it is a pre-flight gate.
 4. **Provenance prefix.** Every created record whose entity type carries a user-facing textual field
-   (`name` on requirement/test/test-folder/test-set/test-instance/defect/release/release-cycle/
-   release-folder/milestone/resource; `key` is not applicable here) MUST have that field prefixed with
-   a configurable run marker, default `ALTALM-GEN-<runid>` (`<runid>` = an opaque generator-assigned
+   (`name` on requirement/test/test-folder/design-step/test-parameter/test-set/test-instance/defect/
+   release/release-cycle/release-folder/milestone/resource; `key` is not applicable here — design-step
+   and test-parameter added, corrected 2026-11-30; a test-parameter's name must also stay unique per
+   test ignoring case, probe 41) MUST have that field prefixed with a configurable run marker,
+   default `ALTALM-GEN-<runid>` (`<runid>` = an opaque generator-assigned
    run identifier, not the seed itself, so the same seed can be replayed under a fresh run marker for
    comparison). Default separator/format: `ALTALM-GEN-<runid>-<ENTITY>-<ordinal>`, e.g.
    `ALTALM-GEN-8f3a-REQ-014`.
 5. **Entities with no textual field cannot carry the prefix directly** — `req-trace`,
    `requirement-coverage`, `test-config-coverage` (auto-created side effect, §2.11 data-model),
-   `defect-link`, `run-step`, and `run` itself (its `name` is server-assigned on Fast_Run synthesis
-   and **cannot be overridden**, `alm-data-model.md` §2.9/§6, `alm-api-reference.md` §6.7b — this is a
-   verified, non-negotiable constraint, not a generator choice). For these, provenance is
+   `defect-link`, `step-parameter` (no `name` field — its fields are `parent-id`, `used-by-owner-type`,
+   `used-by-owner-id`, `actual-value` plus server-owned ones, probe 9 fixture; its provenance rides on
+   its prefixed test-parameter and owning design-step/test — corrected 2026-11-30), `run-step`, and
+   `run` itself (its `name` is server-assigned on Fast_Run synthesis and **cannot be overridden**,
+   `alm-data-model.md` §2.9/§6, `alm-api-reference.md` §6.7b — this is a verified, non-negotiable
+   constraint, not a generator choice). For these, provenance is
    **transitive**: every foreign key on such a record MUST point only at records created in the same
    run (or, for `run`, at a provenance-prefixed `test-instance` under a provenance-prefixed
    `test-set`). This is spelled out fully in §4's DAG table.
@@ -189,8 +199,9 @@ recipes). **Clarification on D6's linear phrasing**: D6 lists the order as "rele
 → requirements (+traces) → test tree → coverage → test-lab chain → runs → defects + links." The
 underlying DAG is not a single chain — releases/milestones, requirements, and the test tree are three
 **independent branches** that only join at (a) `requirement-coverage` (needs a requirement *and* a
-test) and (b) `requirement.target-rel`/`target-rcyc` (needs a requirement *and* a release, write path
-deferred, §9). D6's list is a valid topological sort of that DAG, not evidence of a direct
+test) and (b) `requirement.target-rel`/`target-rcyc` (needs a requirement *and* a release; write
+grammar verified by probe 33, still off by default behind `targetRelCycle`, §9 — corrected
+2026-11-30). D6's list is a valid topological sort of that DAG, not evidence of a direct
 release→requirement dependency. The branches are independent, so their levels may be interleaved in
 any order; P4a still executes them **one row at a time** (§3 — corrected 2026-11-26, previously
 "parallel levels").
@@ -206,7 +217,13 @@ release-folder (root: id 1 "Releases" on the sandbox, probe 15 — discover, nev
   └─ release            name, start-date, end-date, parent-id            VERIFIED  [api-ref §6.7]
        ├─ release-cycle name, start-date, end-date, parent-id            VERIFIED  [api-ref §6.7]
        │                (dates MUST fall inside parent release's window — server-enforced 500 otherwise)
-       └─ milestone     name, parent-id (=MS_RELEASE_ID, i.e. the release id)   VERIFIED  [data-model §2.8]
+       └─ milestone     name, parent-id (=MS_RELEASE_ID, i.e. the release id),
+                        start-date (MS_START_DATE), end-date (MS_DUE_DATE)    VERIFIED  [data-model §2.8]
+                        (corrected 2026-11-30: all four are metadata-required and the committed
+                         probe-5 body carried both dates — r2-milestone-create.json. Note the end
+                         date's physical name is MS_DUE_DATE. Whether ALM refuses a milestone
+                         outside its release's window is UNVERIFIED — probe 43(2); sample inside
+                         it anyway. PENDING probe 43 for AlmEntityBody's field order, §0)
 
 requirements/0 "Requirements" (root VERIFIED; its parent -1 is a sentinel, not a row — probe 27)
   └─ requirement        name, parent-id, type-id                        VERIFIED  [api-ref §6.1]
@@ -219,7 +236,10 @@ requirements/0 "Requirements" (root VERIFIED; its parent -1 is a sentinel, not a
        │   coverage row goes through verify-by-query; a duplicate is a 500 that commits nothing
        │    └─ test-config-coverage  AUTO-CREATED side effect, do not POST directly; deleted with
        │                             its coverage (probe 38)          VERIFIED (side-effect only)
-       └─ target-rel / target-rcyc   DEFERRED — write path UNVERIFIED (§9, data-model §2.10)
+       └─ target-rel / target-rcyc   multi-value Reference fields ON the requirement, written as a
+                                     post-create PUT — VERIFIED (probe 33; corrected 2026-11-30, was
+                                     "write path UNVERIFIED"): one `values` entry per id; a
+                                     comma-joined string is a 500. Off by default (`targetRelCycle`, §9)
 
 test-folders/2 "Subject" (root VERIFIED, project-specific — discover at runtime, never hardcode)
   └─ test-folder        name, parent-id                                 VERIFIED  [data-model §3]
@@ -233,14 +253,21 @@ test-folders/2 "Subject" (root VERIFIED, project-specific — discover at runtim
             │    (probe 9). ⚠️ duplicate name on one test, CASE-INSENSITIVE, is a
             │    500 that commits nothing → REJECTED via AlmKnownRefusals; the
             │    plan resolver MUST make names unique per test ignoring case)
-            │    └─ step-parameter  parent-id=THIS test-parameter's id
-            │         [TRAP, not the test/design-step id]; used-by-owner-id
-            │         = a design-step or the test itself                 VERIFIED  [api-ref §6.4]
+            │    └─ step-parameter  used-by-owner-type ∈ {design-step, test},
+            │         used-by-owner-id = that design-step or test id,
+            │         parent-id = THIS test-parameter's id [TRAP, not the
+            │         test/design-step id], actual-value (Memo, full
+            │         <html><body> document)          VERIFIED  [probe 9.5]
+            │         (corrected 2026-11-30: probe 9's 201 body carried all
+            │          four fields, in that order. ⚠️ PENDING probe 44: that
+            │          201 was against a TOKEN-registered parameter only; a
+            │          Route-A-only parameter is UNVERIFIED, §0. No name
+            │          field — provenance is transitive, §2.5)
             ├─ design-step  name, parent-id, description, expected      VERIFIED  [api-ref §6.4]
-            │   (param tokens MUST be entity-pre-encoded, §6 below; an
-            │    entity-encoded token also registers a test-parameter as
-            │    a side effect — Route B, not preferred for generated
-            │    data since it depends on text-parsing, see §6)
+            │   (P4a writes plain HTML text with NO parameter tokens — the
+            │    `<<<name>>>` token, Route B, is deferred to P5, §6;
+            │    corrected 2026-11-30. If any literal `<`/`>` appears it
+            │    MUST be entity-encoded, §6)
             └─ test-config   DEFERRED for direct create — UNVERIFIED (§9, data-model §2.6);
                               generator relies on the implicit default config a test carries
 
@@ -309,7 +336,7 @@ list values from the real lists (below), so its writes pass the validator either
 | **DateTime** | `yyyy-MM-dd HH:mm:ss` literal | Same format rule as Date; no separate timezone finding beyond Date's `UNVERIFIED` note |
 | **LookupList** | Fetch valid values for the field's `List-Id` at runtime — **one** `GET customization/used-lists` returns every list with its items inline (39 lists / 125 items on the sandbox, live-verified 2026-08-20; corrected 2026-11-26 from a per-list `used-lists/{id}/items` read). Not the unrelated `list-items` project-entity collection. Weighted-random-pick per §7's distribution defaults. ⚠️ Casing is mixed within one object (PascalCase list, lowerCamel items). An empty list or `listId == 0` → leave the field unset rather than invent a value | List-Ids are per-instance — **never hardcode a list id or its item values**. `test-set.parent-id` (`CY_FOLDER_ID`) and `test-set-folder.parent-id` (`CF_FATHER_ID`) are typed `LookupList` even though semantically they are tree-parent references — the generator must still write the target folder's id as the value despite the type oddity [data-model §4] |
 | **UsersList** | Pick uniformly (or per §7 weighting) from the pool of project users seeded by the pre-run **user-seeding step** (`POST /qcbin/v2/sa/api/site-users` then `POST .../projects/{p}/users`, both confirmed reachable under the sandbox's Customer Admin role) [data-model §6, api-ref §6.9] | Without seeding, every `UsersList` field (77 fields across 11 entities) degenerates to the single existing project user — the generator MUST run (or the operator MUST have already run) user seeding before any plan with `count > 1` unique-user expectations |
-| **Reference** | Foreign-key pull from the manifest of already-created ids of the referenced entity type, honoring the DAG level ordering of §4 | Only 2 fields in the whole probed model are multivalue — both `Reference`, both on `requirement` (`target-rel`, `target-rcyc`) — write path UNVERIFIED, **deferred**, not attempted in the MVP (§9) [data-model §2.10, §4] |
+| **Reference** | Foreign-key pull from the manifest of already-created ids of the referenced entity type, honoring the DAG level ordering of §4 | Only 2 fields in the whole probed model are multivalue — both `Reference`, both on `requirement` (`target-rel`, `target-rcyc`). *(Corrected 2026-11-30 — was "write path UNVERIFIED, deferred".)* The write grammar is verified (probe 33): **one `values` entry per id** (`[{"value":"1005"},{"value":"1006"}]`); a semicolon-joined string also stores both but is not used; a comma-joined one is a 500. Through Alt-ALM's record API an **empty array clears** the field (`AlmEntityBody` sends it as one empty value, `[{"value":""}]`, the form probe 33 verified). Still off by default behind `targetRelCycle` (§9) [data-model §2.10, §4] |
 
 **UDF handling.** `user-NN` fields (physical `XX_USER_NN`, ≤99 per entity, memo UDFs capped at 5 or
 15 with `EXTENDED_MEMO_FIELDS=Y`) are discovered from the same
@@ -339,7 +366,10 @@ loses only its `src` attribute (tag survives, attribute silently dropped) — ne
 **Untested (`UNVERIFIED`, do not rely on)**: bare top-level `<style>` blocks, inline event-handler
 attributes (`onclick=` etc.) — the generator SHOULD NOT emit either until probed.
 
-**Parameter tokens.** A raw `<<<name>>>` token is parsed by the sanitizer as a malformed tag and
+**Parameter tokens (P5 — not emitted in P4a; corrected 2026-11-30).** P4a design-steps carry plain
+HTML text and **no** `<<<name>>>` tokens (`implementation-plan.md` P4 scope: "plain text only, no
+`<<<param>>>` tokens yet — P5"). The rule below binds whenever tokens are emitted, i.e. from P5.
+A raw `<<<name>>>` token is parsed by the sanitizer as a malformed tag and
 collapses to `<<>>`, destroying the parameter name. The generator MUST HTML-entity-pre-encode the
 angle brackets — send `&lt;&lt;&lt;name&gt;&gt;&gt;` — which survives round-trip intact and still
 flips `has-params="Y"` [data-model §6, api-ref §6.4]. **General rule, not just for parameters**: any
@@ -354,13 +384,21 @@ Probe 9). The generator **MUST use Route A** — a direct `POST tests/{testId}/t
 `POST test-parameters` with `parent-id` + `name` + `ref-count` = 0 that Alt-ALM's `ParameterService`
 uses (probe 41, verified live 2026-11-26) — as the authoritative way to define a
 parameter, because it is deterministic and does not depend on the sanitizer or on the design-step's
-free text. The entity-encoded `<<<name>>>` token above still MUST be emitted in step text for
-UI-authenticity (it also registers a `test-parameter` as a side effect, "Route B" in `api-ref §6.4`),
-but the generator's manifest tracking and provenance MUST key off the Route A id, not off text-parsing
-the token back out of the step. Per-step values are then written via `POST step-parameters` with
-`parent-id` = the Route A `test-parameter` id (**not** the test/design-step id — this was the shape bug
-that produced the original false "no REST path" conclusion) and `used-by-owner-id` = the owning
-design-step or test id. Default values are written via `PUT test-parameters/{id}` with `default-value`
+free text. *(Corrected 2026-11-30 — this used to say the entity-encoded token "still MUST be emitted
+in step text for UI-authenticity".)* The token is **deferred to P5** with the rest of rich-text
+authoring (`implementation-plan.md` P4 "Out of scope"); **P4a uses the direct test-parameter create
+route only** and emits no token. When P5 adds it (it also registers a `test-parameter` as a side
+effect, "Route B" in `api-ref §6.4`), the generator's manifest tracking and provenance MUST still key
+off the Route A id, not off text-parsing the token back out of the step. Per-step values are then
+written via `POST step-parameters` with the four fields probe 9.5's 201 body carried *(corrected
+2026-11-30 — the body used to list only two)*: `used-by-owner-type` (`design-step` or `test`, both
+201), `used-by-owner-id` = the owning design-step or test id, `parent-id` = the Route A
+`test-parameter` id (**not** the test/design-step id — this was the shape bug that produced the
+original false "no REST path" conclusion), and `actual-value` (Memo, a full `<html><body>`
+document). ⚠️ Probe 9 posted that body only against a parameter the token had registered; against a
+Route-A-only parameter with no token in any step it is **UNVERIFIED** until probe 44 (§0). If probe 44
+fails, step-parameters leave P4a for P5, where Route-B tokens exist. Default values are written via
+`PUT test-parameters/{id}` with `default-value`
 (Memo, same sanitizer as any other memo field). **Write hazard**: `ref-count` is metadata
 `editable:false, required:false` but omitting it on create 500s with `"missing required field
 TP_REF_COUNT"` — the generator MUST always send it (`api-ref §3.6`).
@@ -417,9 +455,16 @@ per the lead brief. What the generator relies on D7 for, and what it must supply
   serialization bypassing D7.
 - **XSRF**: handled transparently by D7's session manager; the generator never touches the token.
 - **5xx-verify-by-query with dedup on retry**: an HTTP 5xx on any generator write is "unknown outcome,"
-  never "failed" (`alm-api-reference.md` §3.3 — a real leftover row was found this way in probing). D7
-  performs the verify-by-GET before allowing a retry. The generator's contribution is making that
-  verification query cheap and unambiguous: deterministic, prefixed names (§2.4) mean the verify query
+  never "failed" (`alm-api-reference.md` §3.3 — a real leftover row was found this way in probing).
+  *(Corrected 2026-11-30 — this used to say "D7 performs the verify-by-GET".)* The write client does
+  **not** know what identifies a row, so it cannot verify on its own: the **caller** supplies a finder
+  (`AlmWriteClient.verify(result, finder)`, a read that returns the id if the row exists). A found row
+  sets `verifiedId` but the outcome deliberately stays `UNKNOWN` ("the row exists" is not "this write
+  succeeded"). ⚠️ A finder that **throws** leaves the result `UNKNOWN` and unresolved — the write was
+  already sent, so a failed read says nothing about whether it committed (commit 49709f4; before it,
+  the exception escaped as a 400/500 that read as "failed, retry"). The generator treats an unresolved
+  `UNKNOWN` as a halt (below) and on resume runs find-before-create. The generator's contribution is
+  making that verification query cheap and unambiguous: deterministic, prefixed names (§2.4) mean the verify query
   is an exact `{name["ALTALM-GEN-<runid>-REQ-014"]}` lookup, not a fuzzy match. For unnamed join
   entities (req-trace, requirement-coverage, defect-link), the dedup key is the tuple of foreign keys
   (e.g. `from-req-id`+`to-req-id`) queried via the same mechanism.
@@ -456,7 +501,7 @@ or is entirely out of scope, with its evidence pointer.
 | ~~**Test-parameter *definition*** — REST-unreachable — every create shape returns 500 "Test parameter does not exist," even after entity-encoded tokens flip `has-params=Y`~~ | **RETRACTED 2026-08-13 (Probe 9) — CLOSED, no longer a gap.** A missed `test-parameters` collection defines the object directly; the original failure was a `parent-id` shape bug. No capability flag or OTA dependency needed | `live-probe-log.md` Probe 9; `alm-data-model.md` §6, §7; `alm-api-reference.md` §6.4, §3.6, §9 | **No longer deferred.** The generator authors parameters via Route A (`POST tests/{testId}/test-parameters`) as an ordinary DAG node alongside `design-step` (§4), records per-step values via `POST step-parameters`, and sets defaults via `PUT test-parameters/{id}`, per §6 above |
 | **BPT (Business Process Testing)** | `components` → 403 license-gated; `business-components` → 404 | `alm-data-model.md` §6.7b; `live-probe-log.md` Probe 6 | Out of scope for the MVP entirely; OTA-fallback candidate, not planned before D3's bridge exists |
 | **Mail** (`POST .../{id}/mail`) | Body shape genuinely undocumented — 3 JSON shapes + 1 XML shape all failed | `alm-api-reference.md` §9 | N/A to record generation; not attempted |
-| **`requirement.target-rel`/`target-rcyc`** (and the parallel `requirement-target-releases`/`-cycles` collections) | Write path UNVERIFIED — unclear whether the requirement's own multivalue field or the separate collections are the real join surface; neither probed | `alm-data-model.md` §2.10, §7 | Deferred behind `targetRelCycle` capability flag; generated requirements carry no release/cycle targeting links until settled |
+| **`requirement.target-rel`/`target-rcyc`** (and the parallel `requirement-target-releases`/`-cycles` collections) | **Write grammar VERIFIED on the requirement's own fields (probe 33; corrected 2026-11-30, was "UNVERIFIED, neither probed")**: `supportsMultivalue=true`, `editable=true`, one `values` entry per id, comma-joined → 500; clearing works. The separate `requirement-target-*` collections remain unprobed and are not used | `live-probe-log.md` probe 33; `alm-data-model.md` §2.10 | Optional, behind the `targetRelCycle` flag (default off): a post-create `PUT` on the requirement, after its release branch settles |
 | **`test-config` direct create** | UNVERIFIED — existence and the auto-bound relationship on synthesized runs are confirmed; a from-scratch `POST test-configs` was never probed | `alm-data-model.md` §2.6, §3, §7 | Generator never POSTs `test-configs` directly; relies on the implicit default config every test carries |
 | ~~**`release-folder` root** — UNVERIFIED~~ | **CLOSED (probe 15).** Root is id 1 `Releases`, parent `-1`, on the sandbox; `{parent-id[0]}` returns *nothing* for this tree | `live-probe-log.md` probe 15 | Generator discovers it with the §4 rule (`{parent-id[-1]}` first, then `{parent-id[0]}`) like every other tree — corrected 2026-11-26 from "MUST run `{parent-id[0]}`", which is the query that fails here |
 | **`run-step` independent CRUD** | Only the Fast_Run auto-copy path is confirmed; standalone POST/PUT/DELETE never probed | `alm-data-model.md` §3, §7 | Generator never attempts a standalone run-step create; run-steps only ever appear via Fast_Run synthesis, then may be PUT to set status per §7's pass/fail mix |
@@ -481,7 +526,7 @@ Testable statements; each should map to an automated check in the eventual test 
    run-scoped `<runid>` marker itself).
 4. **Provenance coverage.** Every created record that has a textual field carries the configured prefix
    in that field; every created record that does not (req-trace, requirement-coverage, defect-link,
-   run, run-step) is reachable from a prefixed ancestor via its foreign keys, as enumerated in §4.
+   step-parameter, run, run-step) is reachable from a prefixed ancestor via its foreign keys, as enumerated in §4.
 5. **Cleanup completeness and safety.** Running manifest-replay cleanup after a live run deletes 100%
    of that run's manifest ids and zero records outside the manifest; running prefix-sweep cleanup
    against a project containing both generator output and pre-existing unprefixed data deletes only the
@@ -498,7 +543,8 @@ Testable statements; each should map to an automated check in the eventual test 
 9. **UsersList realism.** When user-seeding has been run for a plan with `count > 1` unique-user
    expectation, no two `UsersList`-typed fields across the generated dataset that were independently
    sampled resolve to the same single degenerate user (barring intentional low-cardinality plans).
-10. **Rich-text survivability.** Every generated design-step containing a parameter marker round-trips
+10. **Rich-text survivability** *(P5 — P4a emits no parameter markers, §6; corrected 2026-11-30)*.
+    Every generated design-step containing a parameter marker round-trips
     with the marker's name intact (canonicalized-HTML comparison, not byte-equality) and its owning
     test/design-step shows `has-params="Y"`.
 11. **Release-cycle date containment.** No generated `release-cycle` is ever rejected by the server's
@@ -514,6 +560,12 @@ Testable statements; each should map to an automated check in the eventual test 
     never omitting `ref-count`, and with no two names on one test equal ignoring case), at least one `step-parameter` referencing it by the `test-parameter`'s
     own id (never the test/design-step id) round-trips its `actual-value`, and a `PUT
     test-parameters/{id}` `default-value` write reads back (⚠️ wrapped in `<html><body>` in probe 9,
-    unwrapped in probe 41 — compare the text content, not the markup) — verified by `GET
-    tests/{testId}/test-parameters` showing `ref-count` matching the number of `step-parameters` created
-    against it.
+    unwrapped in probe 41 — compare the text content, not the markup). *(Corrected 2026-11-30: a
+    clause requiring `ref-count` to equal the number of `step-parameters` created against the
+    parameter was removed. Probe 9 contradicts it: the parameter read `ref-count=1` right after a
+    design-step token registered it, and still `1` after a step-parameter was created against it
+    (`tests/fixtures/write-probe/r4b-test-parameter-final.json`). That fits `ref-count` counting
+    step-text token references (probes 9.4, 41) rather than step-parameters; the mechanism is
+    UNVERIFIED. `ref-count` is NOT asserted; the step-parameter assertion is the
+    `actual-value` round trip above. Pending probe 44, which the build plan says rewrites this
+    criterion.)*
