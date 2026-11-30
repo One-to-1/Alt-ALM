@@ -13,7 +13,7 @@ be mistaken for one, it is marked.
 
 **Current state in one paragraph (2026-11-26):** P0 and P1 are done; P2 has CRUD, comments, choice
 fields, multi-value fields, linking, attachments read **plus upload/remove**, and **test parameters**
-(#45). 428 BFF tests and 175 SPA tests green; `main` has unpushed commits (first push needs a GitHub sign-in on this Windows user). Every write goes through
+(#45). 428 BFF tests and 175 SPA tests green; GitHub login stored for this Windows user, `main` pushed 2026-11-30. Every write goes through
 `AlmWriteClient`, guarded by `ApiIsReadOnlyTest`. Changes are now checked live in Firefox (the
 agents profile, via the Firefox DevTools MCP) before committing. **Start at "Test parameters are
 in"** further down for P2 detail. ⚠️ The paragraph that used to sit here
