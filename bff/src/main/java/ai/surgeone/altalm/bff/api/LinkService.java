@@ -59,10 +59,14 @@ public class LinkService {
 
     private final TabService tabs;
     private final RecordService records;
+    private final LinkShapes shapes;
 
     public LinkService(TabService tabs, RecordService records) {
         this.tabs = tabs;
         this.records = records;
+        // Stateless over the same TabService, so a private instance selects exactly as the
+        // LinkShapes bean does — and the constructor every existing caller uses is unchanged.
+        this.shapes = new LinkShapes(tabs);
     }
 
     /**
@@ -166,25 +170,11 @@ public class LinkService {
     public TabDto.Link shapeFor(AlmProjectRef project, String ownerCollection,
                                 String linkCollection, String targetCollection,
                                 String ownerFieldOrNull) {
-        List<TabDto.Link> linkable = tabs.strip(project, ownerCollection).tabs().stream()
-                .flatMap(t -> t.tables().stream())
-                .filter(t -> t.link() != null)
-                .filter(t -> t.link().collection().equals(linkCollection))
-                .filter(t -> t.targetCollection().equals(targetCollection))
-                .map(TabDto.Table::link)
-                .toList();
-        List<TabDto.Link> matches = ownerFieldOrNull == null
-                ? linkable
-                : linkable.stream().filter(l -> l.ownerField().equals(ownerFieldOrNull)).toList();
-        if (matches.size() != 1) {
-            throw new IllegalArgumentException("expected exactly one link shape, found "
-                    + matches.size() + " (" + linkable.size()
-                    + " into that link collection towards that target"
-                    + (ownerFieldOrNull == null
-                            ? ", no owner field given — name one to choose a direction)"
-                            : ", narrowed by owner field)"));
-        }
-        return matches.getFirst();
+        // The selection itself lives in LinkShapes, a read-only class the record generator can hold
+        // without holding a write path (P4a S2c); this method stays for callers that already have
+        // a LinkService, and both select by the same code.
+        return shapes.shapeFor(project, ownerCollection, linkCollection, targetCollection,
+                ownerFieldOrNull);
     }
 
     /** The checks both write entry points share — see {@link #link} for the reasons. */

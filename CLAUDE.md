@@ -570,9 +570,10 @@ the shape that would delete the history cannot be typed into. The thread renders
 
 - Workflow-script bypass means Alt-ALM's own validation layer is the *only* validation — necessarily
   incomplete against arbitrary VBScript. Permanent, documented limitation.
-- ⚠️ **Two confident negative verdicts have been overturned** (probe 7's "OTA unreachable" — a client
+- ⚠️ **Three confident negative verdicts have been overturned** (probe 7's "OTA unreachable" — a client
   artifact; probes 4–5's "no REST path defines a test parameter" — a wrong `parent-id` plus an
-  unprobed sibling collection). Both were multiply-attempted and well-argued, and both failed the
+  unprobed sibling collection; and "tests have no subtypes" — a parser that read only one of two
+  payload shapes, probe 42: there are 18). All three were well-argued, and all failed the
   same way: **an unexamined assumption about the shape of the question, not too few attempts.**
   Before writing down any "X is impossible" verdict, re-read the per-instance `resource-list` for
   sibling collections and confirm every id in the body means what you assume it means.

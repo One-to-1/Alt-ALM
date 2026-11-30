@@ -9,10 +9,14 @@ import java.util.Optional;
  * <p>This is what a {@code type-id} field's value refers to — the third of the three mechanisms a
  * "field with choices" can use, and the one that looks least like the other two.
  *
- * <p>⚠️ Only {@code requirement} has subtypes on the probed project. {@code test}, {@code test-set}
- * and {@code run} return an empty type list, and {@code defect}'s types endpoint returns
- * <strong>HTTP 500</strong> — so asking unconditionally fires a failing request on every defect
- * opened, forever, since a failed metadata load is deliberately not cached.
+ * <p>⚠️ <strong>Corrected 2026-11-30 (probe 42):</strong> this used to say only {@code requirement}
+ * has subtypes and that {@code test} returns an empty list. Wrong — {@code test} has 18
+ * ({@code MANUAL}, {@code QUICKTEST_TEST}, …) in a differently nested payload the parser did not
+ * read, so the empty list was a parser artifact recorded as a server fact. {@code test-set} and
+ * {@code run} were reported empty by the same parser and are UNVERIFIED until re-read.
+ * {@code defect}'s types endpoint returns <strong>HTTP 500</strong> — so asking unconditionally
+ * fires a failing request on every defect opened, forever, since a failed metadata load is
+ * deliberately not cached.
  *
  * @param id                the value a {@code type-id} field stores
  * @param name              display name, e.g. {@code Folder}, {@code Functional}

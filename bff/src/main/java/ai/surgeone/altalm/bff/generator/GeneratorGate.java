@@ -2,6 +2,8 @@ package ai.surgeone.altalm.bff.generator;
 
 import ai.surgeone.altalm.bff.alm.read.AlmAccessPolicy;
 import ai.surgeone.altalm.bff.alm.read.AlmProjectRef;
+import ai.surgeone.altalm.bff.generator.plan.GenerationPlan;
+import ai.surgeone.altalm.bff.generator.plan.PlanResolver;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -124,6 +126,74 @@ public class GeneratorGate {
                     "the run no longer matches the preview that was approved — preview it again");
         }
         return new WritePermit(project, runId, currentDigest);
+    }
+
+    /**
+     * Refuses a plan that is malformed before anything is read for it — PLAN_INVALID, with every
+     * problem in one message so an operator is not sent round the loop once per field.
+     *
+     * <p>⚠️ The row limit is checked against the <strong>worst case</strong>, not the expected
+     * count: coverage is drawn from the seed, and a limit that held for one seed and not another
+     * would make "is this plan allowed" depend on a number nobody chose. Worst case is every
+     * requirement covered by {@link PlanResolver#MAX_TESTS_PER_COVERED_REQUIREMENT} tests.
+     *
+     * <p>Does not look at the seed: a preview may assign one ({@link GenerationPlan#withAssignedSeed}).
+     * Execution checks it separately with {@link #requireSeed}.
+     */
+    public void checkPlan(GenerationPlan plan) {
+        if (plan == null) {
+            throw new GeneratorRefusedException(Refusal.Code.PLAN_INVALID, "a plan is required");
+        }
+        GenerationPlan.Counts c = plan.counts();
+        List<String> problems = new java.util.ArrayList<>();
+        if (c.testFolders() < 0) {
+            problems.add("testFolders is negative");
+        }
+        if (c.testsPerFolder() < 0) {
+            problems.add("testsPerFolder is negative");
+        }
+        if (c.requirements() < 0) {
+            problems.add("requirements is negative");
+        }
+        if (c.testsPerFolder() > 0 && c.testFolders() == 0) {
+            // Not silently zero tests: ALM refuses a test in the root subject folder (probe 38), so
+            // the operator asked for something that cannot be placed, and should be told.
+            problems.add("testsPerFolder needs at least one test folder — ALM refuses tests in the "
+                    + "root subject folder");
+        }
+        double d = plan.density().coveragePerRequirement();
+        if (Double.isNaN(d) || d < 0 || d > 1) {
+            problems.add("coveragePerRequirement must be between 0 and 1");
+        }
+        if (problems.isEmpty()) {
+            long tests = Math.max(0, c.tests());
+            long folders = Math.max(0, c.testFolders());
+            long reqs = Math.max(0, c.requirements());
+            long coverage = d > 0 ? reqs * Math.min(PlanResolver.MAX_TESTS_PER_COVERED_REQUIREMENT, tests) : 0;
+            long worst = folders + tests + reqs + coverage;
+            if (worst == 0) {
+                problems.add("the plan creates nothing");
+            } else if (worst > props.getMaxRowsPerRun()) {
+                problems.add("up to " + worst + " rows, over alt-alm.generator.max-rows-per-run ("
+                        + props.getMaxRowsPerRun() + ")");
+            }
+        }
+        if (!problems.isEmpty()) {
+            throw new GeneratorRefusedException(Refusal.Code.PLAN_INVALID, String.join("; ", problems));
+        }
+    }
+
+    /**
+     * The plan's seed, or MISSING_SEED. For execution and resume: what runs must be what was
+     * previewed, and the preview echoed the seed it used — a run that quietly drew a fresh one would
+     * be a different run with the approved run's name on it.
+     */
+    public long requireSeed(GenerationPlan plan) {
+        if (plan == null || plan.seed() == null) {
+            throw new GeneratorRefusedException(Refusal.Code.MISSING_SEED,
+                    "a seed is required — use the one the preview echoed");
+        }
+        return plan.seed();
     }
 
     /** Whether execution is switched on — for the UI, which must not offer Run when it is not. */

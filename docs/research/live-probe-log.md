@@ -2455,3 +2455,30 @@ Consequences for P2 #45:
   UI must say so (show `ref-count`, warn on delete when it is above 0).
 - `order` is not offered for editing: ALM does not renumber, and a reorder UI would have to rewrite
   every sibling — a multi-row write with no transaction (probe 29).
+
+## Probe 42 - read-only answers for the record generator: test subtypes exist, names match case-insensitively (2026-11-30)
+
+`scripts/probe/probe-gen-reads.py`. **GETs only**, sandbox, masked. Asked by the P4a build plan (S2) before
+the generator resolves plans against live metadata.
+
+| # | Question | Answer |
+|---|---|---|
+| a | `customization/entities/test/types` | ⚠️ **18 types**, not none: `MANUAL`, `QUICKTEST_TEST`, `BUSINESS-PROCESS`, `FLOW`, `SYSTEM-TEST`, `SERVICE-TEST`, `LEANFT-TEST`, … (id and name differ for one: `DB-TEST` is named `VuGen-Script`). The payload is `{"types":{"type":[...]}}` — **not** the `{"types":[...]}` requirement answers with. |
+| b | Is `*` a wildcard in `{name[ALTALM*]}`? | **Yes** — 10 rows, exactly the client-side prefix set over the same collection. |
+| c | Are name filters case-sensitive? | ⚠️ **No** — `{name[X]}` and the case-flipped `X` each matched the same 1 row. |
+| d | `customization/users` shape | `{"users":[...]}`; per user `FullName`, `Name`, `UserActive`, `description`, `email`, `phone`, `userAvatarCache`, `userGroups`, `userGroupsNames`. 1 user on the sandbox. (Shape only; no value recorded.) |
+| e | Nested list items in `used-lists`? | **None** — 39 lists, no item carries child items. |
+| f | Q47: a quoted single keyword | `{name["NOT"]}`, `["OR"]`, `["AND"]` → **0 rows** each: a literal. Unquoted: `NOT` → ⚠️ **HTTP 500** (`Invalid filter format ... node.getToken() = NOT`), `OR`/`AND` → **404** `qccore.invalid-filter-expression`. |
+| g | Roots by `{parent-id[-1]}` | requirements `0`, release-folders `1`, test-set-folders `0`, ⚠️ test-folders **none** — the `{parent-id[0]}` fallback of probe 15's rule is required there. |
+
+**Consequences.**
+- **(a) was a parser bug recorded as a server fact.** `AlmEntityType`'s javadoc said `test` "returns an empty
+  type list"; the parser read only `types` as an array, so test's nested shape parsed as empty. Fixed
+  2026-11-30 (`AlmEntityTypeParser` reads both shapes). This is the third overturned negative of the same
+  kind (see CLAUDE.md "Standing problems"): the question's *shape* was wrong, not the attempt count.
+  Side effect: a test's subtype field now has real choices where the UI previously offered none.
+  `test-set` and `run` types were reported empty by the same parser and are UNVERIFIED until re-read.
+- **(c)** Identity-by-name finders match case-insensitively. Harmless for generated names (unique, one
+  case), but a verify-by-name finder must not assume a case-flipped name is a different row.
+- **(f)** confirms the Q47 fix (`AlmQuery` quotes bare keywords since 2026-11-30) and adds a reason: an
+  unquoted `NOT` typed into a grid filter was an HTTP **500**, which the read path's 5xx retry repeated.

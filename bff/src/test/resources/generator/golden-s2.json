@@ -1,0 +1,825 @@
+{
+  "preview": {
+    "counts": {
+      "requirement-coverages": 6,
+      "requirements": 4,
+      "test-folders": 2,
+      "tests": 4
+    },
+    "dateAnchor": "2026-01-01",
+    "digest": "64fabcab7df4b20662e21d20a70e644c52f2a0afe687f64fd4729932ba0674bd",
+    "estimatedRequests": 22,
+    "levels": [
+      [
+        "test-folders",
+        "requirements"
+      ],
+      [
+        "tests"
+      ],
+      [
+        "requirement-coverages"
+      ]
+    ],
+    "problems": [],
+    "runId": "000000",
+    "samples": {
+      "requirement-coverages": [
+        {
+          "field": "requirement-id",
+          "values": [
+            "<REQ-001>"
+          ]
+        },
+        {
+          "field": "test-id",
+          "values": [
+            "<TEST-001>"
+          ]
+        },
+        {
+          "field": "entity-type",
+          "values": [
+            "test"
+          ]
+        }
+      ],
+      "requirements": [
+        {
+          "field": "name",
+          "values": [
+            "ALTALM-GEN-000000-REQ-001"
+          ]
+        },
+        {
+          "field": "parent-id",
+          "values": [
+            "<root:0>"
+          ]
+        },
+        {
+          "field": "type-id",
+          "values": [
+            "66"
+          ]
+        }
+      ],
+      "test-folders": [
+        {
+          "field": "name",
+          "values": [
+            "ALTALM-GEN-000000-TFLD-001"
+          ]
+        },
+        {
+          "field": "parent-id",
+          "values": [
+            "<root:2>"
+          ]
+        }
+      ],
+      "tests": [
+        {
+          "field": "name",
+          "values": [
+            "ALTALM-GEN-000000-TEST-001"
+          ]
+        },
+        {
+          "field": "parent-id",
+          "values": [
+            "<TFLD-001>"
+          ]
+        },
+        {
+          "field": "subtype-id",
+          "values": [
+            "MANUAL"
+          ]
+        }
+      ]
+    },
+    "seed": "42",
+    "unverified": [
+      "requirement bodies are validated against the per-subtype field set when ALM serves one, and silently against the entity-level set when it does not (probe 25 found the two differ little)"
+    ]
+  },
+  "run": {
+    "counts": {
+      "requirement-coverages": 6,
+      "requirements": 4,
+      "test-folders": 2,
+      "tests": 4
+    },
+    "dateAnchor": "2026-01-01",
+    "digest": "64fabcab7df4b20662e21d20a70e644c52f2a0afe687f64fd4729932ba0674bd",
+    "nodes": [
+      {
+        "collection": "test-folders",
+        "dependsOn": [],
+        "fields": [
+          {
+            "name": "name",
+            "values": [
+              "ALTALM-GEN-000000-TFLD-001"
+            ]
+          },
+          {
+            "name": "parent-id",
+            "values": [
+              {
+                "root": "test-folders"
+              }
+            ]
+          }
+        ],
+        "identity": [
+          {
+            "name": "name",
+            "value": "ALTALM-GEN-000000-TFLD-001"
+          },
+          {
+            "name": "parent-id",
+            "value": {
+              "root": "test-folders"
+            }
+          }
+        ],
+        "key": "TFLD-001",
+        "level": 0
+      },
+      {
+        "collection": "test-folders",
+        "dependsOn": [],
+        "fields": [
+          {
+            "name": "name",
+            "values": [
+              "ALTALM-GEN-000000-TFLD-002"
+            ]
+          },
+          {
+            "name": "parent-id",
+            "values": [
+              {
+                "root": "test-folders"
+              }
+            ]
+          }
+        ],
+        "identity": [
+          {
+            "name": "name",
+            "value": "ALTALM-GEN-000000-TFLD-002"
+          },
+          {
+            "name": "parent-id",
+            "value": {
+              "root": "test-folders"
+            }
+          }
+        ],
+        "key": "TFLD-002",
+        "level": 0
+      },
+      {
+        "collection": "requirements",
+        "dependsOn": [],
+        "fields": [
+          {
+            "name": "name",
+            "values": [
+              "ALTALM-GEN-000000-REQ-001"
+            ]
+          },
+          {
+            "name": "parent-id",
+            "values": [
+              {
+                "root": "requirements"
+              }
+            ]
+          },
+          {
+            "name": "type-id",
+            "values": [
+              "66"
+            ]
+          }
+        ],
+        "identity": [
+          {
+            "name": "name",
+            "value": "ALTALM-GEN-000000-REQ-001"
+          },
+          {
+            "name": "parent-id",
+            "value": {
+              "root": "requirements"
+            }
+          }
+        ],
+        "key": "REQ-001",
+        "level": 0
+      },
+      {
+        "collection": "requirements",
+        "dependsOn": [],
+        "fields": [
+          {
+            "name": "name",
+            "values": [
+              "ALTALM-GEN-000000-REQ-002"
+            ]
+          },
+          {
+            "name": "parent-id",
+            "values": [
+              {
+                "root": "requirements"
+              }
+            ]
+          },
+          {
+            "name": "type-id",
+            "values": [
+              "66"
+            ]
+          }
+        ],
+        "identity": [
+          {
+            "name": "name",
+            "value": "ALTALM-GEN-000000-REQ-002"
+          },
+          {
+            "name": "parent-id",
+            "value": {
+              "root": "requirements"
+            }
+          }
+        ],
+        "key": "REQ-002",
+        "level": 0
+      },
+      {
+        "collection": "requirements",
+        "dependsOn": [],
+        "fields": [
+          {
+            "name": "name",
+            "values": [
+              "ALTALM-GEN-000000-REQ-003"
+            ]
+          },
+          {
+            "name": "parent-id",
+            "values": [
+              {
+                "root": "requirements"
+              }
+            ]
+          },
+          {
+            "name": "type-id",
+            "values": [
+              "6"
+            ]
+          }
+        ],
+        "identity": [
+          {
+            "name": "name",
+            "value": "ALTALM-GEN-000000-REQ-003"
+          },
+          {
+            "name": "parent-id",
+            "value": {
+              "root": "requirements"
+            }
+          }
+        ],
+        "key": "REQ-003",
+        "level": 0
+      },
+      {
+        "collection": "requirements",
+        "dependsOn": [],
+        "fields": [
+          {
+            "name": "name",
+            "values": [
+              "ALTALM-GEN-000000-REQ-004"
+            ]
+          },
+          {
+            "name": "parent-id",
+            "values": [
+              {
+                "root": "requirements"
+              }
+            ]
+          },
+          {
+            "name": "type-id",
+            "values": [
+              "5"
+            ]
+          }
+        ],
+        "identity": [
+          {
+            "name": "name",
+            "value": "ALTALM-GEN-000000-REQ-004"
+          },
+          {
+            "name": "parent-id",
+            "value": {
+              "root": "requirements"
+            }
+          }
+        ],
+        "key": "REQ-004",
+        "level": 0
+      },
+      {
+        "collection": "tests",
+        "dependsOn": [
+          "TFLD-001"
+        ],
+        "fields": [
+          {
+            "name": "name",
+            "values": [
+              "ALTALM-GEN-000000-TEST-001"
+            ]
+          },
+          {
+            "name": "parent-id",
+            "values": [
+              {
+                "ref": "TFLD-001"
+              }
+            ]
+          },
+          {
+            "name": "subtype-id",
+            "values": [
+              "MANUAL"
+            ]
+          }
+        ],
+        "identity": [
+          {
+            "name": "name",
+            "value": "ALTALM-GEN-000000-TEST-001"
+          },
+          {
+            "name": "parent-id",
+            "value": {
+              "ref": "TFLD-001"
+            }
+          }
+        ],
+        "key": "TEST-001",
+        "level": 1
+      },
+      {
+        "collection": "tests",
+        "dependsOn": [
+          "TFLD-001"
+        ],
+        "fields": [
+          {
+            "name": "name",
+            "values": [
+              "ALTALM-GEN-000000-TEST-002"
+            ]
+          },
+          {
+            "name": "parent-id",
+            "values": [
+              {
+                "ref": "TFLD-001"
+              }
+            ]
+          },
+          {
+            "name": "subtype-id",
+            "values": [
+              "MANUAL"
+            ]
+          }
+        ],
+        "identity": [
+          {
+            "name": "name",
+            "value": "ALTALM-GEN-000000-TEST-002"
+          },
+          {
+            "name": "parent-id",
+            "value": {
+              "ref": "TFLD-001"
+            }
+          }
+        ],
+        "key": "TEST-002",
+        "level": 1
+      },
+      {
+        "collection": "tests",
+        "dependsOn": [
+          "TFLD-002"
+        ],
+        "fields": [
+          {
+            "name": "name",
+            "values": [
+              "ALTALM-GEN-000000-TEST-003"
+            ]
+          },
+          {
+            "name": "parent-id",
+            "values": [
+              {
+                "ref": "TFLD-002"
+              }
+            ]
+          },
+          {
+            "name": "subtype-id",
+            "values": [
+              "MANUAL"
+            ]
+          }
+        ],
+        "identity": [
+          {
+            "name": "name",
+            "value": "ALTALM-GEN-000000-TEST-003"
+          },
+          {
+            "name": "parent-id",
+            "value": {
+              "ref": "TFLD-002"
+            }
+          }
+        ],
+        "key": "TEST-003",
+        "level": 1
+      },
+      {
+        "collection": "tests",
+        "dependsOn": [
+          "TFLD-002"
+        ],
+        "fields": [
+          {
+            "name": "name",
+            "values": [
+              "ALTALM-GEN-000000-TEST-004"
+            ]
+          },
+          {
+            "name": "parent-id",
+            "values": [
+              {
+                "ref": "TFLD-002"
+              }
+            ]
+          },
+          {
+            "name": "subtype-id",
+            "values": [
+              "MANUAL"
+            ]
+          }
+        ],
+        "identity": [
+          {
+            "name": "name",
+            "value": "ALTALM-GEN-000000-TEST-004"
+          },
+          {
+            "name": "parent-id",
+            "value": {
+              "ref": "TFLD-002"
+            }
+          }
+        ],
+        "key": "TEST-004",
+        "level": 1
+      },
+      {
+        "collection": "requirement-coverages",
+        "dependsOn": [
+          "REQ-001",
+          "TEST-001"
+        ],
+        "fields": [
+          {
+            "name": "requirement-id",
+            "values": [
+              {
+                "ref": "REQ-001"
+              }
+            ]
+          },
+          {
+            "name": "test-id",
+            "values": [
+              {
+                "ref": "TEST-001"
+              }
+            ]
+          },
+          {
+            "name": "entity-type",
+            "values": [
+              "test"
+            ]
+          }
+        ],
+        "identity": [
+          {
+            "name": "requirement-id",
+            "value": {
+              "ref": "REQ-001"
+            }
+          },
+          {
+            "name": "test-id",
+            "value": {
+              "ref": "TEST-001"
+            }
+          },
+          {
+            "name": "entity-type",
+            "value": "test"
+          }
+        ],
+        "key": "COV-001",
+        "level": 2
+      },
+      {
+        "collection": "requirement-coverages",
+        "dependsOn": [
+          "REQ-001",
+          "TEST-002"
+        ],
+        "fields": [
+          {
+            "name": "requirement-id",
+            "values": [
+              {
+                "ref": "REQ-001"
+              }
+            ]
+          },
+          {
+            "name": "test-id",
+            "values": [
+              {
+                "ref": "TEST-002"
+              }
+            ]
+          },
+          {
+            "name": "entity-type",
+            "values": [
+              "test"
+            ]
+          }
+        ],
+        "identity": [
+          {
+            "name": "requirement-id",
+            "value": {
+              "ref": "REQ-001"
+            }
+          },
+          {
+            "name": "test-id",
+            "value": {
+              "ref": "TEST-002"
+            }
+          },
+          {
+            "name": "entity-type",
+            "value": "test"
+          }
+        ],
+        "key": "COV-002",
+        "level": 2
+      },
+      {
+        "collection": "requirement-coverages",
+        "dependsOn": [
+          "REQ-001",
+          "TEST-003"
+        ],
+        "fields": [
+          {
+            "name": "requirement-id",
+            "values": [
+              {
+                "ref": "REQ-001"
+              }
+            ]
+          },
+          {
+            "name": "test-id",
+            "values": [
+              {
+                "ref": "TEST-003"
+              }
+            ]
+          },
+          {
+            "name": "entity-type",
+            "values": [
+              "test"
+            ]
+          }
+        ],
+        "identity": [
+          {
+            "name": "requirement-id",
+            "value": {
+              "ref": "REQ-001"
+            }
+          },
+          {
+            "name": "test-id",
+            "value": {
+              "ref": "TEST-003"
+            }
+          },
+          {
+            "name": "entity-type",
+            "value": "test"
+          }
+        ],
+        "key": "COV-003",
+        "level": 2
+      },
+      {
+        "collection": "requirement-coverages",
+        "dependsOn": [
+          "REQ-002",
+          "TEST-001"
+        ],
+        "fields": [
+          {
+            "name": "requirement-id",
+            "values": [
+              {
+                "ref": "REQ-002"
+              }
+            ]
+          },
+          {
+            "name": "test-id",
+            "values": [
+              {
+                "ref": "TEST-001"
+              }
+            ]
+          },
+          {
+            "name": "entity-type",
+            "values": [
+              "test"
+            ]
+          }
+        ],
+        "identity": [
+          {
+            "name": "requirement-id",
+            "value": {
+              "ref": "REQ-002"
+            }
+          },
+          {
+            "name": "test-id",
+            "value": {
+              "ref": "TEST-001"
+            }
+          },
+          {
+            "name": "entity-type",
+            "value": "test"
+          }
+        ],
+        "key": "COV-004",
+        "level": 2
+      },
+      {
+        "collection": "requirement-coverages",
+        "dependsOn": [
+          "REQ-002",
+          "TEST-004"
+        ],
+        "fields": [
+          {
+            "name": "requirement-id",
+            "values": [
+              {
+                "ref": "REQ-002"
+              }
+            ]
+          },
+          {
+            "name": "test-id",
+            "values": [
+              {
+                "ref": "TEST-004"
+              }
+            ]
+          },
+          {
+            "name": "entity-type",
+            "values": [
+              "test"
+            ]
+          }
+        ],
+        "identity": [
+          {
+            "name": "requirement-id",
+            "value": {
+              "ref": "REQ-002"
+            }
+          },
+          {
+            "name": "test-id",
+            "value": {
+              "ref": "TEST-004"
+            }
+          },
+          {
+            "name": "entity-type",
+            "value": "test"
+          }
+        ],
+        "key": "COV-005",
+        "level": 2
+      },
+      {
+        "collection": "requirement-coverages",
+        "dependsOn": [
+          "REQ-003",
+          "TEST-001"
+        ],
+        "fields": [
+          {
+            "name": "requirement-id",
+            "values": [
+              {
+                "ref": "REQ-003"
+              }
+            ]
+          },
+          {
+            "name": "test-id",
+            "values": [
+              {
+                "ref": "TEST-001"
+              }
+            ]
+          },
+          {
+            "name": "entity-type",
+            "values": [
+              "test"
+            ]
+          }
+        ],
+        "identity": [
+          {
+            "name": "requirement-id",
+            "value": {
+              "ref": "REQ-003"
+            }
+          },
+          {
+            "name": "test-id",
+            "value": {
+              "ref": "TEST-001"
+            }
+          },
+          {
+            "name": "entity-type",
+            "value": "test"
+          }
+        ],
+        "key": "COV-006",
+        "level": 2
+      }
+    ],
+    "problems": [],
+    "runId": "000000",
+    "seed": "42",
+    "unverified": []
+  }
+}

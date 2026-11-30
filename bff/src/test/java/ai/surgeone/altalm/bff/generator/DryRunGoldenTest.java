@@ -1,0 +1,104 @@
+package ai.surgeone.altalm.bff.generator;
+
+import ai.surgeone.altalm.bff.alm.write.AlmWriteValidator;
+import ai.surgeone.altalm.bff.generator.plan.CanonicalJson;
+import ai.surgeone.altalm.bff.generator.plan.GenerationPlan;
+import ai.surgeone.altalm.bff.generator.plan.PlanResolver;
+import ai.surgeone.altalm.bff.generator.plan.ResolvedRun;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * The whole dry run — resolve, validate, render — pinned byte for byte.
+ *
+ * <p>If this fails, the rows a run would write have changed. That may be intended (a new field, a
+ * new entity); then regenerate with {@code ./mvnw test -Dtest=DryRunGoldenTest
+ * -Dgenerator.golden.update=true} and <strong>read the diff</strong> before committing it — the diff
+ * is the review. It must never be regenerated just to make the build green.
+ *
+ * <p>Inputs are fully offline: the masked context fixture (no real domain, project, host or user)
+ * and the real {@link AlmWriteValidator} over the repo's captured field metadata.
+ */
+class DryRunGoldenTest {
+
+    private static final Path GOLDEN = Path.of("src", "test", "resources", "generator", "golden-s2.json");
+    private static final LocalDate ANCHOR = LocalDate.of(2026, 1, 1);
+
+    private static GenerationPlan plan(long seed, String subtype) {
+        return GeneratorFixtures.plan(seed, 2, 2, 4, 0.75, subtype, ANCHOR);
+    }
+
+    private static Map<String, Object> dryRun(long seed, String subtype) {
+        ProjectContext ctx = GeneratorFixtures.sandboxContext();
+        ResolvedRun run = new PlanResolver("ALTALM-GEN").resolve(plan(seed, subtype), ctx, "000000", seed);
+        DryRunPreview preview = new PreviewRenderer().render(run, ctx, GeneratorFixtures.validator(ctx));
+        Map<String, Object> both = new LinkedHashMap<>();
+        both.put("preview", preview.toCanonical());
+        both.put("run", CanonicalJson.run(run));
+        return both;
+    }
+
+    @Test
+    @DisplayName("seed 42, run 000000: byte-equal to golden-s2.json")
+    void golden() throws IOException {
+        String actual = CanonicalJson.write(dryRun(42, "MANUAL"));
+        if (Boolean.getBoolean("generator.golden.update")) {
+            Files.writeString(GOLDEN, actual, StandardCharsets.UTF_8);
+        }
+        // \r stripped only to survive a checkout that ignored .gitattributes (eol=lf); the
+        // canonical form itself never emits one.
+        String expected = Files.readString(GOLDEN, StandardCharsets.UTF_8).replace("\r", "");
+        assertThat(actual).isEqualTo(expected);
+    }
+
+    @Test
+    @DisplayName("the golden run has no problems: every body passes the real validator")
+    void goldenIsClean() {
+        assertThat(CanonicalJson.write(dryRun(42, "MANUAL"))).contains("\"problems\": []");
+        ProjectContext ctx = GeneratorFixtures.sandboxContext();
+        ResolvedRun run = new PlanResolver("ALTALM-GEN").resolve(plan(42, "MANUAL"), ctx, "000000", 42);
+        DryRunPreview preview = new PreviewRenderer().render(run, ctx, GeneratorFixtures.validator(ctx));
+        assertThat(preview.problems()).isEmpty();
+        // api-ref 6.1: the requirement sample is in the order the write sends it.
+        assertThat(preview.samples().get("requirements")).extracting(DryRunPreview.SampleField::field)
+                .containsExactly("name", "parent-id", "type-id");
+        assertThat(preview.samples().get("requirements").get(1).values()).containsExactly("<root:0>");
+        assertThat(preview.samples().get("tests").get(1).values()).containsExactly("<TFLD-001>");
+        assertThat(preview.digest()).isEqualTo(run.digest());
+    }
+
+    @Test
+    @DisplayName("seed 43 resolves to a different run")
+    void otherSeedDiffers() {
+        assertThat(CanonicalJson.write(dryRun(43, "MANUAL"))).isNotEqualTo(CanonicalJson.write(dryRun(42, "MANUAL")));
+    }
+
+    @Test
+    @DisplayName("an unknown subtype, when the project lists subtypes, shows in problems and does not throw")
+    void badOptionIsAProblem() {
+        ProjectContext ctx = GeneratorFixtures.sandboxContext();
+        ResolvedRun run = new PlanResolver("ALTALM-GEN").resolve(plan(42, "NO-SUCH-TYPE"), ctx, "000000", 42);
+        DryRunPreview preview = new PreviewRenderer().render(run, ctx, GeneratorFixtures.validator(ctx));
+        assertThat(preview.problems()).anySatisfy(p -> {
+            assertThat(p.code()).isEqualTo("unknown-subtype");
+            assertThat(p.field()).isEqualTo("options.testSubtypeId");
+        });
+    }
+
+    @Test
+    @DisplayName("the golden file carries no real project identity")
+    void goldenIsMasked() throws IOException {
+        String golden = Files.readString(GOLDEN, StandardCharsets.UTF_8);
+        assertThat(golden).doesNotContain("qcbin").doesNotContain("http");
+    }
+}

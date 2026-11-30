@@ -3,6 +3,7 @@ package ai.surgeone.altalm.bff.generator.plan;
 import ai.surgeone.altalm.bff.generator.GenEntity;
 import java.security.SecureRandom;
 import java.util.HexFormat;
+import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
@@ -46,7 +47,7 @@ public final class ProvenanceNames {
         if (ordinal < 1) {
             throw new IllegalArgumentException("ordinal is 1-based");
         }
-        String n = runPrefix(prefix, runId) + "-" + entity.code() + "-" + String.format("%03d", ordinal);
+        String n = runPrefix(prefix, runId) + "-" + entity.code() + "-" + String.format(Locale.ROOT, "%03d", ordinal);
         requireSafe(n);
         return n;
     }

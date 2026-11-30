@@ -75,4 +75,20 @@ class AlmEntityTypeParserTest {
         assertThat(new AlmEntityType("1", "Folder", null).hasDirectCoverage())
                 .isEqualTo(Optional.empty());
     }
+
+    @Test
+    @DisplayName("⚠️ test's nested {\"types\":{\"type\":[...]}} shape parses — it used to read as 'no subtypes' (probe 42)")
+    void nestedTypeShape() {
+        // The shape probe 42 saw for customization/entities/test/types (18 entries; three kept here).
+        String json = "{\"types\":{\"type\":["
+                + "{\"id\":\"MANUAL\",\"name\":\"MANUAL\",\"Fields\":null},"
+                + "{\"id\":\"QUICKTEST_TEST\",\"name\":\"QUICKTEST_TEST\",\"Fields\":null},"
+                + "{\"id\":\"DB-TEST\",\"name\":\"VuGen-Script\",\"Fields\":null}]}}";
+
+        List<AlmEntityType> types = AlmEntityTypeParser.parse(json);
+
+        assertThat(types).extracting(AlmEntityType::id).containsExactly("MANUAL", "QUICKTEST_TEST", "DB-TEST");
+        assertThat(types.get(2).name()).as("id and name differ for some types").isEqualTo("VuGen-Script");
+        assertThat(types.get(0).hasDirectCoverage()).isEmpty();
+    }
 }

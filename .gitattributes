@@ -1,1 +1,4 @@
 graphify-out/graph.json merge=graphify
+
+# Golden files are compared byte for byte (DryRunGoldenTest); keep them LF on every checkout.
+bff/src/test/resources/generator/*.json text eol=lf

@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import ai.surgeone.altalm.bff.alm.read.AlmAccessPolicy;
 import ai.surgeone.altalm.bff.alm.read.AlmProjectRef;
+import ai.surgeone.altalm.bff.generator.plan.GenerationPlan;
+import java.security.SecureRandom;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
@@ -124,6 +126,68 @@ class GeneratorGateTest {
                         .doesNotContain("DOM/").contains("PROJECT-");
             }
         }
+    }
+
+    private static GenerationPlan plan(Long seed, int folders, int perFolder, int reqs, double density) {
+        return new GenerationPlan("DOM", "SANDBOX", seed, new GenerationPlan.Counts(folders, perFolder, reqs),
+                new GenerationPlan.Density(density), null);
+    }
+
+    @Test
+    @DisplayName("checkPlan: a well-formed plan passes, and the seed is not its business")
+    void checkPlanAccepts() {
+        GeneratorGate g = gate(List.of(), false, false);
+        g.checkPlan(plan(null, 2, 3, 4, 0.7));
+        g.checkPlan(plan(1L, 0, 0, 1, 1.0));
+    }
+
+    @Test
+    @DisplayName("checkPlan: negative counts, density outside [0,1] and an empty plan are PLAN_INVALID")
+    void checkPlanRefusesMalformed() {
+        GeneratorGate g = gate(List.of(), false, false);
+        for (GenerationPlan bad : List.of(plan(1L, -1, 1, 1, 0.5), plan(1L, 1, -1, 1, 0.5),
+                plan(1L, 1, 1, -1, 0.5), plan(1L, 1, 1, 1, -0.01), plan(1L, 1, 1, 1, 1.01),
+                plan(1L, 1, 1, 1, Double.NaN), plan(1L, 0, 0, 0, 0.5))) {
+            assertThat(codeOf(() -> g.checkPlan(bad))).isEqualTo(Refusal.Code.PLAN_INVALID);
+        }
+        assertThat(codeOf(() -> g.checkPlan(null))).isEqualTo(Refusal.Code.PLAN_INVALID);
+    }
+
+    @Test
+    @DisplayName("checkPlan: tests with no folder to hold them are refused — the root refuses tests (probe 38)")
+    void checkPlanRefusesTestsWithoutFolders() {
+        assertThat(codeOf(() -> gate(List.of(), false, false).checkPlan(plan(1L, 0, 5, 0, 0))))
+                .isEqualTo(Refusal.Code.PLAN_INVALID);
+    }
+
+    @Test
+    @DisplayName("checkPlan: the row limit is checked against the worst case, never one seed's draw")
+    void checkPlanRowLimit() {
+        GeneratorProperties p = props(List.of(), false, false);
+        p.setMaxRowsPerRun(30);
+        GeneratorGate g = new GeneratorGate(p, policy);
+        // 2 + 10 + 6 = 18 rows without coverage; worst-case coverage adds 6 × 3 = 18 → 36 > 30.
+        g.checkPlan(plan(1L, 2, 5, 6, 0));
+        assertThat(codeOf(() -> g.checkPlan(plan(1L, 2, 5, 6, 0.1)))).isEqualTo(Refusal.Code.PLAN_INVALID);
+        // Overflow-safe: absurd counts are refused, not wrapped into a small number.
+        assertThat(codeOf(() -> g.checkPlan(plan(1L, Integer.MAX_VALUE, Integer.MAX_VALUE, 1, 0))))
+                .isEqualTo(Refusal.Code.PLAN_INVALID);
+    }
+
+    @Test
+    @DisplayName("requireSeed: execution without the previewed seed is MISSING_SEED")
+    void requireSeed() {
+        GeneratorGate g = gate(List.of(), false, false);
+        assertThat(codeOf(() -> g.requireSeed(plan(null, 1, 1, 1, 0)))).isEqualTo(Refusal.Code.MISSING_SEED);
+        assertThat(g.requireSeed(plan(7L, 1, 1, 1, 0))).isEqualTo(7L);
+    }
+
+    @Test
+    @DisplayName("a preview assigns a seed from SecureRandom only when none was given, and keeps a given one")
+    void assignedSeed() {
+        SecureRandom random = new SecureRandom();
+        assertThat(plan(null, 1, 1, 1, 0).withAssignedSeed(random).seed()).isNotNull();
+        assertThat(plan(5L, 1, 1, 1, 0).withAssignedSeed(random).seed()).isEqualTo(5L);
     }
 
     @Test

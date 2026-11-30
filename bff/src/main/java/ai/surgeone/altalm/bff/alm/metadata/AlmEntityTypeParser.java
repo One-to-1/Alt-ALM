@@ -12,7 +12,8 @@ import java.util.Optional;
  *
  * <p>No HTTP dependency, like its siblings, so the parse is testable against the captured fixture.
  *
- * <p>⚠️ The payload nests {@code {"types":[...]}} and each entry carries a {@code Fields} member
+ * <p>⚠️ The payload nests {@code {"types":[...]}} — or {@code {"types":{"type":[...]}}} for some
+ * entities (test, probe 42) — and each entry carries a {@code Fields} member
  * that is <strong>null</strong> on this endpoint — the per-type field set comes from
  * {@code types/{id}/fields} instead. Reading it here would produce an empty field list that looks
  * like "this subtype has no fields".
@@ -33,6 +34,13 @@ public final class AlmEntityTypeParser {
             return List.of();
         }
         JsonNode types = MAPPER.readTree(json).path("types");
+        // ⚠️ Two shapes for one endpoint (probe 42, 2026-11-30): requirement answers
+        // {"types":[...]}, test answers {"types":{"type":[...]}}. Reading only the first made all 18
+        // test subtypes parse as "none" — and that empty list was then written down as a fact about
+        // ALM ("test has no subtypes") rather than about this parser.
+        if (types.isObject() && types.path("type").isArray()) {
+            types = types.path("type");
+        }
         if (!types.isArray()) {
             return List.of();
         }

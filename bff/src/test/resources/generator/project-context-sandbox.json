@@ -1,0 +1,42 @@
+{
+  "_about": "MASKED project context for DryRunGoldenTest. No real domain, project, host or user appears here. requirementTypes are transcribed from tests/fixtures/customization-requirement-types.txt (stock ALM subtypes). testTypes are an EXCERPT of the 18 probe 42 listed on the sandbox; display names were not captured except DB-TEST's, so the others repeat their id. lists are three stock ALM lists copied from tests/fixtures/customization-used-lists.json. rootIds are the sandbox's per probe 15/42. The coverage link shape is the one LinkServiceTest derives from the relation fixtures (api-ref 6.2).",
+  "project": { "domain": "DOM", "project": "SANDBOX" },
+  "rootIds": { "requirements": "0", "test-folders": "2" },
+  "requirementTypes": [
+    { "id": "0", "name": "Undefined", "hasDirectCoverage": true },
+    { "id": "1", "name": "Folder", "hasDirectCoverage": false },
+    { "id": "2", "name": "Group", "hasDirectCoverage": false },
+    { "id": "3", "name": "Functional", "hasDirectCoverage": true },
+    { "id": "4", "name": "Business", "hasDirectCoverage": false },
+    { "id": "5", "name": "Testing", "hasDirectCoverage": true },
+    { "id": "6", "name": "Performance", "hasDirectCoverage": true },
+    { "id": "66", "name": "Business Model", "hasDirectCoverage": true }
+  ],
+  "testTypes": [
+    { "id": "MANUAL", "name": "MANUAL" },
+    { "id": "QUICKTEST_TEST", "name": "QUICKTEST_TEST" },
+    { "id": "BUSINESS-PROCESS", "name": "BUSINESS-PROCESS" },
+    { "id": "FLOW", "name": "FLOW" },
+    { "id": "DB-TEST", "name": "VuGen-Script" }
+  ],
+  "lists": [
+    { "id": 1, "name": "YesNo", "items": [
+      { "value": "N", "logicalName": "hp.platform.yes-no.no" },
+      { "value": "Y", "logicalName": "hp.platform.yes-no.yes" } ] },
+    { "id": 194, "name": "Requirement Status", "items": [
+      { "value": "1-Requirements Setup Completed", "logicalName": "hp.qc.requirement-status.requirements-setup-completed" },
+      { "value": "New", "logicalName": "hp.qc.requirement-status.new" } ] },
+    { "id": 214, "name": "Coverage Mode", "items": [
+      { "value": "All Configurations", "logicalName": "hp.qc.coverage-mode.all-configurations" },
+      { "value": "Selected Configurations", "logicalName": "hp.qc.coverage-mode.selected-configurations" } ] }
+  ],
+  "linkShapes": {
+    "requirement-coverages": {
+      "collection": "requirement-coverages",
+      "ownerField": "requirement-id",
+      "targetField": "test-id",
+      "fixed": { "entity-type": "test" }
+    }
+  },
+  "unverified": []
+}
