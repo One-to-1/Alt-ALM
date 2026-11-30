@@ -40,9 +40,12 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   (`.../scratchpad/generator-runs/`), not the repo — S4's sweep must be able to work without them.
   Live generator tests: `./mvnw test -Pcontract -Dtest=GeneratorRunContractTest
   -Daltalm.generator.manifestDir=<dir off OneDrive>`, BFF stopped.
-  **Open user questions (asked 2026-11-30, unanswered) — needed before S5 exposes the generator over HTTP:**
-  execute-enabled on the office LAN?; where non-sandbox allowlist entries live (suggested: only
-  `Secrets/local.properties`)?; ALM user seeding out of P4a?
+  **User decisions (2026-11-30), binding for S5+:** (1) execute is **ON** on the office server — dev/test
+  ALM, generating is the point; keep the preview-then-execute digest check and the run-size cap.
+  (2) **Every enrolled project is a valid generator target** — no separate non-sandbox allowlist to
+  maintain; S5 should default `allowNonSandbox=true` and let the allowlist mean "enrolled" (e.g. `*`),
+  and the preview must name the target project prominently. (3) **No creating, or attempting to create,
+  ALM users** — user seeding is out, permanently; UsersList fields take existing users only.
 - **P4a, originally:** the generator over `AlmWriteClient` — releases, requirements + traces, tests + steps +
   parameters, defects, links; one record per request; dry-run default; own allowlist. Spec:
   `data-generator-spec.md` §0 and §3.
