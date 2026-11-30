@@ -22,7 +22,7 @@ import java.util.Objects;
  */
 public sealed interface ManifestLine
         permits ManifestLine.Header, ManifestLine.Resumed, ManifestLine.Intent, ManifestLine.Settled,
-                ManifestLine.Halted, ManifestLine.Finished {
+                ManifestLine.Halted, ManifestLine.Finished, ManifestLine.Deleted {
 
     /** The manifest format version this code writes and reads. */
     int VERSION = 1;
@@ -108,5 +108,21 @@ public sealed interface ManifestLine
 
     /** Every row settled. */
     record Finished(Instant at) implements ManifestLine {
+    }
+
+    /**
+     * A cleanup removed (or found already gone) one row this run created — a tombstone (P4a S4,
+     * rule 4). Appended after the run's own lines; a later replay skips tombstoned ids without a
+     * request, which is what makes a second replay idempotent and free.
+     *
+     * @param result {@code DELETED} or {@code ALREADY_ABSENT}
+     */
+    record Deleted(String collection, String id, String result, Instant at) implements ManifestLine {
+
+        public Deleted {
+            Objects.requireNonNull(collection, "collection");
+            Objects.requireNonNull(id, "id");
+            Objects.requireNonNull(result, "result");
+        }
     }
 }

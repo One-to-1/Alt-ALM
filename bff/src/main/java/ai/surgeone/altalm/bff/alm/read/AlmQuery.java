@@ -108,6 +108,12 @@ public final class AlmQuery {
      * and 233 terms all returned exactly the union of the equivalent one-value-at-a-time queries,
      * checked against a parent→children map built independently from a full-page read.
      *
+     * <p>⚠️ <strong>Not every field takes an OR list.</strong> On {@code requirement-coverages},
+     * {@code requirement-id[a OR b]} and {@code test-id[a OR b]} answer HTTP 500 "Failed to set params
+     * in the parametrized query", quoted or not, while one value works and {@code id[a OR b]} works
+     * (P4a S4 live check, 2026-11-30). Which fields are affected elsewhere is UNVERIFIED; on an
+     * unprobed field, prefer one query per value.
+     *
      * <p>⚠️ <strong>Callers must chunk (Q48).</strong> The longest query probed was 1,625 characters
      * — the largest project available, not a demonstrated ceiling. ALM's own URL limit is unknown and
      * intermediaries commonly cap around 8 KB, so a caller with an unbounded id list must split it.

@@ -73,6 +73,47 @@ public final class AlmEntityClient {
     }
 
     /**
+     * Every row matching {@code query}, read page by page — for callers that must see the
+     * <em>whole</em> answer (the generator's cleanup), where a first page read as "all of it" would
+     * leave rows behind silently.
+     *
+     * <p>Pages of 500 via {@code start-index} (1-based). Stops when {@code TotalResults} rows are in
+     * hand or a page comes back empty — never by asking past the end, which ALM answers with a
+     * <strong>404, not an empty page</strong> (probe 15).
+     *
+     * @param query    filters and fields only; any paging it carries is replaced
+     * @param maxRows  a hard ceiling: more matches than this is refused rather than half-read
+     * @throws IllegalStateException when the collection reports more than {@code maxRows} matches,
+     *                               or when paging stops making progress
+     */
+    public List<AlmEntityPage.AlmEntity> pageAll(AlmProjectRef project, String collection,
+                                                 AlmQuery query, int maxRows) {
+        final int pageSize = 500;
+        AlmQuery base = query == null ? AlmQuery.none() : query;
+        List<AlmEntityPage.AlmEntity> out = new java.util.ArrayList<>();
+        int total = -1;
+        while (total < 0 || out.size() < total) {
+            AlmEntityPage page = page(project, collection,
+                    base.pageSize(pageSize).startIndex(out.size() + 1));
+            if (total < 0) {
+                total = page.totalResults();
+                if (total > maxRows) {
+                    throw new IllegalStateException(collection + " reports " + total
+                            + " matching rows, more than the " + maxRows + " this read allows");
+                }
+            }
+            if (page.entities().isEmpty()) {
+                break;
+            }
+            out.addAll(page.entities());
+            if (out.size() > maxRows) {
+                throw new IllegalStateException(collection + " returned more rows than it reported");
+            }
+        }
+        return out;
+    }
+
+    /**
      * Rows of a tree whose parent is {@code parentId}. Used by {@link AlmTreeRoots} and by tree
      * expansion, which are the same query with different arguments.
      */

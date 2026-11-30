@@ -93,7 +93,18 @@ public final class Manifest implements AutoCloseable {
         return out;
     }
 
-    /** Whether the run finished: a Finished line is present. */
+    /** Ids a cleanup already removed, as {@code collection/id}. */
+    public synchronized Set<String> tombstones() {
+        Set<String> out = new LinkedHashSet<>();
+        for (ManifestLine line : lines) {
+            if (line instanceof ManifestLine.Deleted d) {
+                out.add(d.collection() + "/" + d.id());
+            }
+        }
+        return out;
+    }
+
+        /** Whether the run finished: a Finished line is present. */
     public synchronized boolean finished() {
         return lines.stream().anyMatch(l -> l instanceof ManifestLine.Finished);
     }

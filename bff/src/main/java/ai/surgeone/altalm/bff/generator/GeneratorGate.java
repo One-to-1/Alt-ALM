@@ -157,6 +157,33 @@ public class GeneratorGate {
     }
 
     /**
+     * The permit for a <em>cleanup</em> (P4a S4): all four gates and the same confirm-what-you-saw
+     * rule as {@link #permit} — the set of rows the cleanup would delete <em>now</em> must be exactly
+     * the set the operator was shown (PLAN_CHANGED otherwise). A deletion is a write, so the execute
+     * switch applies to it too.
+     *
+     * @param previewedDigest the digest of the cleanup preview the operator approved
+     * @param runId           the run being cleaned up
+     * @param currentDigest   the digest of the cleanup preview re-taken now
+     */
+    public WritePermit permitCleanup(AlmProjectRef project, String previewedDigest, String runId,
+                                     String currentDigest) {
+        requirePlannable(project);
+        if (!props.isExecuteEnabled()) {
+            throw refused(Refusal.Code.EXECUTE_DISABLED, project,
+                    "dry-run only: alt-alm.generator.execute-enabled is off");
+        }
+        if (runId == null || runId.isBlank()) {
+            throw new GeneratorRefusedException(Refusal.Code.PLAN_INVALID, "a run id is required");
+        }
+        if (currentDigest == null || previewedDigest == null || !previewedDigest.equals(currentDigest)) {
+            throw new GeneratorRefusedException(Refusal.Code.PLAN_CHANGED,
+                    "the rows to delete no longer match the cleanup preview that was approved — preview it again");
+        }
+        return new WritePermit(project, runId, currentDigest);
+    }
+
+    /**
      * Re-checks a permit immediately before a write — defence in depth, since a permit outlives the
      * moment it was minted. Gates 1–3 plus the execute switch; the digest was settled at minting.
      *

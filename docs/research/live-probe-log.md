@@ -2500,3 +2500,29 @@ the generator resolves plans against live metadata.
 both settle — but CLAUDE.md and the contract test stated it as invariant, and the test failed on the first
 run that disagreed. Both are corrected. The throughput number is from 11-row runs on one sandbox; the
 build plan's 150-row run (S3 live check c) is still the measurement to size `max-rows-per-run` by.
+
+## Generator cleanup (P4a S4) - both runs removed; FK OR-lists on coverage are a 500 (2026-11-30)
+
+Sandbox only. `GeneratorCleanupContractTest`, plus one GET-only side probe (scratchpad, not committed).
+
+- **Replay** of run `fc9bab` from its manifest: 11 rows previewed, 0 refused, 11 DELETEs, 11 deleted,
+  0 already absent; a re-preview finds nothing left. No POST/PUT sent.
+- **Sweep** of run `65416a` by name prefix (manifest not used): 11 rows, 0 refused, 11 DELETEs, 11
+  deleted; a re-sweep finds nothing.
+- ⚠️ **First sweep attempt failed in its preview, before any delete**: `GET requirement-coverages?
+  query={requirement-id[a OR b OR c]}` → **HTTP 500 "Failed to set params in the parametrized query"**,
+  three retries. Side probe, same session:
+
+  | clause on `requirement-coverages` | result |
+  |---|---|
+  | `{requirement-id[<one id>]}` | 200 |
+  | `{requirement-id[a OR b OR c]}` (bare or each quoted, with or without `fields=`) | **500** |
+  | `{test-id[<one id>]}` | 200 |
+  | `{test-id[a OR b]}` | **500** |
+  | `{id[1 OR 2]}` | 200 |
+
+  So an OR list is not universally valid: on these foreign-key fields it is a 500, a read that
+  committed nothing. Which other fields behave this way is UNVERIFIED. `parent-id[a OR b OR c]` on
+  `requirements` returned 200 in the replay. The sweep now queries coverage one requirement at a time.
+- Still UNVERIFIED: whether deleting a test leaves `test-config-coverage` residue (the plan's live step 4).
+

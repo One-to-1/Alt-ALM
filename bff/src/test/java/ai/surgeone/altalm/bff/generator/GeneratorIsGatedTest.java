@@ -93,4 +93,16 @@ class GeneratorIsGatedTest {
         }
         assertThat(Files.readString(ROOT.resolve("GeneratorGate.java"))).contains("new WritePermit(");
     }
+
+    @Test
+    @DisplayName("only generator.cleanup constructs a DeletionTicket (S4: no bare-delete path)")
+    void onlyCleanupMintsTickets() throws IOException {
+        for (Path f : sources()) {
+            if (f.getParent().getFileName().toString().equals("cleanup")) {
+                continue;
+            }
+            assertThat(Files.readString(f)).as(f.toString()).doesNotContain("new DeletionTicket(");
+        }
+        assertThat(Files.readString(ROOT.resolve("cleanup/GeneratorCleaner.java"))).contains("new DeletionTicket(");
+    }
 }

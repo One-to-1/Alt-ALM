@@ -82,6 +82,13 @@ final class ManifestCodec {
                 m.put("type", "finished");
                 m.put("at", str(f.at()));
             }
+            case ManifestLine.Deleted d -> {
+                m.put("type", "deleted");
+                m.put("collection", d.collection());
+                m.put("id", d.id());
+                m.put("result", d.result());
+                m.put("at", str(d.at()));
+            }
         }
         String json = MAPPER.writeValueAsString(m);
         if (json.indexOf('\n') >= 0 || json.indexOf('\r') >= 0) {
@@ -130,6 +137,8 @@ final class ManifestCodec {
                     RowOutcome.Kind.valueOf(required(n, "kind")), text(n, "errorId"),
                     text(n, "detail"), instant(n, "at"));
             case "finished" -> new ManifestLine.Finished(instant(n, "at"));
+            case "deleted" -> new ManifestLine.Deleted(required(n, "collection"), required(n, "id"),
+                    required(n, "result"), instant(n, "at"));
             default -> throw new IllegalArgumentException("unknown manifest line type '" + type + "'");
         };
     }

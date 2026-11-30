@@ -13,7 +13,7 @@ and anything marked as a probe to run is UNVERIFIED until that probe runs.
 | S1 write-path hardening + doc corrections | ✅ 49709f4, 4868c34 |
 | S2 gate, PRNG, names, resolver, dry-run preview, probe 42 | ✅ e0dad4c, 25fa43a, + live preview contract test |
 | S3 GeneratorWriter, manifest, executor, first sandbox run | ✅ two live runs, 11/11 rows each, 117–135 rows/min; coverage answered 201 (not the 5xx probes 38/39 saw) |
-| S4 cleanup (manifest replay + run-scoped sweep) | next — 22 generated rows are waiting in the sandbox |
+| S4 cleanup (manifest replay + run-scoped sweep) | ✅ both live: replay removed run fc9bab (11/11), sweep removed 65416a without its manifest (11/11), 0 refused. Added: containers holding a non-run record are kept; coverage FK OR-lists are a 500, so the sweep queries one requirement at a time |
 | S5–S8 | not started |
 
 Deviations found while building S2: test subtypes exist (18 — probe 42; the plan assumed they might be

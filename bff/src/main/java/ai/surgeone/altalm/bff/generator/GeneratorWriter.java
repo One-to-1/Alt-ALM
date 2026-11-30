@@ -152,6 +152,88 @@ public class GeneratorWriter {
     }
 
     /**
+     * Deletes one row a cleanup has ticketed (P4a S4). The ticket can only be made in
+     * {@code generator.cleanup}, from a preview of rows that carry this run's provenance, so there is
+     * no bare-delete path (AC6).
+     *
+     * <p>{@link RecordService#delete} already resolves a 5xx by checking absence, so an UNKNOWN that
+     * comes back verified is a deletion. Anything else that is not COMMITTED is asked once more —
+     * "is the row still there?" — because a cascade may have got there first (a test's delete takes
+     * its coverage with it), and a row that is gone is the outcome the cleanup wanted however it got
+     * there. Only a row <em>still present</em>, or a question that could not be answered, is a failure.
+     *
+     * @return {@link DeleteOutcome}; never throws for a delete it attempted
+     */
+    public DeleteOutcome delete(WritePermit permit, ai.surgeone.altalm.bff.generator.cleanup.DeletionTicket ticket) {
+        Objects.requireNonNull(permit, "permit");
+        Objects.requireNonNull(ticket, "ticket");
+        if (GenEntity.ofCollection(ticket.collection()).isEmpty()) {
+            throw new IllegalStateException("'" + ticket.collection() + "' is not a collection the generator writes");
+        }
+        String errorId = "";
+        String detail = "";
+        try {
+            gate.requireExecutable(permit);
+            WriteDto.WriteResponse r = records.delete(permit.project(), ticket.collection(), ticket.id());
+            String outcome = r == null || r.outcome() == null ? "" : r.outcome();
+            if ("COMMITTED".equals(outcome) || ("UNKNOWN".equals(outcome) && r.verified())) {
+                return new DeleteOutcome(DeleteOutcome.State.DELETED, "");
+            }
+            errorId = r == null ? "altalm.no-response" : r.errorId();
+            detail = r == null ? "the write path returned nothing" : mask(r.detail(), permit.project());
+        } catch (GeneratorRefusedException e) {
+            return new DeleteOutcome(DeleteOutcome.State.FAILED, e.refusal().code() + ": " + e.refusal().detail());
+        } catch (AlmAccessPolicy.AccessDeniedException e) {
+            return new DeleteOutcome(DeleteOutcome.State.FAILED,
+                    "the access policy refused a delete in " + permit.project().pseudonym());
+        } catch (RuntimeException e) {
+            detail = describe(e);
+        }
+        return switch (exists(permit, ticket.collection(), ticket.id())) {
+            case ABSENT -> new DeleteOutcome(DeleteOutcome.State.ALREADY_ABSENT, "");
+            case PRESENT -> new DeleteOutcome(DeleteOutcome.State.FAILED,
+                    "the row is still there" + (errorId == null || errorId.isBlank() ? "" : " (" + errorId + ")")
+                            + (detail.isBlank() ? "" : ": " + detail));
+            case UNKNOWN -> new DeleteOutcome(DeleteOutcome.State.FAILED,
+                    "the delete did not report success and the row's presence could not be checked"
+                            + (detail.isBlank() ? "" : ": " + detail));
+        };
+    }
+
+    /**
+     * Whether one row is still there — a read by id, asked only on the way to (or after) a delete,
+     * so it takes the permit.
+     */
+    public Presence exists(WritePermit permit, String collection, String id) {
+        Objects.requireNonNull(permit, "permit");
+        try {
+            gate.requirePlannable(permit.project());
+            return records.findByIdentity(permit.project(), collection, Map.of("id", id)).isEmpty()
+                    ? Presence.ABSENT
+                    : Presence.PRESENT;
+        } catch (RuntimeException e) {
+            return Presence.UNKNOWN;
+        }
+    }
+
+    /** The answer to {@link #exists}: "could not ask" is never "absent". */
+    public enum Presence { PRESENT, ABSENT, UNKNOWN }
+
+    /**
+     * What became of one ticketed delete.
+     *
+     * @param detail why, for FAILED; pseudonymous
+     */
+    public record DeleteOutcome(State state, String detail) {
+        public enum State { DELETED, ALREADY_ABSENT, FAILED }
+
+        public DeleteOutcome {
+            Objects.requireNonNull(state, "state");
+            detail = detail == null ? "" : detail;
+        }
+    }
+
+    /**
      * The answer to a find.
      *
      * @param id     the row's id, only for {@link State#FOUND}

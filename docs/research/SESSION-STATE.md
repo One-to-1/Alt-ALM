@@ -35,9 +35,19 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   GeneratorWriter, write-ahead manifest, executor, resume — two live runs (`ALTALM-GEN-fc9bab`,
   `ALTALM-GEN-65416a`) created 11/11 rows each at 117–135 rows/min; their 22 rows are KEPT in the sandbox
   for S4. Coverage answered 201 (probes 38/39's "always 5xx" corrected). 842 BFF tests.
-  **NEXT: S4 — cleanup** (manifest replay in reverse + run-scoped prefix sweep, preview-only by default;
-  needs `AlmEntityClient.pageAll`). Manifests of the two runs are in the session scratchpad
-  (`.../scratchpad/generator-runs/`), not the repo — S4's sweep must be able to work without them.
+  ✅ **S4 done (2026-11-30)**: `generator/cleanup/` — `GeneratorCleaner` (previewReplay / previewSweep /
+  execute), `DeletionTicket` + `CleanupPreview` (no public constructors), `GeneratorGate.permitCleanup`
+  (digest of the re-taken preview must equal the approved one), `GeneratorWriter.delete/exists`,
+  `ManifestLine.Deleted` tombstones, `AlmEntityClient.pageAll`. Every listed row is checked live
+  (named → run prefix; coverage → both ends in the run); a folder/requirement holding a non-run record
+  is kept with its ancestors (cascade UNVERIFIED). **Live: both S3 runs removed** — replay fc9bab 11/11,
+  sweep 65416a 11/11, 0 refused; the sandbox holds no `ALTALM-GEN-*` rows now. ⚠️ New API fact:
+  `requirement-coverages?query={requirement-id[a OR b]}` (and `test-id`) is **HTTP 500** "Failed to set
+  params in the parametrized query"; one value and `id[a OR b]` work. 854 BFF tests.
+  Live cleanup: `./mvnw test -Pcontract -Dtest=GeneratorCleanupContractTest -Daltalm.cleanup.replay=<run>`
+  / `-Daltalm.cleanup.sweep=<run>` (deletes only that run; BFF stopped).
+  **NEXT: S5 — HTTP API** (config, preview, async run, status, resume, cleanup), applying the user's
+  decisions below. Still UNVERIFIED: does deleting a test leave a `test-config-coverage` residue.
   Live generator tests: `./mvnw test -Pcontract -Dtest=GeneratorRunContractTest
   -Daltalm.generator.manifestDir=<dir off OneDrive>`, BFF stopped.
   **User decisions (2026-11-30), binding for S5+:** (1) execute is **ON** on the office server — dev/test
