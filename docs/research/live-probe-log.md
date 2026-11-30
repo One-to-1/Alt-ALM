@@ -2549,3 +2549,37 @@ local config). Sandbox writes only; attributed by a before/after `probe_state.sn
 
 BFF log lines name the project by pseudonym only. Not re-checked live: a restart mid-run reporting
 INTERRUPTED (unit-tested in `GeneratorServiceTest`).
+
+## Probe 43 - the generator's release branch, requirement types and req-traces (2026-11-30)
+
+`scripts/probe/probe-gen-release-branch.py` (43) and its follow-up `probe-gen-req-rules.py` (43b). Sandbox
+writes, `ALTALM-PROBE-*` names, records kept, attributed by `probe_state` diff (43: +1 release-folder,
++1 release, +3 cycles, +2 milestones, +23 requirements, +3 req-traces; 43b: +134 requirements, +7
+req-traces). Every body in **AlmEntityBody's own order** (name, `*-id`, the rest, type discriminators last).
+Judged on re-reads, not statuses.
+
+| # | Question | Answer |
+|---|---|---|
+| 0 | Required fields | release-folder `name`, `parent-id`; release / release-cycle / **milestone** all `name`, `parent-id`, `start-date`, `end-date` (type `Date`). The milestone's dates **are** `start-date`/`end-date` (ALM's messages call them "start tracking date" / "due date"). |
+| 1 | release-folder → release → cycle + milestone in AlmEntityBody order | **201** on all four; the release-folder root is `1` by `{parent-id[-1]}`. A milestone reads back its dates and `parent-id` = the release. **No per-entity field order is needed.** |
+| 2 | A milestone outside the release window | **500, committed nothing** (re-read by name: 0), three distinct titles: `due date cannot be later than release's end date`, `start tracking date cannot be later than release's end date`, `start tracking date cannot be earlier than release's start date`. A cycle ending after the release: `end date cannot be later than release's end date` (as probe 5). |
+| 3 | Exactly on the bounds | ⚠️ **Accepted** — a cycle and a milestone each equal to the release window → 201; a one-day cycle (start = end) → 201. The containment rule is **inclusive**, so "strictly inside" is our choice, not ALM's. |
+| 4 | A child under each requirement type (8 types: `0` Undefined, `1` Folder, `2` Group, `3` Functional, `4` Business, `5` Testing, `6` Performance, `66` Business Model) | 43b's 8×8 matrix, two attempts per cell: **every pair 201 except a `Folder` child under any non-Folder parent** → 500 `Requirements of type 'Folder' can be placed only under requirements [of type Folder]`, nothing committed. Every type can hold children, `has-direct-coverage` Y or N. A Folder at the root (`parent-id 0`) is fine. |
+| 5 | req-traces | ⚠️ **A self-trace (A→A) is accepted (201)** — and so is the reverse of an existing edge (B→A after A→B). A true duplicate is 500 `These requirements are already traced` (as probe 38). 43b: 6 of 6 fresh first traces 201. |
+
+⚠️ **Intermittent no-commit 500 `General Error`.** In probe 43 a Functional→Undefined child and the first
+A→B trace each answered `500 qccore.general-error: General Error` and **committed nothing** — and both
+succeeded when repeated (43b: 0 failures in 150 writes, including that exact pair 2/2). So 2 of ~40 writes in
+one run, 0 of ~150 in the next. Same family as probe 33's release-folder 500. It is an UNKNOWN to the
+writer (verify-by-query finds nothing → the run halts and resume re-creates it). Cause UNVERIFIED.
+
+**Consequences for S6.**
+- **No `AlmEntityBody` change.** The canonical order works for release, release-cycle and milestone.
+- **The generator must refuse self-traces and reverse pairs itself** — ALM will happily store a cycle. The
+  lower-key→higher-key edge rule (no self, no reverse) is the only thing keeping the trace graph acyclic.
+- **Windows may touch the parent's bounds**, but the resolver keeps "strictly inside" as a margin: it costs
+  nothing and survives an ALM that turns out to be exclusive elsewhere.
+- **A Folder-type container is legal only in an all-Folder chain.** The container type is the same at every
+  internal level and the leaves are coverage types (never Folder), so the only check needed is that the
+  plan's `containerTypeId` and `leafTypeId` are not a Folder leaf; the rule is ALM's prose, so the resolver
+  matches the type's **name** `Folder` and says so.
