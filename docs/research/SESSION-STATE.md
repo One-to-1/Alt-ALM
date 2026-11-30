@@ -29,7 +29,11 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   a default-on Host check against DNS rebinding (own machine names unless
   `alt-alm.security.allowed-hosts` is set). 473 BFF + 176 SPA tests. Verified live in Firefox. The Vite
   proxy is now `changeOrigin: false` — keep it, or dev writes are refused as cross-origin.
-- **P4a, next:** the generator over `AlmWriteClient` — releases, requirements + traces, tests + steps +
+- **P4a in progress (2026-11-30):** `docs/plan/p4a-build-plan.md` (status table at its top). S1 (write-path
+  hardening) and S2 (safety gate, seeded PRNG, provenance names, plan resolver, dry-run preview) are done;
+  a live preview against the sandbox resolves 35 rows with 0 problems and 0 writes. NEXT: S3 — the
+  GeneratorWriter, write-ahead manifest and executor, i.e. the first real generated dataset.
+- **P4a, originally:** the generator over `AlmWriteClient` — releases, requirements + traces, tests + steps +
   parameters, defects, links; one record per request; dry-run default; own allowlist. Spec:
   `data-generator-spec.md` §0 and §3.
 - Small loose end: `AlmQuery.quoteIfNeeded` quotes on whitespace only, while its javadoc says keywords

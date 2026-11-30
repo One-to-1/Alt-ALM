@@ -6,6 +6,21 @@ the code, and one plan was synthesised from the winner (MVP-first) with every ju
 fixed. **It is a plan, not a record of facts**: every API claim in it defers to `live-probe-log.md`,
 and anything marked as a probe to run is UNVERIFIED until that probe runs.
 
+## Status
+
+| Slice | State |
+|---|---|
+| S1 write-path hardening + doc corrections | ✅ 49709f4, 4868c34 |
+| S2 gate, PRNG, names, resolver, dry-run preview, probe 42 | ✅ e0dad4c, 25fa43a, + live preview contract test |
+| S3 GeneratorWriter, manifest, executor, first sandbox run | next |
+| S4–S8 | not started |
+
+Deviations found while building S2: test subtypes exist (18 — probe 42; the plan assumed they might be
+empty), `ResolvedRun` also carries `dateAnchor` and `problems`, `ProjectContext` carries `unverified`,
+link shapes come from a read-only `LinkShapes` bean (no write service behind the planner), and the row
+limit is checked against the worst case so it never depends on the seed. Open for S3/S5: whether a
+preview with problems may be executed.
+
 ## Approach
 
 This plan starts from mvp-first, which scored highest and was the only plan the judges found no fatal flaw in. It fixes every fatal flaw the judges raised against any of the three plans, and takes the safety and testability ideas from risk-first and test-first. The generator is a new package, `ai.surgeone.altalm.bff.generator`, and runs in-process. It writes only through the existing `RecordService`, `LinkService` and `ParameterService`, never through `AlmWriteClient` and never through a RestClient. Exactly one generator class, `GeneratorWriter`, holds those services, and every write method on it requires a `WritePermit` that only `GeneratorGate` can create. Deletes additionally require a `DeletionTicket` that only the manifest reader and the per-run sweep can create.
