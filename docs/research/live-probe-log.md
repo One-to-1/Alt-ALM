@@ -2526,3 +2526,26 @@ Sandbox only. `GeneratorCleanupContractTest`, plus one GET-only side probe (scra
   `requirements` returned 200 in the replay. The sweep now queries coverage one requirement at a time.
 - Still UNVERIFIED: whether deleting a test leaves `test-config-coverage` residue (the plan's live step 4).
 
+
+## Generator HTTP API (P4a S5) - the whole path through the running BFF (2026-11-30)
+
+Through `localhost:8080` with the generator allowlisting `@sandbox` only and execute on (git-ignored
+local config). Sandbox writes only; attributed by a before/after `probe_state.snapshot_bff` diff.
+
+| Step | Result |
+|---|---|
+| `GET /config` for the sandbox | plannable, executable, prefix `ALTALM-GEN` |
+| `POST /preview` twice (seed `20261130`, 1 folder × 2 tests, 3 reqs, density 0.7) | both 200; 11 rows (5 coverage), 0 problems; counts, levels and echoed plan identical, run ids differ |
+| `POST /runs` with a wrong digest | 400 `PLAN_CHANGED`, nothing written |
+| `POST /runs` with the preview's digest | 202 `{runId: 01bde0}` |
+| a second `POST /runs` while it ran | 409 `RUN_IN_PROGRESS` |
+| `GET /runs/01bde0` polled | RUNNING → FINISHED, 11/11, 130 rows/min |
+| delta vs baseline | +3 requirements, +1 test-folder, +2 tests, +5 coverage; every named row `ALTALM-GEN-01bde0-*` |
+| `POST /runs/01bde0/cleanup` REPLAY preview | 11 rows, 11 to delete, 0 refused |
+| cleanup execute with a wrong digest | 400 `PLAN_CHANGED` |
+| cleanup execute with the preview's digest | 11 deleted, 0 already absent, complete |
+| delta vs baseline after cleanup | **none** |
+| `GET /config` + `POST /preview` for each of the 8 non-sandbox enrolled projects | not plannable / 403 `NOT_ALLOWLISTED` |
+
+BFF log lines name the project by pseudonym only. Not re-checked live: a restart mid-run reporting
+INTERRUPTED (unit-tested in `GeneratorServiceTest`).

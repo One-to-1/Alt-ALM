@@ -14,9 +14,6 @@ import ai.surgeone.altalm.bff.generator.plan.GenNode;
 import ai.surgeone.altalm.bff.generator.plan.GenerationPlan;
 import ai.surgeone.altalm.bff.generator.plan.PlanResolver;
 import ai.surgeone.altalm.bff.generator.plan.ResolvedRun;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Component;
-
 import java.time.Clock;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -70,8 +67,16 @@ import java.util.function.Consumer;
  * A second execute or resume while one is in progress is refused RUN_IN_PROGRESS: the BFF has one
  * shared API key and a session pool shared with the UI, and concurrent writes into one tree are
  * UNVERIFIED (spec §3).
+ *
+ * <h2>Stopping</h2>
+ * {@link #requestStop()} makes the loop halt <em>between</em> rows — after the row in flight has
+ * settled and been logged — appending a STOPPED Halted line, so the run is resumable. It never cuts a
+ * write off mid-request, which would leave an Intent with no Settled line and force a lookup on
+ * resume. Once asked, this executor starts nothing more: it is asked only at shutdown.
+ *
+ * <p>Not a Spring bean: {@code GeneratorService} builds the one instance the application uses, from
+ * the {@link GeneratorWriter} it holds itself (see its javadoc for why that field must be there).
  */
-@Component
 public class GeneratorExecutor {
 
     private final GeneratorWriter writer;
@@ -79,8 +84,8 @@ public class GeneratorExecutor {
     private final GeneratorProperties props;
     private final Clock clock;
     private final AtomicBoolean busy = new AtomicBoolean();
+    private final AtomicBoolean stopping = new AtomicBoolean();
 
-    @Autowired
     public GeneratorExecutor(GeneratorWriter writer, ManifestStore store, GeneratorProperties props) {
         this(writer, store, props, Clock.systemUTC());
     }
@@ -97,6 +102,14 @@ public class GeneratorExecutor {
     /** Whether a run is executing right now. */
     public boolean running() {
         return busy.get();
+    }
+
+    /**
+     * Asks the run in progress to halt after its current row settles, and refuses every later
+     * execute or resume. For shutdown only.
+     */
+    public void requestStop() {
+        stopping.set(true);
     }
 
     /**
@@ -178,6 +191,11 @@ public class GeneratorExecutor {
             throw new GeneratorRefusedException(Refusal.Code.RUN_IN_PROGRESS,
                     "a generator run is already in progress on this BFF — one at a time");
         }
+        if (stopping.get()) {
+            busy.set(false);
+            throw new GeneratorRefusedException(Refusal.Code.RUN_IN_PROGRESS,
+                    "the BFF is shutting down; resume the run once it is back");
+        }
     }
 
     private static void requireConsistent(WritePermit permit, ResolvedRun run, ProjectContext context) {
@@ -221,12 +239,15 @@ public class GeneratorExecutor {
             // ⚠️ The flag is CLEARED before the Halted line is written and restored after: a
             // FileChannel is interruptible, and writing to it from an interrupted thread closes it
             // and throws, which would lose the very line that says the run stopped cleanly.
-            if (Thread.interrupted()) {
+            boolean interrupted = Thread.interrupted();
+            if (interrupted || stopping.get()) {
                 try {
                     return halt(run, manifest, ids, meter, key, RowOutcome.Kind.STOPPED, "altalm.stopped",
                             "the run was asked to stop; this row was not sent");
                 } finally {
-                    Thread.currentThread().interrupt();
+                    if (interrupted) {
+                        Thread.currentThread().interrupt();
+                    }
                 }
             }
 

@@ -43,11 +43,25 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   is kept with its ancestors (cascade UNVERIFIED). **Live: both S3 runs removed** — replay fc9bab 11/11,
   sweep 65416a 11/11, 0 refused; the sandbox holds no `ALTALM-GEN-*` rows now. ⚠️ New API fact:
   `requirement-coverages?query={requirement-id[a OR b]}` (and `test-id`) is **HTTP 500** "Failed to set
-  params in the parametrized query"; one value and `id[a OR b]` work. 854 BFF tests.
+  params in the parametrized query"; one value and `id[a OR b]` work. 854 BFF tests (S4).
   Live cleanup: `./mvnw test -Pcontract -Dtest=GeneratorCleanupContractTest -Daltalm.cleanup.replay=<run>`
   / `-Daltalm.cleanup.sweep=<run>` (deletes only that run; BFF stopped).
-  **NEXT: S5 — HTTP API** (config, preview, async run, status, resume, cleanup), applying the user's
-  decisions below. Still UNVERIFIED: does deleting a test leave a `test-config-coverage` residue.
+  ✅ **S5 done (2026-11-30)**: `GeneratorService` + `GeneratorController` at `/api/generator`
+  (`GET /config`, `POST /preview`, `POST /runs` → 202, `GET /runs/{id}`, `POST /runs/{id}/resume`,
+  `POST /runs/{id}/cleanup` with `{mode, execute, previewedDigest}`). Every refusal is synchronous (gates,
+  digest, RUN_IN_PROGRESS, RUN_EXISTS run on the request thread; only the row loop is background). One
+  job slot shared by runs, resumes and cleanup executions; the slot is released BEFORE FINISHED is
+  published (else a client starting the next run on FINISHED gets 409 — a real race the tests caught).
+  Status falls back to a read-only manifest **snapshot** (`ManifestStore.snapshot`, never `open`, which
+  would truncate a line still being appended); no terminal line + no live task = INTERRUPTED. Shutdown
+  asks the executor to stop between rows (STOPPED Halted, resumable), 90 s grace. ⚠️ Seed travels as a
+  **string** (64-bit; JS numbers would round it → PLAN_CHANGED). `@enrolled` allowlist entry and
+  `allow-non-sandbox` default true implement the user's decision; code defaults stay dry-run/empty, the
+  office config sets `allowed-projects=@enrolled` + `execute-enabled=true`. This dev box's git-ignored
+  `Secrets/local.properties` allowlists `@sandbox` only, execute on, manifests in the scratchpad.
+  `ApiIsReadOnlyTest` verified both ways (writer field retyped → red). Live: run `01bde0` 11/11, cleaned
+  11/11, delta vs baseline NONE. 884 BFF tests.
+  **NEXT: S6 — breadth A** (release branch, requirement tree, req-traces, milestones; probe 43 first). Still UNVERIFIED: does deleting a test leave a `test-config-coverage` residue.
   Live generator tests: `./mvnw test -Pcontract -Dtest=GeneratorRunContractTest
   -Daltalm.generator.manifestDir=<dir off OneDrive>`, BFF stopped.
   **User decisions (2026-11-30), binding for S5+:** (1) execute is **ON** on the office server — dev/test

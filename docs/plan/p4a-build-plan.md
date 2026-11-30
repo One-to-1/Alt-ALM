@@ -14,7 +14,8 @@ and anything marked as a probe to run is UNVERIFIED until that probe runs.
 | S2 gate, PRNG, names, resolver, dry-run preview, probe 42 | ✅ e0dad4c, 25fa43a, + live preview contract test |
 | S3 GeneratorWriter, manifest, executor, first sandbox run | ✅ two live runs, 11/11 rows each, 117–135 rows/min; coverage answered 201 (not the 5xx probes 38/39 saw) |
 | S4 cleanup (manifest replay + run-scoped sweep) | ✅ both live: replay removed run fc9bab (11/11), sweep removed 65416a without its manifest (11/11), 0 refused. Added: containers holding a non-run record are kept; coverage FK OR-lists are a 500, so the sweep queries one requirement at a time |
-| S5–S8 | not started |
+| S5 HTTP API (config, preview, async run, status, resume, cleanup) | ✅ live through the running BFF: two previews agree apart from the run id; stale digest 400, second start 409; run 01bde0 RUNNING→FINISHED 11/11 at 130 rows/min; cleanup REPLAY 11/11, sandbox back to baseline; all 8 non-sandbox projects 403 NOT_ALLOWLISTED (dev box allowlists `@sandbox`). Added: `@enrolled` allowlist entry, allow-non-sandbox default true, cleanup execute needs `previewedDigest`, seed travels as a string |
+| S6–S8 | not started |
 
 Deviations found while building S2: test subtypes exist (18 — probe 42; the plan assumed they might be
 empty), `ResolvedRun` also carries `dateAnchor` and `problems`, `ProjectContext` carries `unverified`,

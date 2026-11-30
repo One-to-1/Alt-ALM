@@ -24,7 +24,8 @@ import java.util.Set;
  * sent.
  *
  * <p>Made only by {@link ManifestStore}. Not thread-safe beyond its own monitor; the executor runs one
- * run at a time.
+ * run at a time. A {@linkplain ManifestStore#snapshot snapshot} has no channel: it answers every
+ * query and refuses {@link #append}.
  */
 public final class Manifest implements AutoCloseable {
 
@@ -45,6 +46,9 @@ public final class Manifest implements AutoCloseable {
      *                              a write sent after a failed Intent would be outside the log
      */
     public synchronized void append(ManifestLine line) {
+        if (channel == null) {
+            throw new IllegalStateException("a manifest snapshot is read-only");
+        }
         byte[] bytes = (ManifestCodec.write(line) + "\n").getBytes(StandardCharsets.UTF_8);
         ByteBuffer buffer = ByteBuffer.wrap(bytes);
         try {
@@ -104,7 +108,7 @@ public final class Manifest implements AutoCloseable {
         return out;
     }
 
-        /** Whether the run finished: a Finished line is present. */
+    /** Whether the run finished: a Finished line is present. */
     public synchronized boolean finished() {
         return lines.stream().anyMatch(l -> l instanceof ManifestLine.Finished);
     }
@@ -129,6 +133,9 @@ public final class Manifest implements AutoCloseable {
 
     @Override
     public synchronized void close() {
+        if (channel == null) {
+            return;
+        }
         try {
             channel.close();
         } catch (IOException e) {

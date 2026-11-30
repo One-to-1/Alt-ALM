@@ -20,7 +20,16 @@ public class GeneratorProperties {
     public static final String SANDBOX = "@sandbox";
 
     /**
-     * Projects the generator may plan against, as {@code DOMAIN/PROJECT} or {@link #SANDBOX}.
+     * The symbolic allowlist entry meaning "every project enrolled in
+     * {@code alt-alm.alm.readable-projects}" — the office deployment's setting (user, 2026-11-30:
+     * a dev/qa/test ALM, so every enrolled project is a valid target, with no second list to keep in
+     * step with enrolment). Still an explicit entry: an empty allowlist refuses everything.
+     */
+    public static final String ENROLLED = "@enrolled";
+
+    /**
+     * Projects the generator may plan against, as {@code DOMAIN/PROJECT}, {@link #SANDBOX} or
+     * {@link #ENROLLED}.
      * Separate from enrolment ({@code alt-alm.alm.readable-projects}) on purpose: being able to edit
      * a project in the UI is not consent to fill it with synthetic records. <strong>Empty refuses
      * everything.</strong> Real project names belong in a git-ignored local file, never here.
@@ -28,10 +37,12 @@ public class GeneratorProperties {
     private List<String> allowedProjects = new ArrayList<>();
 
     /**
-     * Whether an allowlisted project other than the sandbox may be targeted at all. Off: eight of
-     * the nine enrolled projects are other teams' live projects.
+     * Whether an allowlisted project other than the sandbox may be targeted at all. <strong>On by
+     * default since 2026-11-30</strong> (user: the ALM instance is dev/qa/test, "all projects are
+     * writable"), so the allowlist alone decides. Set it false to pin the generator to the sandbox
+     * whatever the allowlist says.
      */
-    private boolean allowNonSandbox = false;
+    private boolean allowNonSandbox = true;
 
     /** Whether a previewed run may actually be executed. Off means dry-run only, everywhere. */
     private boolean executeEnabled = false;

@@ -110,6 +110,25 @@ public class ManifestStore {
     }
 
     /**
+     * A run's durable lines, read without opening the file for writing — no truncation, no channel.
+     * For status reads, which may race another thread's append: {@link #open} would cut off what
+     * looks like a torn last line but is a line still being written. A partial line is ignored here,
+     * exactly as {@link #open} ignores it, just without touching the file.
+     *
+     * @return empty when the run has no manifest; the returned manifest refuses appends
+     */
+    public Optional<Manifest> snapshot(String runId) {
+        Path file = fileFor(runId);
+        try {
+            return Optional.of(new Manifest(file, null, parse(Files.readAllBytes(file), file).lines()));
+        } catch (NoSuchFileException e) {
+            return Optional.empty();
+        } catch (IOException e) {
+            throw new UncheckedIOException("could not read the run manifest", e);
+        }
+    }
+
+    /**
      * Opens a run's manifest <em>for this project</em> — the first step of a resume or a cleanup,
      * and purely local: it makes no ALM call, so a mismatch is refused before any read.
      *

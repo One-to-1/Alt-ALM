@@ -19,8 +19,9 @@ import org.springframework.stereotype.Component;
  *   <li><strong>The generator allowlist</strong> ({@code alt-alm.generator.allowed-projects}) —
  *       empty by default, so a fresh deployment refuses everything.</li>
  *   <li><strong>Enrolment</strong> — the project must be one this BFF may write at all.</li>
- *   <li><strong>The non-sandbox switch</strong> — off by default: eight of the nine enrolled
- *       projects are other teams' live projects.</li>
+ *   <li><strong>The non-sandbox switch</strong> — on by default since 2026-11-30 (a dev/qa/test
+ *       instance; the user's decision), so the allowlist alone decides; off pins the generator to
+ *       the sandbox.</li>
  *   <li><strong>The execute switch</strong> — off by default, so planning and dry-run work but
  *       nothing is written. Checked only by {@link #permit}, never for a preview.</li>
  * </ol>
@@ -67,6 +68,10 @@ public class GeneratorGate {
             if (raw.isEmpty()) {
                 continue;
             }
+            if (raw.equals(GeneratorProperties.ENROLLED)) {
+                out.addAll(policy.readableProjects());
+                continue;
+            }
             AlmProjectRef ref;
             if (raw.equals(GeneratorProperties.SANDBOX)) {
                 ref = policy.sandbox();
@@ -75,7 +80,8 @@ public class GeneratorGate {
                     ref = AlmProjectRef.parse(raw);
                 } catch (IllegalArgumentException e) {
                     throw new IllegalStateException("alt-alm.generator.allowed-projects[" + i
-                            + "] must be 'DOMAIN/PROJECT' or '" + GeneratorProperties.SANDBOX + "'");
+                            + "] must be 'DOMAIN/PROJECT', '" + GeneratorProperties.SANDBOX + "' or '"
+                            + GeneratorProperties.ENROLLED + "'");
                 }
             }
             if (!policy.readableProjects().contains(ref)) {
@@ -104,6 +110,22 @@ public class GeneratorGate {
         if (!policy.isSandbox(project) && !props.isAllowNonSandbox()) {
             throw refused(Refusal.Code.NON_SANDBOX, project,
                     "is not the sandbox, and alt-alm.generator.allow-non-sandbox is off");
+        }
+        return project;
+    }
+
+    /**
+     * All four gates, with no digest and no ALM call: may a run or cleanup be <em>started</em> here
+     * at all? The HTTP layer asks this first, so EXECUTE_DISABLED is answered before any metadata
+     * is loaded rather than after a round of reads that could only end in that refusal.
+     *
+     * @return the project, for chaining
+     */
+    public AlmProjectRef requireRunnable(AlmProjectRef project) {
+        requirePlannable(project);
+        if (!props.isExecuteEnabled()) {
+            throw refused(Refusal.Code.EXECUTE_DISABLED, project,
+                    "dry-run only: alt-alm.generator.execute-enabled is off");
         }
         return project;
     }
