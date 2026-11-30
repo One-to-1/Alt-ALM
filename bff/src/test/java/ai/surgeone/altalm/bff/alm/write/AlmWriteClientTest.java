@@ -27,6 +27,7 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withException;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
@@ -283,7 +284,7 @@ class AlmWriteClientTest {
     class MissingFieldRetry {
 
         /** Metadata reports ref-count editable:false, required:false. Both are wrong on create. */
-        private final AlmFieldResolver refCount = (entity, physical) ->
+        private final AlmFieldResolver refCount = (project, entity, physical) ->
                 "TP_REF_COUNT".equals(physical)
                         ? Optional.of(new AlmFieldResolver.Resolved("ref-count", "0"))
                         : Optional.empty();
@@ -493,6 +494,120 @@ class AlmWriteClientTest {
             });
 
             assertThat(after).isEqualTo(committed);
+        }
+
+        @Test
+        @DisplayName("⚠️ a finder that THROWS leaves the write unknown and unresolved — it does not escape")
+        void throwingFinderStaysUnknown() {
+            AlmWriteResult unknown = unknownWrite();
+
+            AlmWriteResult after = client().verify(unknown, () -> {
+                throw new IllegalArgumentException("read failed at alm.example.invalid");
+            });
+
+            assertThat(after).isEqualTo(unknown);
+            assertThat(after.outcome()).isEqualTo(AlmWriteOutcome.UNKNOWN);
+            assertThat(after.needsVerification()).isTrue();
+        }
+    }
+
+    @Nested
+    @DisplayName("transport failures and dead sessions (P4a build plan, S1)")
+    class TransportAndSessions {
+
+        @Test
+        @DisplayName("⚠️ a read timeout on a POST is UNKNOWN, not an exception — and is never re-sent")
+        void timeoutIsUnknown() {
+            server.expect(requestTo(REQUIREMENTS)).andRespond(
+                    withException(new java.net.SocketTimeoutException("Read timed out at alm.example.invalid")));
+
+            AlmWriteResult result = client().create(SANDBOX, "requirements",
+                    AlmEntityBody.of("requirement").set("name", "ALTALM-x"));
+
+            server.verify(); // exactly one request: no retry of a write that may have landed
+            assertThat(result.outcome()).isEqualTo(AlmWriteOutcome.UNKNOWN);
+            assertThat(result.errorId()).isEqualTo("transport");
+            assertThat(result.needsVerification()).isTrue();
+            // The exception message can carry the ALM host; only the class is kept.
+            assertThat(result.errorTitle()).doesNotContain("alm.example.invalid").doesNotContain("timed out");
+        }
+
+        @Test
+        @DisplayName("a timeout on a DELETE is UNKNOWN too")
+        void deleteTimeoutIsUnknown() {
+            server.expect(requestTo(REQUIREMENTS + "/7")).andRespond(
+                    withException(new java.net.SocketTimeoutException("Read timed out")));
+
+            AlmWriteResult result = client().delete(SANDBOX, "requirements", "7");
+
+            assertThat(result.outcome()).isEqualTo(AlmWriteOutcome.UNKNOWN);
+            assertThat(result.errorId()).isEqualTo("transport");
+        }
+
+        @Test
+        @DisplayName("the session behind a transport failure is dropped, not pooled — and never logged out")
+        void transportFailureDropsTheSession() {
+            AtomicInteger logouts = new AtomicInteger();
+            pool = new AlmSessionPool(2, Duration.ofMinutes(60),
+                    () -> new AlmSession(Map.of("QCSession", "s1"), "xsrf", Instant.now()),
+                    s -> logouts.incrementAndGet());
+            server.expect(requestTo(REQUIREMENTS)).andRespond(
+                    withException(new java.net.SocketTimeoutException("Read timed out")));
+
+            client().create(SANDBOX, "requirements", AlmEntityBody.of("requirement").set("name", "x"));
+
+            assertThat(pool.idleCount()).as("not returned to the pool").isZero();
+            assertThat(pool.liveCount()).as("its slot is free").isZero();
+            assertThat(logouts).as("logout would end the shared authentication (probe 13)").hasValue(0);
+        }
+
+        @Test
+        @DisplayName("a 401 is REJECTED as session-expired, and the dead session is dropped, not pooled")
+        void unauthorizedDropsTheSession() {
+            server.expect(requestTo(REQUIREMENTS)).andRespond(withStatus(HttpStatus.UNAUTHORIZED));
+
+            AlmWriteResult result = client().create(SANDBOX, "requirements",
+                    AlmEntityBody.of("requirement").set("name", "x"));
+
+            server.verify(); // no automatic retry after a 401
+            assertThat(result.outcome()).isEqualTo(AlmWriteOutcome.REJECTED);
+            assertThat(result.errorId()).isEqualTo("session-expired");
+            assertThat(pool.idleCount()).isZero();
+            assertThat(pool.liveCount()).isZero();
+        }
+
+        @Test
+        @DisplayName("an ordinary response still returns its session to the pool")
+        void ordinaryResponseKeepsTheSession() {
+            server.expect(requestTo(REQUIREMENTS)).andRespond(withStatus(HttpStatus.CREATED)
+                    .contentType(MediaType.APPLICATION_JSON).body(createdEntity("9")));
+
+            client().create(SANDBOX, "requirements", AlmEntityBody.of("requirement").set("name", "x"));
+
+            assertThat(pool.idleCount()).isEqualTo(1);
+        }
+
+        @Test
+        @DisplayName("the probe-9 retry resolves the column against the project the write went to")
+        void retryResolvesAgainstTheTargetProject() {
+            AlmAccessPolicy enrolled = new AlmAccessPolicy(SANDBOX, java.util.Set.of(SOMEONE_ELSES));
+            java.util.List<AlmProjectRef> asked = new java.util.ArrayList<>();
+            AlmFieldResolver recording = (project, entity, physical) -> {
+                asked.add(project);
+                return Optional.of(new AlmFieldResolver.Resolved("ref-count", "0"));
+            };
+            String params = "https://alm.example.invalid/qcbin/rest/domains/DOMAIN/projects/PROJECT-5/test-parameters";
+            server.expect(requestTo(params)).andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(qcError("qccore.general-error", "request is missing required field TP_REF_COUNT")));
+            server.expect(requestTo(params)).andRespond(withStatus(HttpStatus.CREATED)
+                    .contentType(MediaType.APPLICATION_JSON).body(createdEntity("5")));
+
+            AlmWriteClient c = new AlmWriteClient(builder.build(), CREDENTIALS, pool, enrolled, recording,
+                    Duration.ofSeconds(5));
+            c.create(SOMEONE_ELSES, "test-parameters", AlmEntityBody.of("test-parameter").set("name", "p"));
+
+            assertThat(asked).containsExactly(SOMEONE_ELSES);
         }
     }
 

@@ -10,25 +10,23 @@ import java.util.Optional;
 /**
  * {@link AlmFieldResolver} backed by the runtime metadata catalog.
  *
- * <p>Bound to <strong>one</strong> project, and that is not a limitation: writes go to the sandbox
- * and nowhere else ({@code AlmAccessPolicy}), so a resolver that could be pointed at another
- * project's metadata would only ever be pointed at the wrong one. Field ids and physical names are
- * per-project (ADR 0005), so resolving a sandbox write against a different project's schema would
- * produce a plausible logical name for the wrong column.
+ * <p>Resolves against <strong>the project the write went to</strong>. It used to be bound to the
+ * sandbox, back when writes could go nowhere else; since the 2026-08-18 lift every enrolled project
+ * is writable, and field ids and physical names are per-project (ADR 0005), so a sandbox-bound
+ * resolver would answer a write to another project with a plausible logical name for the wrong
+ * column. Corrected 2026-11-30 (P4a build plan, S1).
  */
 public final class AlmMetadataFieldResolver implements AlmFieldResolver {
 
     private final AlmMetadataCatalog catalog;
-    private final AlmProjectRef project;
 
-    public AlmMetadataFieldResolver(AlmMetadataCatalog catalog, AlmProjectRef project) {
+    public AlmMetadataFieldResolver(AlmMetadataCatalog catalog) {
         this.catalog = catalog;
-        this.project = project;
     }
 
     @Override
-    public Optional<Resolved> byPhysicalName(String entity, String physicalName) {
-        if (entity == null || entity.isBlank() || physicalName == null || physicalName.isBlank()) {
+    public Optional<Resolved> byPhysicalName(AlmProjectRef project, String entity, String physicalName) {
+        if (project == null || entity == null || entity.isBlank() || physicalName == null || physicalName.isBlank()) {
             return Optional.empty();
         }
         try {

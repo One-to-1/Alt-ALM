@@ -90,6 +90,39 @@ class AlmSessionPoolTest {
     }
 
     @Test
+    @DisplayName("drop frees a borrowed session's slot WITHOUT logging it out (probe 13: logout ends them all)")
+    void dropFreesTheSlotWithoutLogout() throws Exception {
+        List<AlmSession> closed = new CopyOnWriteArrayList<>();
+        AtomicInteger created = new AtomicInteger();
+        AlmSessionPool p = pool(1, Duration.ofMinutes(60), created, closed);
+        AlmSession dead = p.borrow(Duration.ofSeconds(1));
+
+        p.drop(dead);
+
+        assertThat(closed).as("no logout").isEmpty();
+        assertThat(p.liveCount()).isZero();
+        assertThat(p.idleCount()).isZero();
+        AlmSession next = p.borrow(Duration.ofSeconds(1));
+        assertThat(next).as("the next borrow opens a fresh session").isNotSameAs(dead);
+        assertThat(created).hasValue(2);
+        assertThat(p.liveCount()).as("never above maxSize").isEqualTo(1);
+        p.close();
+    }
+
+    @Test
+    @DisplayName("drop refuses a session that is idle in the pool — freeing its slot twice would overshoot")
+    void dropRefusesAnIdleSession() throws Exception {
+        AlmSessionPool p = pool(1, Duration.ofMinutes(60), new AtomicInteger(), new CopyOnWriteArrayList<>());
+        AlmSession s = p.borrow(Duration.ofSeconds(1));
+        p.release(s);
+
+        assertThatThrownBy(() -> p.drop(s)).isInstanceOf(IllegalStateException.class);
+        assertThat(p.liveCount()).isEqualTo(1);
+        assertThat(p.idleCount()).isEqualTo(1);
+        p.close();
+    }
+
+    @Test
     @DisplayName("close logs out everything it holds")
     void closeLogsOut() throws Exception {
         List<AlmSession> closed = new CopyOnWriteArrayList<>();

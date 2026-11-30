@@ -1,5 +1,7 @@
 package ai.surgeone.altalm.bff.alm.write;
 
+import ai.surgeone.altalm.bff.alm.read.AlmProjectRef;
+
 import java.util.Optional;
 
 /**
@@ -29,13 +31,16 @@ import java.util.Optional;
 public interface AlmFieldResolver {
 
     /**
+     * @param project      the project the failed write went to. Physical names and field ids are
+     *                     per-project (ADR 0005), so this must be the write's own target — resolving
+     *                     against another project's schema yields a plausible name for the wrong column
      * @param entity       the Core entity type being written, e.g. {@code test-parameter}
      * @param physicalName the column named by the server, e.g. {@code TP_REF_COUNT}
      * @return the logical name and a type-appropriate default, or empty when this deployment's
      *         metadata does not describe the column at all — in which case the caller must
      *         <strong>not</strong> guess, and the original error stands
      */
-    Optional<Resolved> byPhysicalName(String entity, String physicalName);
+    Optional<Resolved> byPhysicalName(AlmProjectRef project, String entity, String physicalName);
 
     /**
      * @param logicalName  the name to put in the write body, e.g. {@code ref-count}
@@ -60,6 +65,6 @@ public interface AlmFieldResolver {
      * the first one at least fails visibly.
      */
     static AlmFieldResolver none() {
-        return (entity, physicalName) -> Optional.empty();
+        return (project, entity, physicalName) -> Optional.empty();
     }
 }

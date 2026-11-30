@@ -92,7 +92,7 @@ class AlmWriteClientContractTest {
         var catalog = new AlmMetadataCatalog(
                 new AlmMetadataClient(http, credentials, pool, Duration.ofSeconds(30)), policy);
         writes = new AlmWriteClient(http, credentials, pool, policy,
-                new AlmMetadataFieldResolver(catalog, sandbox), Duration.ofSeconds(30));
+                new AlmMetadataFieldResolver(catalog), Duration.ofSeconds(30));
         comments = new AlmCommentWriter(entities, writes, catalog);
 
         AlmEntityPage page = entities.page(sandbox, "requirements",
@@ -314,15 +314,15 @@ class AlmWriteClientContractTest {
         var catalog = new AlmMetadataCatalog(
                 new AlmMetadataClient(AlmSandbox.http(), credentials, pool, Duration.ofSeconds(30)),
                 new AlmAccessPolicy(sandbox, Set.of()));
-        var resolver = new AlmMetadataFieldResolver(catalog, sandbox);
+        var resolver = new AlmMetadataFieldResolver(catalog);
 
-        Optional<?> resolved = resolver.byPhysicalName("requirement", "RQ_REQ_NAME");
+        Optional<?> resolved = resolver.byPhysicalName(sandbox, "requirement", "RQ_REQ_NAME");
         assertThat(resolved)
                 .as("if this is empty the retry is silently dead, and a create that needs it "
                         + "would fail with the original 500 forever")
                 .isPresent();
 
-        assertThat(resolver.byPhysicalName("requirement", "NO_SUCH_COLUMN")).isEmpty();
+        assertThat(resolver.byPhysicalName(sandbox, "requirement", "NO_SUCH_COLUMN")).isEmpty();
     }
 
     // ======================================================================================

@@ -9,6 +9,9 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -27,9 +30,10 @@ import java.util.UUID;
  * <p>What this class exists to make unavoidable:
  *
  * <ul>
- *   <li><strong>The sandbox rule.</strong> {@link AlmAccessPolicy#checkMethod} runs before any I/O.
- *       There is no flag, no override, no test bypass — a write to anything but the designated
- *       sandbox throws. Eight of the nine reachable projects belong to other teams (probe 16).
+ *   <li><strong>The access rule.</strong> {@link AlmAccessPolicy#checkMethod} runs before any I/O.
+ *       There is no flag, no override, no test bypass. ⚠️ Since the user lifted the sandbox-only
+ *       rule on 2026-08-18 it permits writes to every <em>enrolled</em> project — enrolment is the
+ *       only control, and eight of the nine enrolled projects belong to other teams (probe 16).
  *   <li><strong>Field order is load-bearing.</strong> Bodies are built by {@link AlmEntityBody},
  *       which orders deterministically; a wrong order produces opaque NPE-style 500s that differ
  *       between runs because hash iteration order does (probe 4).
@@ -55,6 +59,8 @@ import java.util.UUID;
  * here because this is where someone will be standing when they need it.
  */
 public final class AlmWriteClient {
+
+    private static final Logger LOG = LoggerFactory.getLogger(AlmWriteClient.class);
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
@@ -85,7 +91,7 @@ public final class AlmWriteClient {
      */
     public AlmWriteResult create(AlmProjectRef project, String collection, AlmEntityBody body) {
         policy.checkMethod("POST", project);
-        return send("POST", collectionUrl(project, collection), body, collection);
+        return send(project, "POST", collectionUrl(project, collection), body, collection);
     }
 
     /**
@@ -99,7 +105,7 @@ public final class AlmWriteClient {
                                  AlmEntityBody body) {
         policy.checkMethod("PUT", project);
         requireId(id);
-        return send("PUT", recordUrl(project, collection, id), body, collection);
+        return send(project, "PUT", recordUrl(project, collection, id), body, collection);
     }
 
     /**
@@ -112,7 +118,7 @@ public final class AlmWriteClient {
     public AlmWriteResult delete(AlmProjectRef project, String collection, String id) {
         policy.checkMethod("DELETE", project);
         requireId(id);
-        return send("DELETE", recordUrl(project, collection, id), null, collection);
+        return send(project, "DELETE", recordUrl(project, collection, id), null, collection);
     }
 
     /**
@@ -205,18 +211,29 @@ public final class AlmWriteClient {
      *               <em>read</em>, so it does not re-enter the write path
      * @return the same result carrying {@link AlmWriteResult#verifiedId()} when the row was found.
      *         The outcome deliberately stays {@code UNKNOWN} — "the row exists" and "the write
-     *         succeeded" are different claims, and only the first has evidence behind it
+     *         succeeded" are different claims, and only the first has evidence behind it.
+     *         ⚠️ A finder that <em>throws</em> leaves the result exactly as it was — UNKNOWN and
+     *         unresolved. The write has already been sent; a failed read about it says nothing
+     *         about whether it committed, and letting the exception escape turned "we cannot tell"
+     *         into a 400/500 that a client reads as "failed, retry" (P4a build plan, S1)
      */
     public AlmWriteResult verify(AlmWriteResult result, java.util.function.Supplier<Optional<String>> finder) {
         if (!result.needsVerification()) {
             return result;
         }
-        return finder.get().map(result::verifiedAs).orElse(result);
+        try {
+            return finder.get().map(result::verifiedAs).orElse(result);
+        } catch (RuntimeException e) {
+            // Class only: a read exception's message can carry the ALM host.
+            LOG.warn("Verifying an UNKNOWN write failed ({}); it stays unresolved", e.getClass().getSimpleName());
+            return result;
+        }
     }
 
     // ------------------------------------------------------------------------------------------
 
-    private AlmWriteResult send(String method, String url, AlmEntityBody body, String collection) {
+    private AlmWriteResult send(AlmProjectRef project, String method, String url, AlmEntityBody body,
+                                String collection) {
         Attempt first = attempt(method, url, body);
         if (first.outcome() != AlmWriteOutcome.UNKNOWN) {
             return first.toResult(false);
@@ -232,7 +249,7 @@ public final class AlmWriteClient {
         }
 
         Optional<AlmFieldResolver.Resolved> resolved =
-                fieldResolver.byPhysicalName(entityTypeOf(body, collection), physical.get());
+                fieldResolver.byPhysicalName(project, entityTypeOf(body, collection), physical.get());
         if (resolved.isEmpty()) {
             // Metadata cannot name the column the server is asking for. Guessing a logical name here
             // would turn one clear failure into an unrelated one; the original error is more useful.
@@ -274,16 +291,58 @@ public final class AlmWriteClient {
                 spec = spec.contentType(contentType).body(payload);
             }
 
-            ResponseEntity<String> response = spec.retrieve()
-                    // Never throw on status: a 5xx here is data, not an exception. Letting
-                    // RestClient throw would erase the difference between "rejected" and "may have
-                    // committed", which is the one distinction this whole class is built around.
-                    .onStatus(status -> true, (req, res) -> { })
-                    .toEntity(String.class);
+            ResponseEntity<String> response;
+            try {
+                response = spec.retrieve()
+                        // Never throw on status: a 5xx here is data, not an exception. Letting
+                        // RestClient throw would erase the difference between "rejected" and "may
+                        // have committed", which is the one distinction this class is built around.
+                        .onStatus(status -> true, (req, res) -> { })
+                        .toEntity(String.class);
+            } catch (RestClientException e) {
+                // A timeout or dropped connection AFTER the request may have been sent: the server
+                // may have committed it. That is UNKNOWN, never an exception a caller reads as
+                // "failed, retry". Connect failures land here too — conservatively, at the cost of
+                // one verify that finds nothing. The message is not echoed: it can carry the host.
+                // The session's connection state is unknown, so it is dropped, not pooled.
+                LOG.warn("{} {} failed in transport ({}); outcome UNKNOWN", method, pathOf(url),
+                        e.getClass().getSimpleName());
+                dropSession(session);
+                session = null;
+                return Attempt.transport(e.getClass().getSimpleName());
+            }
 
-            return new Attempt(response.getStatusCode().value(), response.getBody());
+            int status = response.getStatusCode().value();
+            if (status == 401) {
+                // The session is dead (or was refused) — returning it to the pool would hand the
+                // next caller the same 401. Dropped without logout: logout ends the shared
+                // authentication, every pooled session with it (probe 13). Nothing is retried; a
+                // 401 is REJECTED and the caller decides.
+                dropSession(session);
+                session = null;
+            }
+            return new Attempt(status, response.getBody(), null);
         } finally {
-            pool.release(session);
+            if (session != null) {
+                pool.release(session);
+            }
+        }
+    }
+
+    private void dropSession(AlmSession session) {
+        try {
+            pool.drop(session);
+        } catch (RuntimeException ignored) {
+            // Dropping is bookkeeping; it must never replace the outcome being reported.
+        }
+    }
+
+    /** The path only — never the host — for a log line. */
+    private static String pathOf(String url) {
+        try {
+            return URI.create(url).getRawPath();
+        } catch (IllegalArgumentException e) {
+            return "?";
         }
     }
 
@@ -293,18 +352,29 @@ public final class AlmWriteClient {
      * <p>Kept separate from {@link AlmWriteResult} so the retry can look at a raw status and body
      * without a half-built result existing that something might return by mistake.
      */
-    private record Attempt(int status, String body) {
+    private record Attempt(int status, String body, String transportError) {
+
+        /** No response at all: the request may or may not have reached ALM. */
+        static Attempt transport(String exceptionClass) {
+            return new Attempt(-1, null, exceptionClass);
+        }
 
         AlmWriteOutcome outcome() {
-            return AlmWriteOutcome.fromStatus(status);
+            return transportError != null ? AlmWriteOutcome.UNKNOWN : AlmWriteOutcome.fromStatus(status);
         }
 
         AlmWriteResult toResult(boolean retried) {
+            if (transportError != null) {
+                return AlmWriteResult.unknown("transport", transportError, retried);
+            }
             AlmWriteOutcome result = outcome();
             if (result == AlmWriteOutcome.COMMITTED) {
                 return AlmWriteResult.committed(fieldOf(body, "id").orElse(null), retried);
             }
             String errorId = jsonText(body, "Id");
+            if (status == 401 && (errorId == null || errorId.isBlank())) {
+                errorId = "session-expired"; // the session was dropped; see attempt()
+            }
             String errorTitle = jsonText(body, "Title");
             // A 5xx is UNKNOWN unless a probe has shown that this particular refusal stores
             // nothing — see AlmKnownRefusals for why that list needs evidence per entry.

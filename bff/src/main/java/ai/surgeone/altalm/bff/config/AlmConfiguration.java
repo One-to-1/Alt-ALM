@@ -237,8 +237,8 @@ public class AlmConfiguration {
      * guessing, which is the safe direction.
      */
     @Bean
-    public AlmFieldResolver almFieldResolver(AlmMetadataCatalog catalog, AlmAccessPolicy policy) {
-        return new AlmMetadataFieldResolver(catalog, policy.sandbox());
+    public AlmFieldResolver almFieldResolver(AlmMetadataCatalog catalog) {
+        return new AlmMetadataFieldResolver(catalog);
     }
 
     /**

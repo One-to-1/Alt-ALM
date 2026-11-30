@@ -100,7 +100,7 @@ class RecordServiceContractTest {
         var catalog = new AlmMetadataCatalog(
                 new AlmMetadataClient(http, credentials, pool, Duration.ofSeconds(30)), policy);
         writes = new AlmWriteClient(http, credentials, pool, policy,
-                new AlmMetadataFieldResolver(catalog, sandbox), Duration.ofSeconds(30));
+                new AlmMetadataFieldResolver(catalog), Duration.ofSeconds(30));
 
         service = new RecordService(writes, entities, catalog,
                 new AlmWriteValidator(catalog), new AlmCommentWriter(entities, writes, catalog),

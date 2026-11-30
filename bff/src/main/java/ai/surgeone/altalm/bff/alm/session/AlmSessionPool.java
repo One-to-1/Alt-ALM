@@ -122,6 +122,28 @@ public final class AlmSessionPool implements AutoCloseable {
         return false;
     }
 
+    /**
+     * Gives up a <em>borrowed</em> session that must not be reused — one that answered 401, or whose
+     * connection failed mid-request — and frees its slot, <strong>without logging it out</strong>.
+     *
+     * <p>⚠️ Not {@link #release}, which would hand the next borrower the same dead session, and not
+     * {@link #discard}: logout ends the API key's whole authentication, not one session (probe 13),
+     * so logging out one bad session would break every other session in the pool. The server idles
+     * an abandoned session out on its own.
+     *
+     * <p>The caller must hold the session (it came from {@link #borrow}); dropping one that is
+     * sitting idle here, or dropping twice, would free a slot twice and let the pool overshoot.
+     */
+    public void drop(AlmSession session) {
+        if (session == null) {
+            return;
+        }
+        if (idle.contains(session)) {
+            throw new IllegalStateException("drop() is for a borrowed session; this one is idle in the pool");
+        }
+        live.decrementAndGet();
+    }
+
     /** Drops a session and its slot, logging it out best-effort. */
     private void discard(AlmSession session) {
         live.decrementAndGet();
