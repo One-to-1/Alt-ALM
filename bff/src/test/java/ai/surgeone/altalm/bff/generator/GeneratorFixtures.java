@@ -5,10 +5,12 @@ import ai.surgeone.altalm.bff.alm.metadata.AlmList;
 import ai.surgeone.altalm.bff.alm.metadata.AlmMetadataCatalog;
 import ai.surgeone.altalm.bff.alm.metadata.AlmMetadataParser;
 import ai.surgeone.altalm.bff.alm.metadata.FieldDescriptor;
+import ai.surgeone.altalm.bff.alm.read.AlmAccessPolicy;
 import ai.surgeone.altalm.bff.alm.read.AlmProjectRef;
 import ai.surgeone.altalm.bff.alm.write.AlmWriteValidator;
 import ai.surgeone.altalm.bff.api.TabDto;
 import ai.surgeone.altalm.bff.generator.plan.GenerationPlan;
+import ai.surgeone.altalm.bff.generator.plan.ResolvedRun;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -23,6 +25,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -124,6 +127,32 @@ public final class GeneratorFixtures {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    /**
+     * Properties for a test that executes: the masked sandbox allowlisted, execution ON, manifests
+     * under {@code manifestDir}. ⚠️ Tests only — application.properties keeps every default off.
+     */
+    public static GeneratorProperties executingProperties(Path manifestDir) {
+        GeneratorProperties p = new GeneratorProperties();
+        p.setAllowedProjects(List.of(GeneratorProperties.SANDBOX));
+        p.setExecuteEnabled(true);
+        p.setManifestDir(manifestDir);
+        return p;
+    }
+
+    /** A gate over {@code props} where {@code sandbox} is the credentialed (and only enrolled) project. */
+    public static GeneratorGate gate(GeneratorProperties props, AlmProjectRef sandbox) {
+        return new GeneratorGate(props, new AlmAccessPolicy(sandbox, Set.of()));
+    }
+
+    /**
+     * A permit for {@code run}, minted the only way there is: rendering its preview against the
+     * fixture validator and asking the gate.
+     */
+    public static WritePermit permit(GeneratorGate gate, ResolvedRun run, ProjectContext context) {
+        DryRunPreview preview = new PreviewRenderer().render(run, context, validator(context));
+        return gate.permit(context.project(), run.digest(), preview);
     }
 
     /** A plan against the masked sandbox. */

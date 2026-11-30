@@ -6,9 +6,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import ai.surgeone.altalm.bff.alm.read.AlmAccessPolicy;
 import ai.surgeone.altalm.bff.alm.read.AlmProjectRef;
 import ai.surgeone.altalm.bff.generator.plan.GenerationPlan;
+import ai.surgeone.altalm.bff.generator.plan.RowProblem;
 import java.security.SecureRandom;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -98,20 +101,60 @@ class GeneratorGateTest {
     void executeDisabledByDefault() {
         GeneratorGate g = gate(List.of("@sandbox"), false, false);
         g.requirePlannable(SANDBOX); // planning is fine
-        assertThat(codeOf(() -> g.permit(SANDBOX, "abc123", "d", "d"))).isEqualTo(Refusal.Code.EXECUTE_DISABLED);
+        assertThat(codeOf(() -> g.permit(SANDBOX, "d", preview("abc123", "d")))).isEqualTo(Refusal.Code.EXECUTE_DISABLED);
     }
 
     @Test
     @DisplayName("⚠️ a run whose digest differs from the approved preview is refused")
     void planChanged() {
         GeneratorGate g = gate(List.of("@sandbox"), false, true);
-        assertThat(codeOf(() -> g.permit(SANDBOX, "abc123", "previewed", "now-different")))
+        assertThat(codeOf(() -> g.permit(SANDBOX, "previewed", preview("abc123", "now-different"))))
                 .isEqualTo(Refusal.Code.PLAN_CHANGED);
-        assertThat(codeOf(() -> g.permit(SANDBOX, "abc123", null, "x"))).isEqualTo(Refusal.Code.PLAN_CHANGED);
+        assertThat(codeOf(() -> g.permit(SANDBOX, null, preview("abc123", "x")))).isEqualTo(Refusal.Code.PLAN_CHANGED);
+        assertThat(codeOf(() -> g.permit(SANDBOX, "x", null))).isEqualTo(Refusal.Code.PLAN_INVALID);
+        assertThat(codeOf(() -> g.permit(SANDBOX, "x", preview(" ", "x")))).isEqualTo(Refusal.Code.PLAN_INVALID);
 
-        WritePermit permit = g.permit(SANDBOX, "abc123", "same", "same");
+        WritePermit permit = g.permit(SANDBOX, "same", preview("abc123", "same"));
         assertThat(permit.project()).isEqualTo(SANDBOX);
         assertThat(permit.digest()).isEqualTo("same");
+        assertThat(permit.runId()).isEqualTo("abc123");
+    }
+
+    @Test
+    @DisplayName("⚠️ a run executes only if its current preview has ZERO problems")
+    void problemsRefuseThePermit() {
+        GeneratorGate g = gate(List.of("@sandbox"), false, true);
+        DryRunPreview withProblem = preview("abc123", "same", new RowProblem(RowProblem.PLAN,
+                "options.testSubtypeId", "unknown-subtype", "'X' is not a test subtype"));
+
+        assertThatThrownBy(() -> g.permit(SANDBOX, "same", withProblem))
+                .isInstanceOf(GeneratorRefusedException.class)
+                .satisfies(e -> {
+                    Refusal r = ((GeneratorRefusedException) e).refusal();
+                    assertThat(r.code()).isEqualTo(Refusal.Code.PLAN_INVALID);
+                    assertThat(r.detail()).contains("1 problem").contains("unknown-subtype")
+                            .contains("plan.options.testSubtypeId");
+                });
+        // The digest check runs first: a changed run is PLAN_CHANGED whatever its problems.
+        assertThat(codeOf(() -> g.permit(SANDBOX, "other", withProblem))).isEqualTo(Refusal.Code.PLAN_CHANGED);
+    }
+
+    @Test
+    @DisplayName("a permit is re-checked before each write: gates 1–3 and the execute switch")
+    void requireExecutable() {
+        WritePermit permit = gate(List.of("@sandbox"), false, true).permit(SANDBOX, "d", preview("abc123", "d"));
+        gate(List.of("@sandbox"), false, true).requireExecutable(permit); // still fine
+        assertThat(codeOf(() -> gate(List.of(), false, true).requireExecutable(permit)))
+                .isEqualTo(Refusal.Code.NOT_ALLOWLISTED);
+        assertThat(codeOf(() -> gate(List.of("@sandbox"), false, false).requireExecutable(permit)))
+                .isEqualTo(Refusal.Code.EXECUTE_DISABLED);
+        assertThat(codeOf(() -> gate(List.of("@sandbox"), false, true).requireExecutable(null)))
+                .isEqualTo(Refusal.Code.EXECUTE_DISABLED);
+    }
+
+    private static DryRunPreview preview(String runId, String digest, RowProblem... problems) {
+        return new DryRunPreview(runId, "42", digest, null, new TreeMap<>(), List.of(), Map.of(),
+                List.of(problems), 0, List.of());
     }
 
     @Test

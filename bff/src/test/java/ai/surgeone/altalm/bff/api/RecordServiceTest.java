@@ -460,6 +460,66 @@ class RecordServiceTest {
         }
     }
 
+    /**
+     * The generator's find-before-create (P4a S3). Unlike verification, "several" must NOT read as
+     * "none": on resume, none means "send it again".
+     */
+    @Nested
+    @DisplayName("findByIdentity keeps none, one and several apart")
+    class FindByIdentity {
+
+        private final Map<String, String> identity = Map.of("name", "ALTALM-GEN-000000-REQ-001",
+                "parent-id", "0");
+
+        @Test
+        @DisplayName("no row → empty; one row → its id; two rows → two ids, never folded into none")
+        void zeroOneTwo() {
+            serverHasNothing();
+            assertThat(service.findByIdentity(SANDBOX, "requirements", identity)).isEmpty();
+
+            serverHas(Map.of("id", "7001", "name", "ALTALM-GEN-000000-REQ-001"));
+            assertThat(service.findByIdentity(SANDBOX, "requirements", identity)).containsExactly("7001");
+
+            serverHasTwoRowsNamed("ALTALM-GEN-000000-REQ-001");
+            assertThat(service.findByIdentity(SANDBOX, "requirements", identity))
+                    .containsExactly("7001", "7002");
+        }
+
+        @Test
+        @DisplayName("filters on every identity field and asks for at most two rows")
+        void queryShape() {
+            serverHasNothing();
+            service.findByIdentity(SANDBOX, "requirements", identity);
+
+            ArgumentCaptor<AlmQuery> captor = ArgumentCaptor.forClass(AlmQuery.class);
+            verify(reads).page(eq(SANDBOX), eq("requirements"), captor.capture());
+            String q = captor.getValue().toQueryString();
+            assertThat(q).contains("name").contains("ALTALM-GEN-000000-REQ-001").contains("parent-id")
+                    .contains("page-size=2");
+        }
+
+        @Test
+        @DisplayName("⚠️ a value no query can express is an exception, not 'absent'")
+        void unaskableIsNotAbsent() {
+            assertThatThrownBy(() -> service.findByIdentity(SANDBOX, "requirements",
+                    Map.of("name", "a;b")))
+                    .isInstanceOf(UnsupportedOperationException.class);
+            verify(reads, never()).page(any(), any(), any(AlmQuery.class));
+        }
+
+        @Test
+        @DisplayName("refuses an empty identity, an unwritable collection, and an unenrolled project")
+        void refusals() {
+            assertThatThrownBy(() -> service.findByIdentity(SANDBOX, "requirements", Map.of()))
+                    .isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> service.findByIdentity(SANDBOX, "runs", identity))
+                    .isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> service.findByIdentity(NOT_ENROLLED, "requirements", identity))
+                    .isInstanceOf(AlmAccessPolicy.AccessDeniedException.class);
+            verify(reads, never()).page(any(), any(), any(AlmQuery.class));
+        }
+    }
+
     @Nested
     @DisplayName("comments go to the merging path, never to the replacing one")
     class Comments {

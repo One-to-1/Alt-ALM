@@ -2482,3 +2482,21 @@ the generator resolves plans against live metadata.
   case), but a verify-by-name finder must not assume a case-flipped name is a different row.
 - **(f)** confirms the Q47 fix (`AlmQuery` quotes bare keywords since 2026-11-30) and adds a reason: an
   unquoted `NOT` typed into a grid filter was an HTTP **500**, which the read path's 5xx retry repeated.
+
+## Generator run 1 - the first generated dataset; coverage did NOT answer 5xx (2026-11-30)
+
+`GeneratorRunContractTest` (P4a S3, `-Pcontract`), two runs of the same 11-row plan (seed 40: 1 test folder,
+2 tests, 3 requirements, 5 requirement-coverages) into the sandbox, through the BFF's own write path
+(`GeneratorWriter` → `RecordService`/`LinkService` → `AlmWriteClient`). Runs `ALTALM-GEN-fc9bab` and
+`ALTALM-GEN-65416a`; all 22 rows **kept** (cleanup is S4), attributed by their manifests.
+
+| Observation | Value |
+|---|---|
+| Rows settled | 11/11 in each run; every named row read back with the planned name and parent, and resume's identity finder saw exactly one row each |
+| ⚠️ Coverage writes | **201 COMMITTED, 10 of 10.** Probes 38/39 saw *every* coverage write answer 5xx-and-commit. "Always" is therefore wrong: the 5xx happens under conditions not yet identified (UNVERIFIED — candidates: the specific requirement/test pairs of those probes, records that already had coverage, or a server-side change). |
+| Throughput (first measurement) | 117 and 135 rows/min; executor p50 452–470 ms, p95 507–863 ms; **1.00 request per row** (no 5xx, so no verify reads) |
+
+**Consequences.** Nothing in the code relied on coverage always being 5xx — a verified UNKNOWN and a COMMITTED
+both settle — but CLAUDE.md and the contract test stated it as invariant, and the test failed on the first
+run that disagreed. Both are corrected. The throughput number is from 11-row runs on one sandbox; the
+build plan's 150-row run (S3 live check c) is still the measurement to size `max-rows-per-run` by.

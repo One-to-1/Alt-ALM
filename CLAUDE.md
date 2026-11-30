@@ -255,8 +255,9 @@ mixing that relation's clauses with another's target column yields a body no rel
 probe-verified collections, because a test set's instances look identical through this lens and
 creating one is Test Lab's job (P3), not a link.
 
-⚠️ **On this project a coverage write ALWAYS answers 5xx and commits** (probes 38, 39) — Alt-ALM
-reports `UNKNOWN` with `verified: true`, never `COMMITTED`. Any UI branch written only for
+⚠️ **A coverage write OFTEN answers 5xx and commits** (probes 38, 39 — every time there) — Alt-ALM
+reports `UNKNOWN` with `verified: true`. ⚠️ **"Always" was wrong** (corrected 2026-11-30): the first
+generator runs got ten clean **201**s; the trigger is UNVERIFIED, so code must handle both. Any UI branch written only for
 `COMMITTED` is therefore dead on the normal path: it left a successful link missing from the list
 that had just been refreshed, and locked the picker. **A verified unknown is a known state.**
 ⚠️ **Duplicate links are refused with HTTP 500** in all three collections, so verification finds the

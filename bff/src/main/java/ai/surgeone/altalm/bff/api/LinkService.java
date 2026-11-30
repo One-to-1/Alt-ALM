@@ -85,8 +85,13 @@ public class LinkService {
         // caller's mistake and should be named as such, not surface as a metadata read.
         checkEnds(id, targetId);
 
-        TabDto.Link shape = shapeOf(project, collection, tabKey, tableKey);
-        return linkWith(project, shape, id, targetId);
+        TabDto.Table table = tableOf(project, collection, tabKey, tableKey);
+        // ⚠️ Equal ids are the same record only when both ends are rows of the same collection.
+        // Requirement 21 and test 21 are different records — ids are per-table sequences — and
+        // refusing to cover one with the other was a bug (found building P4a S3, where the
+        // generator's freshly created requirements and tests collide on ids routinely).
+        return linkWith(project, table.link(), id, targetId,
+                collection.equals(table.targetCollection()));
     }
 
     /**
@@ -106,12 +111,34 @@ public class LinkService {
      * {@link AlmCollections#isLinkable}, so a {@code Link} naming any other collection is refused
      * rather than becoming a way to create arbitrary rows through the link path.
      *
+     * <p>This overload cannot see which collections the two ends live in, so it refuses equal ids
+     * conservatively, as if both ends were the same collection. A caller that knows better says so
+     * with {@link #linkWith(AlmProjectRef, TabDto.Link, String, String, boolean)}.
+     *
      * @param shape    the write shape, from {@link #shapeFor}
      * @param ownerId  the owner end — what the strip calls the open record
      * @param targetId the far end; must be a record id
      */
     public WriteDto.WriteResponse linkWith(AlmProjectRef project, TabDto.Link shape,
                                            String ownerId, String targetId) {
+        return linkWith(project, shape, ownerId, targetId, true);
+    }
+
+    /**
+     * {@link #linkWith(AlmProjectRef, TabDto.Link, String, String)}, told whether the two ends are
+     * rows of the same collection.
+     *
+     * <p>⚠️ Only then can equal ids be one record linked to itself. ALM ids are per-table sequences,
+     * so requirement 21 and test 21 are unrelated, and a coverage between them is an ordinary
+     * coverage. The record generator, which links rows it has just created, hits such collisions
+     * routinely; refusing them would halt a run on a link that is perfectly valid.
+     *
+     * @param endsShareCollection true when owner and target are rows of the same collection — a
+     *                            requirement-to-requirement trace, a defect-to-defect link
+     */
+    public WriteDto.WriteResponse linkWith(AlmProjectRef project, TabDto.Link shape,
+                                           String ownerId, String targetId,
+                                           boolean endsShareCollection) {
         if (shape == null) {
             throw new IllegalArgumentException("a link shape is required");
         }
@@ -122,6 +149,11 @@ public class LinkService {
                     + "are linkable");
         }
         checkEnds(ownerId, targetId);
+        if (endsShareCollection && ownerId.equals(targetId)) {
+            // ALM's own view of a record linked to itself is untested, and this is the one case
+            // where refusing costs nothing: no tab in the stock client offers it either.
+            throw new IllegalArgumentException("a record cannot be linked to itself");
+        }
 
         Map<String, List<String>> fields = new LinkedHashMap<>();
         fields.put(shape.ownerField(), List.of(ownerId));
@@ -193,15 +225,12 @@ public class LinkService {
         if (!targetId.chars().allMatch(Character::isDigit)) {
             throw new IllegalArgumentException("targetId must be a record id, got '" + targetId + "'");
         }
-        if (id.equals(targetId)) {
-            // ALM's own view of a record linked to itself is untested, and this is the one case
-            // where refusing costs nothing: no tab in the stock client offers it either.
-            throw new IllegalArgumentException("a record cannot be linked to itself");
-        }
+        // The self-link refusal is NOT here: whether equal ids are one record depends on whether
+        // both ends share a collection, which only the callers of linkWith know.
     }
 
     /**
-     * The write shape the strip advertises for this table.
+     * The table that takes this link, carrying the write shape the strip advertises for it.
      *
      * <p>Read from {@link TabService#strip} rather than re-derived, so the create can only ever use
      * a shape the client was actually shown. Metadata is cached, so this costs no ALM call in the
@@ -211,8 +240,8 @@ public class LinkService {
      *                                  three separate messages, because "cannot link" and "no such
      *                                  tab" send a caller to completely different places
      */
-    private TabDto.Link shapeOf(AlmProjectRef project, String collection, String tabKey,
-                                String tableKey) {
+    private TabDto.Table tableOf(AlmProjectRef project, String collection, String tabKey,
+                                 String tableKey) {
         TabDto.Tab tab = tabs.strip(project, collection).tabs().stream()
                 .filter(t -> t.key().equals(tabKey))
                 .findFirst()
@@ -231,6 +260,6 @@ public class LinkService {
                             + "this API does not create rows for. Only requirement traceability, "
                             + "test coverage and defect links are linkable");
         }
-        return table.link();
+        return table;
     }
 }

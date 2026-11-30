@@ -349,28 +349,75 @@ public class RecordService {
      */
     private Optional<String> singleIdWhere(AlmProjectRef project, String collection,
                                            Map<String, String> filters) {
-        AlmEntityPage page;
+        List<String> ids;
         try {
-            AlmQuery query = AlmQuery.none();
-            for (Map.Entry<String, String> filter : filters.entrySet()) {
-                query = query.filter(filter.getKey(), filter.getValue());
-            }
-            List<String> fields = new ArrayList<>();
-            fields.add("id");
-            filters.keySet().forEach(f -> {
-                if (!fields.contains(f)) {
-                    fields.add(f);
-                }
-            });
-            page = reads.page(project, collection,
-                    query.fields(fields.toArray(String[]::new)).pageSize(2));
+            ids = idsWhere(project, collection, filters);
         } catch (UnsupportedOperationException e) {
             // AlmQuery refuses values containing ALM's own grammar characters (; [ ] }) rather than
             // inventing an escaping scheme the server does not document. An unverifiable name is a
             // fine outcome here; a wrongly-escaped filter matching other rows is not.
             return Optional.empty();
         }
-        return page.entities().size() == 1 ? page.entities().getFirst().id() : Optional.empty();
+        return ids.size() == 1 && !ids.getFirst().isEmpty() ? Optional.of(ids.getFirst()) : Optional.empty();
+    }
+
+    /**
+     * The ids of rows matching every filter — at most two, which is all any caller needs to tell
+     * "none", "exactly this one" and "more than one" apart. A matching row that came back without
+     * an id is listed as an empty string, so it still counts as a match.
+     *
+     * @throws UnsupportedOperationException when a value carries ALM's own grammar characters, so no
+     *                                       honest query for it exists
+     */
+    private List<String> idsWhere(AlmProjectRef project, String collection, Map<String, String> filters) {
+        AlmQuery query = AlmQuery.none();
+        for (Map.Entry<String, String> filter : filters.entrySet()) {
+            query = query.filter(filter.getKey(), filter.getValue());
+        }
+        List<String> fields = new ArrayList<>();
+        fields.add("id");
+        filters.keySet().forEach(f -> {
+            if (!fields.contains(f)) {
+                fields.add(f);
+            }
+        });
+        AlmEntityPage page = reads.page(project, collection,
+                query.fields(fields.toArray(String[]::new)).pageSize(2));
+        List<String> ids = new ArrayList<>();
+        page.entities().forEach(e -> ids.add(e.id().orElse("")));
+        return List.copyOf(ids);
+    }
+
+    /**
+     * Finds the row a create with this identity would have produced — the record generator's
+     * find-before-create on resume (P4a S3).
+     *
+     * <p>Returns the matching ids, <strong>at most two</strong>: empty means no such row, one id is
+     * the row, and two means the identity is ambiguous. ⚠️ The three must stay distinguishable, which
+     * is why this is not {@link #singleIdWhere}: that method folds "several" into "none", which is
+     * right for verification (it then stays UNKNOWN) and exactly wrong here, where "none" means
+     * "send it again" — a resume that read two matches as zero would create a third.
+     *
+     * <p>For the same reason a value no honest query can express is an exception, not an empty
+     * result: "could not ask" is not "absent".
+     *
+     * <p>⚠️ Probe 42: ALM name filters are <strong>case-insensitive</strong>, so a name identity
+     * matches regardless of case. The generator's names are upper-case and unique per run, so that
+     * is harmless for them; a caller with mixed-case names that differ only in case would see two.
+     *
+     * @param identity field → exact value; every entry must match. Must not be empty
+     * @throws IllegalArgumentException      for an empty identity or a collection this API does not
+     *                                       write
+     * @throws UnsupportedOperationException for a value carrying ALM's query grammar characters
+     */
+    public List<String> findByIdentity(AlmProjectRef project, String collection,
+                                       Map<String, String> identity) {
+        policy.checkRead(project);
+        writableEntityOf(collection);
+        if (identity == null || identity.isEmpty()) {
+            throw new IllegalArgumentException("an identity is required — an empty one matches every row");
+        }
+        return idsWhere(project, collection, identity);
     }
 
     /** Says what the caller should do, in the one case where that is genuinely not obvious. */

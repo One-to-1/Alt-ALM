@@ -48,4 +48,14 @@ public enum GenEntity {
     public boolean named() {
         return named;
     }
+
+    /** The entry for a REST collection, or empty when the generator may not write there. */
+    public static java.util.Optional<GenEntity> ofCollection(String collection) {
+        for (GenEntity e : values()) {
+            if (e.collection.equals(collection)) {
+                return java.util.Optional.of(e);
+            }
+        }
+        return java.util.Optional.empty();
+    }
 }

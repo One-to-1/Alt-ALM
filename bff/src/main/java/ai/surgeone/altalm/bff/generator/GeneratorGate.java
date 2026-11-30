@@ -4,6 +4,7 @@ import ai.surgeone.altalm.bff.alm.read.AlmAccessPolicy;
 import ai.surgeone.altalm.bff.alm.read.AlmProjectRef;
 import ai.surgeone.altalm.bff.generator.plan.GenerationPlan;
 import ai.surgeone.altalm.bff.generator.plan.PlanResolver;
+import ai.surgeone.altalm.bff.generator.plan.RowProblem;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -26,7 +27,8 @@ import org.springframework.stereotype.Component;
  *
  * <p>{@link #permit} is the only place a {@link WritePermit} is made, and it also refuses a run
  * whose digest differs from the one the operator previewed — so what executes is exactly what was
- * shown, never a re-resolution against metadata that changed in between.
+ * shown, never a re-resolution against metadata that changed in between — and refuses a run whose
+ * current preview reports any problem at all.
  *
  * <p>Makes no ALM call of its own: a refused plan costs zero requests (acceptance criterion 1).
  */
@@ -107,25 +109,74 @@ public class GeneratorGate {
     }
 
     /**
-     * All four gates plus the digest check: the only way to obtain a {@link WritePermit}.
+     * All four gates, the digest check and the problem check: the only way to obtain a
+     * {@link WritePermit}.
      *
-     * @param previewedDigest the digest the operator saw in the dry-run preview
-     * @param currentDigest   the digest of the run as resolved now
+     * <p>Takes the preview <em>as rendered now</em>, not just its digest, because two things must be
+     * true of it and only one of them is captured by the digest:
+     * <ul>
+     *   <li>it is the run the operator approved — its digest equals the one they were shown
+     *       (PLAN_CHANGED otherwise);</li>
+     *   <li>⚠️ it has <strong>zero problems</strong> (PLAN_INVALID otherwise). A problem is something
+     *       knowably wrong with a row — an unknown subtype, a field the validator refuses — and
+     *       executing anyway sends rows the BFF already expects to fail, halting the run part-way
+     *       through a half-built tree. The digest does not cover this: validator problems depend on
+     *       field metadata, which the context fingerprint does not include, so a customization
+     *       change can add a problem without moving the digest. Hence the <em>current</em>
+     *       preview's problems, never the remembered ones.</li>
+     * </ul>
+     *
+     * @param previewedDigest the digest the operator saw in the dry-run preview (for a resume, the
+     *                        digest the run's manifest header recorded)
+     * @param current         the run re-resolved and re-rendered now, against freshly loaded
+     *                        metadata. Its run id becomes the permit's
      */
-    public WritePermit permit(AlmProjectRef project, String runId, String previewedDigest, String currentDigest) {
+    public WritePermit permit(AlmProjectRef project, String previewedDigest, DryRunPreview current) {
         requirePlannable(project);
         if (!props.isExecuteEnabled()) {
             throw refused(Refusal.Code.EXECUTE_DISABLED, project,
                     "dry-run only: alt-alm.generator.execute-enabled is off");
         }
-        if (runId == null || runId.isBlank()) {
+        if (current == null) {
+            throw new GeneratorRefusedException(Refusal.Code.PLAN_INVALID, "a current preview is required");
+        }
+        if (current.runId() == null || current.runId().isBlank()) {
             throw new GeneratorRefusedException(Refusal.Code.PLAN_INVALID, "a run id is required");
         }
-        if (previewedDigest == null || !previewedDigest.equals(currentDigest)) {
+        if (previewedDigest == null || !previewedDigest.equals(current.digest())) {
             throw new GeneratorRefusedException(Refusal.Code.PLAN_CHANGED,
                     "the run no longer matches the preview that was approved — preview it again");
         }
-        return new WritePermit(project, runId, currentDigest);
+        if (!current.problems().isEmpty()) {
+            throw new GeneratorRefusedException(Refusal.Code.PLAN_INVALID,
+                    "the preview reports " + current.problems().size() + " problem(s), and a run "
+                            + "executes only when its preview has none — first: "
+                            + describe(current.problems().getFirst()));
+        }
+        return new WritePermit(project, current.runId(), current.digest());
+    }
+
+    /**
+     * Re-checks a permit immediately before a write — defence in depth, since a permit outlives the
+     * moment it was minted. Gates 1–3 plus the execute switch; the digest was settled at minting.
+     *
+     * @throws GeneratorRefusedException naming the first gate that now fails
+     */
+    public void requireExecutable(WritePermit permit) {
+        if (permit == null) {
+            throw new GeneratorRefusedException(Refusal.Code.EXECUTE_DISABLED, "no write permit");
+        }
+        requirePlannable(permit.project());
+        if (!props.isExecuteEnabled()) {
+            throw refused(Refusal.Code.EXECUTE_DISABLED, permit.project(),
+                    "dry-run only: alt-alm.generator.execute-enabled is off");
+        }
+    }
+
+    /** One problem, for a refusal detail. Problems name rows and fields, never projects. */
+    private static String describe(RowProblem p) {
+        return p.nodeKey() + (p.field() == null || p.field().isEmpty() ? "" : "." + p.field())
+                + " " + p.code();
     }
 
     /**

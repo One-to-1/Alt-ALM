@@ -48,7 +48,12 @@ class LinkServiceTest {
 
     /** The coverage shape as it comes off the real requirement relations (api-ref 6.2). */
     private void stripOffering(TabDto.Link link) {
-        TabDto.Table table = new TabDto.Table("tbl", "Test Coverage", "test", "tests", true,
+        stripOffering(link, "tests");
+    }
+
+    /** A strip whose one table points at {@code targetCollection}. */
+    private void stripOffering(TabDto.Link link, String targetCollection) {
+        TabDto.Table table = new TabDto.Table("tbl", "Test Coverage", "test", targetCollection, true,
                 "requirement-id", Map.of(), link);
         TabDto.Tab tab = new TabDto.Tab("cov", "Test Coverage", "requirement-coverages", false,
                 List.of(table), List.of());
@@ -163,12 +168,29 @@ class LinkServiceTest {
         }
 
         @Test
-        @DisplayName("linking a record to itself")
+        @DisplayName("linking a record to itself — both ends in the same collection")
         void refusesASelfLink() {
-            stripOffering(coverage());
+            stripOffering(new TabDto.Link("req-traces", "from-req-id", "to-req-id", Map.of()),
+                    "requirements");
 
             assertThatThrownBy(() -> service.link(PROJECT, "requirements", "217", "cov", "tbl", "217"))
                     .hasMessageContaining("cannot be linked to itself");
+            verify(records, never()).create(any(), anyString(), any(), any());
+        }
+
+        @Test
+        @DisplayName("⚠️ equal ids in DIFFERENT collections are different records, and link normally")
+        void equalIdsAcrossCollectionsAreNotASelfLink() {
+            stripOffering(coverage());
+
+            // Requirement 217 and test 217: ids are per-table sequences. This used to be refused as
+            // a self-link — found in P4a S3, where generated requirements and tests collide on ids.
+            service.link(PROJECT, "requirements", "217", "cov", "tbl", "217");
+
+            assertThat(fieldsSent()).containsOnly(
+                    entry("requirement-id", List.of("217")),
+                    entry("test-id", List.of("217")),
+                    entry("entity-type", List.of("test")));
         }
 
         @Test
@@ -218,7 +240,20 @@ class LinkServiceTest {
                     .hasMessageContaining("targetId is required");
             assertThatThrownBy(() -> service.linkWith(PROJECT, null, "217", "21"))
                     .hasMessageContaining("shape is required");
+            assertThatThrownBy(() -> service.linkWith(PROJECT, coverage(), "217", "217", true))
+                    .hasMessageContaining("cannot be linked to itself");
             verify(records, never()).create(any(), anyString(), any(), any());
+        }
+
+        @Test
+        @DisplayName("told the ends are different collections, equal ids are linked")
+        void crossCollectionEqualIds() {
+            service.linkWith(PROJECT, coverage(), "217", "217", false);
+
+            assertThat(identitySent()).containsOnly(
+                    entry("requirement-id", "217"),
+                    entry("test-id", "217"),
+                    entry("entity-type", "test"));
         }
 
         @Test

@@ -64,6 +64,24 @@ class GeneratorIsGatedTest {
     }
 
     @Test
+    @DisplayName("every public GeneratorWriter method takes a WritePermit first (S3)")
+    void everyWriterMethodNeedsAPermit() {
+        List<java.lang.reflect.Method> methods = java.util.Arrays.stream(GeneratorWriter.class.getDeclaredMethods())
+                .filter(m -> java.lang.reflect.Modifier.isPublic(m.getModifiers()))
+                .toList();
+        assertThat(methods).isNotEmpty();
+        for (java.lang.reflect.Method m : methods) {
+            assertThat(m.getParameterTypes()).as(m.getName())
+                    .isNotEmpty()
+                    .startsWith(WritePermit.class);
+        }
+        // And the permit cannot be made from outside the package.
+        assertThat(java.util.Arrays.stream(WritePermit.class.getDeclaredConstructors())
+                .noneMatch(c -> java.lang.reflect.Modifier.isPublic(c.getModifiers())
+                        || java.lang.reflect.Modifier.isProtected(c.getModifiers()))).isTrue();
+    }
+
+    @Test
     @DisplayName("only GeneratorGate constructs a WritePermit")
     void onlyTheGateMintsPermits() throws IOException {
         for (Path f : sources()) {

@@ -1,0 +1,260 @@
+package ai.surgeone.altalm.bff.generator;
+
+import ai.surgeone.altalm.bff.alm.read.AlmAccessPolicy;
+import ai.surgeone.altalm.bff.alm.read.AlmProjectRef;
+import ai.surgeone.altalm.bff.alm.read.AlmReadRetry;
+import ai.surgeone.altalm.bff.alm.write.AlmWriteValidator;
+import ai.surgeone.altalm.bff.api.LinkService;
+import ai.surgeone.altalm.bff.api.RecordService;
+import ai.surgeone.altalm.bff.api.TabDto;
+import ai.surgeone.altalm.bff.api.WriteDto;
+import ai.surgeone.altalm.bff.generator.plan.ProvenanceNames;
+import org.springframework.stereotype.Component;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * The generator's only door to ALM's write path — and the only generator class allowed to hold a
+ * write-capable service ({@code GeneratorIsGatedTest}).
+ *
+ * <p>Every method takes a {@link WritePermit}, which only {@link GeneratorGate#permit} can mint, so a
+ * write that skipped the gate does not compile. Each call also re-checks the gate
+ * ({@link GeneratorGate#requireExecutable}) — a permit outlives the moment it was minted, and the
+ * check is free.
+ *
+ * <p><strong>It never throws for a write it attempted.</strong> Every outcome is a {@link RowOutcome}
+ * the executor can record and act on, because an exception escaping after a POST is exactly how a
+ * write that committed gets read as "failed, retry". The mapping is deliberately lopsided:
+ * <ul>
+ *   <li>{@link RowOutcome.Kind#NOT_SENT} for exactly the three exception types known to fire before
+ *       any I/O — the write validator's refusal, the access policy's, and the generator gate's;</li>
+ *   <li>{@link RowOutcome.Kind#MAY_HAVE_COMMITTED} for <em>any other</em> exception. Some of those
+ *       (an {@code IllegalArgumentException} from a collection check) also fire before I/O, but
+ *       telling them apart by type would be a guess, and a wrong NOT_SENT is a duplicate row on
+ *       resume while a wrong MAY_HAVE_COMMITTED costs one find.</li>
+ * </ul>
+ *
+ * <p>Nothing here retries. A row that is not settled halts the run; resume finds before it re-sends.
+ *
+ * <p>⚠️ Details never carry an upstream exception's message: it may hold the request URL, and so the
+ * real domain and project. ALM's own refusal text is kept (the operator needs "The field 'X' is
+ * required"), with the domain and project masked to the pseudonym in case it ever echoes them.
+ */
+@Component
+public class GeneratorWriter {
+
+    private final GeneratorGate gate;
+    private final RecordService records;
+    private final LinkService links;
+
+    public GeneratorWriter(GeneratorGate gate, RecordService records, LinkService links) {
+        this.gate = gate;
+        this.records = records;
+        this.links = links;
+    }
+
+    /**
+     * Creates one named row.
+     *
+     * @param entity   a <em>named</em> {@link GenEntity}; link rows go through {@link #link}
+     * @param fields   the body, ids already substituted. Its {@code name} must carry this run's
+     *                 provenance prefix
+     * @param identity the fields that find this row again — {@code name} + {@code parent-id}
+     * @throws IllegalStateException before any call, for a caller's bug: a nameless entity, an empty
+     *                               identity, or a name without the run prefix
+     */
+    public RowOutcome create(WritePermit permit, GenEntity entity, Map<String, List<String>> fields,
+                             Map<String, String> identity) {
+        Objects.requireNonNull(permit, "permit");
+        Objects.requireNonNull(entity, "entity");
+        if (!entity.named()) {
+            throw new IllegalStateException(entity + " is a link row; write it through link(), "
+                    + "whose shape comes from relation metadata");
+        }
+        if (identity == null || identity.isEmpty()) {
+            throw new IllegalStateException("a generator row needs an identity — without one a 5xx "
+                    + "cannot be verified and resume cannot find the row");
+        }
+        requireProvenance(permit, fields);
+        try {
+            gate.requireExecutable(permit);
+            WriteDto.WriteResponse response = records.create(permit.project(), entity.collection(),
+                    fields, identity);
+            return classify(response, permit.project());
+        } catch (RuntimeException e) {
+            return fromException(e, permit.project());
+        }
+    }
+
+    /**
+     * Creates one link row through a metadata-derived shape.
+     *
+     * @param shape  from {@code ProjectContext.linkShapes()}, never hand-built (ADR 0005)
+     * @param owner  the entity the owner end belongs to — with {@code target}, decides whether equal
+     *               ids could be one record (only when both are the same collection)
+     * @throws IllegalStateException before any call, when the shape names a collection the generator
+     *                               does not link into
+     */
+    public RowOutcome link(WritePermit permit, TabDto.Link shape, GenEntity owner, String ownerId,
+                           GenEntity target, String targetId) {
+        Objects.requireNonNull(permit, "permit");
+        Objects.requireNonNull(shape, "shape");
+        if (GenEntity.ofCollection(shape.collection()).filter(e -> !e.named()).isEmpty()) {
+            throw new IllegalStateException("'" + shape.collection()
+                    + "' is not a link collection the generator writes");
+        }
+        try {
+            gate.requireExecutable(permit);
+            WriteDto.WriteResponse response = links.linkWith(permit.project(), shape, ownerId,
+                    targetId, owner == target);
+            return classify(response, permit.project());
+        } catch (RuntimeException e) {
+            return fromException(e, permit.project());
+        }
+    }
+
+    /**
+     * Finds the row an earlier attempt may have created — resume's find-before-create. A read, but
+     * it still takes the permit: it is only ever asked on the way to a write.
+     *
+     * @return {@link Lookup.State#FOUND} with the id, ABSENT, AMBIGUOUS (two or more matches — sending
+     *         again would make another), or FAILED (the question could not be asked or answered)
+     */
+    public Lookup find(WritePermit permit, GenEntity entity, Map<String, String> identity) {
+        Objects.requireNonNull(permit, "permit");
+        Objects.requireNonNull(entity, "entity");
+        if (identity == null || identity.isEmpty()) {
+            throw new IllegalStateException("cannot find a row without an identity");
+        }
+        try {
+            gate.requirePlannable(permit.project());
+            List<String> ids = records.findByIdentity(permit.project(), entity.collection(), identity);
+            if (ids.isEmpty()) {
+                return new Lookup(Lookup.State.ABSENT, null, "");
+            }
+            if (ids.size() > 1) {
+                return new Lookup(Lookup.State.AMBIGUOUS, null, ids.size() + "+ rows match this identity");
+            }
+            String id = ids.getFirst();
+            if (id == null || id.isBlank()) {
+                return new Lookup(Lookup.State.FAILED, null, "a matching row came back without an id");
+            }
+            return new Lookup(Lookup.State.FOUND, id, "");
+        } catch (GeneratorRefusedException e) {
+            return new Lookup(Lookup.State.FAILED, null, e.refusal().code() + ": " + e.refusal().detail());
+        } catch (RuntimeException e) {
+            return new Lookup(Lookup.State.FAILED, null, describe(e));
+        }
+    }
+
+    /**
+     * The answer to a find.
+     *
+     * @param id     the row's id, only for {@link State#FOUND}
+     * @param detail why, for anything but FOUND/ABSENT; pseudonymous
+     */
+    public record Lookup(State state, String id, String detail) {
+        public enum State { FOUND, ABSENT, AMBIGUOUS, FAILED }
+
+        public Lookup {
+            Objects.requireNonNull(state, "state");
+            detail = detail == null ? "" : detail;
+        }
+    }
+
+    // ==========================================================================================
+
+    /**
+     * A named row's {@code name} must start with {@code <prefix>-<runId>-}: the provenance marker is
+     * what cleanup and every human search key on (spec §2.4), and a row without it is
+     * indistinguishable from a real one. Checked here as well as by construction in the resolver.
+     */
+    private void requireProvenance(WritePermit permit, Map<String, List<String>> fields) {
+        String runPrefix = ProvenanceNames.runPrefix(gate.properties().getPrefix(), permit.runId()) + "-";
+        List<String> names = fields == null ? null : fields.get("name");
+        if (names == null || names.size() != 1 || names.getFirst() == null
+                || !names.getFirst().startsWith(runPrefix)) {
+            throw new IllegalStateException("a generated row's name must start with this run's prefix");
+        }
+    }
+
+    private static RowOutcome classify(WriteDto.WriteResponse r, AlmProjectRef project) {
+        if (r == null) {
+            // A null response cannot have come from a write that never happened.
+            return new RowOutcome(RowOutcome.Kind.MAY_HAVE_COMMITTED, null, null, false, false,
+                    "altalm.no-response", "the write path returned nothing", 1);
+        }
+        String outcome = r.outcome() == null ? "" : r.outcome();
+        boolean hasId = r.id() != null && !r.id().isBlank();
+        int requests = 1 + (r.retried() ? 1 : 0) + ("UNKNOWN".equals(outcome) ? 1 : 0);
+        String detail = mask(r.detail(), project);
+        RowOutcome.Kind kind = switch (outcome) {
+            case "COMMITTED" -> hasId ? RowOutcome.Kind.COMMITTED : RowOutcome.Kind.UNRESOLVED_UNKNOWN;
+            case "UNKNOWN" -> r.verified() && hasId
+                    ? RowOutcome.Kind.VERIFIED_UNKNOWN
+                    : RowOutcome.Kind.UNRESOLVED_UNKNOWN;
+            case "REJECTED" -> RowOutcome.Kind.REJECTED;
+            // Validation refused the body before it left the BFF.
+            case "INVALID" -> RowOutcome.Kind.NOT_SENT;
+            default -> RowOutcome.Kind.MAY_HAVE_COMMITTED;
+        };
+        if ("COMMITTED".equals(outcome) && !hasId) {
+            detail = "ALM reported the write committed but returned no id, so no child can point at it";
+        }
+        if (kind == RowOutcome.Kind.NOT_SENT) {
+            requests = 0;
+        }
+        return new RowOutcome(kind, hasId ? r.id() : null, outcome, r.verified(), r.retried(),
+                r.errorId(), detail, requests);
+    }
+
+    private static RowOutcome fromException(RuntimeException e, AlmProjectRef project) {
+        if (e instanceof GeneratorRefusedException g) {
+            return RowOutcome.notSent("altalm.generator-refused",
+                    g.refusal().code() + ": " + g.refusal().detail());
+        }
+        if (e instanceof AlmWriteValidator.RejectedException v) {
+            String fields = v.problems().stream().map(p -> p.field() + " " + p.code()).toList().toString();
+            return RowOutcome.notSent("altalm.validation", "the validator refused the body: " + fields);
+        }
+        if (e instanceof AlmAccessPolicy.AccessDeniedException) {
+            return RowOutcome.notSent("altalm.access-denied",
+                    "the access policy refused a write to " + project.pseudonym());
+        }
+        return new RowOutcome(RowOutcome.Kind.MAY_HAVE_COMMITTED, null, null, false, false,
+                "altalm.exception", describe(e) + " — the write may have been sent", 1);
+    }
+
+    /**
+     * An exception named by type only. Its message is not used: it may carry the request URL and so
+     * the real domain and project.
+     */
+    private static String describe(RuntimeException e) {
+        if (e instanceof AlmReadRetry.ReadFailedException r) {
+            return "a read failed (HTTP " + r.status() + ")";
+        }
+        return e.getClass().getSimpleName();
+    }
+
+    /** ALM text with the domain and project replaced by the pseudonym, and capped in length. */
+    static String mask(String text, AlmProjectRef project) {
+        if (text == null) {
+            return "";
+        }
+        String out = text;
+        for (String secret : new String[] {project.project(), project.domain()}) {
+            // Under three characters a case-insensitive replace would shred ordinary words while
+            // hiding next to nothing.
+            if (secret != null && secret.strip().length() >= 3) {
+                out = Pattern.compile(Pattern.quote(secret), Pattern.CASE_INSENSITIVE)
+                        .matcher(out).replaceAll(Matcher.quoteReplacement(project.pseudonym()));
+            }
+        }
+        out = out.replaceAll("[\\r\\n\\t]+", " ").strip();
+        return out.length() > 300 ? out.substring(0, 300) + "…" : out;
+    }
+}
