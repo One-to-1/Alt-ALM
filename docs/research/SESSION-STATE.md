@@ -31,8 +31,18 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   proxy is now `changeOrigin: false` — keep it, or dev writes are refused as cross-origin.
 - **P4a in progress (2026-11-30):** `docs/plan/p4a-build-plan.md` (status table at its top). S1 (write-path
   hardening) and S2 (safety gate, seeded PRNG, provenance names, plan resolver, dry-run preview) are done;
-  a live preview against the sandbox resolves 35 rows with 0 problems and 0 writes. NEXT: S3 — the
-  GeneratorWriter, write-ahead manifest and executor, i.e. the first real generated dataset.
+  a live preview against the sandbox resolves 35 rows with 0 problems and 0 writes. ✅ S3 done (9518406):
+  GeneratorWriter, write-ahead manifest, executor, resume — two live runs (`ALTALM-GEN-fc9bab`,
+  `ALTALM-GEN-65416a`) created 11/11 rows each at 117–135 rows/min; their 22 rows are KEPT in the sandbox
+  for S4. Coverage answered 201 (probes 38/39's "always 5xx" corrected). 842 BFF tests.
+  **NEXT: S4 — cleanup** (manifest replay in reverse + run-scoped prefix sweep, preview-only by default;
+  needs `AlmEntityClient.pageAll`). Manifests of the two runs are in the session scratchpad
+  (`.../scratchpad/generator-runs/`), not the repo — S4's sweep must be able to work without them.
+  Live generator tests: `./mvnw test -Pcontract -Dtest=GeneratorRunContractTest
+  -Daltalm.generator.manifestDir=<dir off OneDrive>`, BFF stopped.
+  **Open user questions (asked 2026-11-30, unanswered) — needed before S5 exposes the generator over HTTP:**
+  execute-enabled on the office LAN?; where non-sandbox allowlist entries live (suggested: only
+  `Secrets/local.properties`)?; ALM user seeding out of P4a?
 - **P4a, originally:** the generator over `AlmWriteClient` — releases, requirements + traces, tests + steps +
   parameters, defects, links; one record per request; dry-run default; own allowlist. Spec:
   `data-generator-spec.md` §0 and §3.
