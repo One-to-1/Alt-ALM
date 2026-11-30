@@ -5,6 +5,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Parses {@code customization/entities/{entity}/types}.
@@ -41,9 +42,33 @@ public final class AlmEntityTypeParser {
             // An entry with no id cannot be stored in a type-id field, so offering it would produce
             // a choice that fails on save.
             if (!id.isBlank()) {
-                out.add(new AlmEntityType(id, t.path("name").asString("")));
+                out.add(new AlmEntityType(id, t.path("name").asString(""),
+                        yesNo(t.path("has-direct-coverage"))));
             }
         }
         return List.copyOf(out);
+    }
+
+    /**
+     * ALM's {@code "Y"}/{@code "N"} flag, as it appears on this endpoint.
+     *
+     * <p>The key is kebab-case {@code has-direct-coverage} with a string value, read from the
+     * captured fixture ({@code tests/fixtures/customization-requirement-types.txt}) rather than
+     * assumed — the same payload carries the PascalCase {@code Fields} beside it, so casing cannot
+     * be guessed from a neighbour. There is no Boolean type in ALM's model (Y/N is a convention),
+     * hence the string comparison.
+     *
+     * <p>Anything other than a clean Y or N — absent, null, a number, a lower-case variant this
+     * fixture never showed — is {@link Optional#empty()}, not a guess in either direction.
+     */
+    private static Optional<Boolean> yesNo(JsonNode node) {
+        if (node == null || !node.isString()) {
+            return Optional.empty();
+        }
+        return switch (node.asString()) {
+            case "Y" -> Optional.of(Boolean.TRUE);
+            case "N" -> Optional.of(Boolean.FALSE);
+            default -> Optional.empty();
+        };
     }
 }

@@ -141,6 +141,86 @@ public final class AlmMetadataCatalog {
     }
 
     /**
+     * An entity's subtypes, or an exception — never a silent empty list on failure.
+     *
+     * <p>The strict twin of {@link #types}, for the record generator (P4a S2). The difference is
+     * only in what a <em>failure</em> means: a read that succeeds and returns no subtypes is still
+     * an empty list (most entities have none), but a read that fails throws
+     * {@link MetadataUnavailableException} instead of degrading to "no subtypes". A generator that
+     * planned requirements against a silently empty subtype set would have no
+     * {@code has-direct-coverage} to consult, and would plan a different run without saying so.
+     *
+     * <p>Shares {@link #types}' cache and its single-flight, so a strict and a lenient caller asking
+     * together cause one fetch. That is safe because neither path ever caches a failure — the lenient
+     * one removes its failed future rather than storing an empty result — so there is no "poisoned"
+     * empty entry for a strict caller to mistake for success. Every cached value was a successful
+     * read.
+     *
+     * <p>⚠️ "Successful" means the HTTP read succeeded and the body parsed as JSON. A 200 whose body
+     * has no {@code types} array still parses to an empty list ({@link AlmEntityTypeParser} is
+     * lenient by design and shared with the UI path). A caller for which an empty subtype set is
+     * implausible — {@code requirement} has eight on the captured project, {@code Undefined}
+     * among them — should treat empty as a refusal itself.
+     *
+     * @throws MetadataUnavailableException when the read fails; the access policy's own refusal is
+     *                                      <em>not</em> converted, since "may not read" and "could
+     *                                      not read" are different answers
+     */
+    public List<AlmEntityType> typesStrict(AlmProjectRef project, String entity) {
+        policy.checkRead(project);
+        String key = project.domain() + "/" + project.project() + "#" + entity;
+        CompletableFuture<List<AlmEntityType>> pending = typeCache.computeIfAbsent(key,
+                k -> CompletableFuture.supplyAsync(() -> client.fetchTypes(project, entity),
+                        Runnable::run));
+        try {
+            return pending.join();
+        } catch (RuntimeException e) {
+            // Removed exactly as types() removes it, so the next caller — strict or not — retries.
+            typeCache.remove(key, pending);
+            throw new MetadataUnavailableException(
+                    "could not read the subtypes of " + entity + " in " + project.pseudonym(),
+                    unwrap(e));
+        }
+    }
+
+    /**
+     * Every lookup list in a project, or an exception — never a silent empty map on failure.
+     *
+     * <p>The strict twin of {@link #lists}. The lenient one's javadoc explains why a validator wants
+     * "could not read" and "no lists" to look the same; a generator wants the opposite, because it
+     * <em>chooses</em> lookup values from these lists, and an empty map would mean every lookup
+     * field is planned as free text against a project whose lists simply did not load.
+     *
+     * <p>Shares {@link #lists}' cache and single-flight; as with {@link #typesStrict}, no failure is
+     * ever cached by either path, so a cached map is always a successful read.
+     *
+     * @throws MetadataUnavailableException when the read fails
+     */
+    public Map<Integer, AlmList> listsStrict(AlmProjectRef project) {
+        policy.checkRead(project);
+        CompletableFuture<Map<Integer, AlmList>> pending =
+                lists.computeIfAbsent(project, p -> CompletableFuture.supplyAsync(
+                        () -> client.fetchLists(p), Runnable::run));
+        try {
+            return pending.join();
+        } catch (RuntimeException e) {
+            lists.remove(project, pending);
+            throw new MetadataUnavailableException(
+                    "could not read the lookup lists of " + project.pseudonym(), unwrap(e));
+        }
+    }
+
+    /**
+     * The failure itself rather than the {@link java.util.concurrent.CompletionException} that
+     * {@link CompletableFuture#join} wraps it in, so a caller's diagnostics name the real cause.
+     */
+    private static Throwable unwrap(RuntimeException e) {
+        return e instanceof java.util.concurrent.CompletionException && e.getCause() != null
+                ? e.getCause()
+                : e;
+    }
+
+    /**
      * One list by id, or empty when this project has no such list.
      *
      * <p>Empty is a normal answer: a field's {@code listId} is instance-specific, and a project that

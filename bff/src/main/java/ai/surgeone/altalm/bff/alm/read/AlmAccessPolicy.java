@@ -157,9 +157,10 @@ public final class AlmAccessPolicy {
     /**
      * True for the one project the credentials name.
      *
-     * <p>Retained after the write rule was lifted because two things still need it: the metadata
-     * field resolver binds to a single project's schema, and it remains the sane default target when
-     * a caller has not said which project it means.
+     * <p>Retained after the write rule was lifted because it remains the sane default target when a
+     * caller has not said which project it means, and the record generator refuses any other target
+     * unless explicitly allowed ({@code alt-alm.generator.allow-non-sandbox}). (The metadata field
+     * resolver used to bind to it; since 2026-11-30 it resolves against the written project.)
      */
     public boolean isSandbox(AlmProjectRef project) {
         return sandbox.equals(project);

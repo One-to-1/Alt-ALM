@@ -33,6 +33,15 @@ public final class AlmQuery {
      */
     private static final char[] UNESCAPABLE_FILTER_CHARS = {';', '[', ']', '}'};
 
+    /** Characters {@link #filterPrefix} refuses besides whitespace — see its javadoc for each. */
+    private static final String PREFIX_FORBIDDEN_CHARS = "*;[]}\"";
+
+    /**
+     * Grammar keywords that mean something on their own inside a field's brackets (api-ref §4.3:
+     * {@code AND}, {@code OR}, {@code NOT}). A value that is exactly one of them is quoted.
+     */
+    private static final java.util.Set<String> GRAMMAR_KEYWORDS = java.util.Set.of("NOT", "OR", "AND");
+
     private final List<String> filterClauses;
     private final List<String> fieldNames;
     private final List<String> orderByClauses;
@@ -86,8 +95,13 @@ public final class AlmQuery {
      * <p>This exists as a first-class method rather than a {@link #filterRaw} call at each site
      * because {@code OR} is a <em>grammar keyword</em>, and routing user-supplied values through
      * {@code filterRaw} to get it would mean the values arrive unencoded and unchecked. Here each
-     * value is encoded and delimiter-checked exactly as {@link #filter} does; only the separator
-     * this method controls is structural.
+     * value is encoded, delimiter-checked and <strong>quoted when needed</strong> exactly as
+     * {@link #filter} does; only the separator this method controls is structural.
+     *
+     * <p>⚠️ Until P4a S2 the values here were encoded but <em>not</em> quoted, so a multi-word
+     * value such as {@code Not Completed} reached ALM bare and was read as {@code NOT Completed} —
+     * the probe 26 failure, re-opened by the one method that skipped {@link #quoteIfNeeded}. Probe
+     * 20's verification used numeric ids, which is why it never showed.
      *
      * <p><strong>Probe 20 verified this against the live server</strong>, not merely the docs
      * (api-ref §4.3 carried {@code OR} as {@code [docs-research]} until then): 8, 16, 32, 63, 100
@@ -114,11 +128,63 @@ public final class AlmQuery {
                 throw new IllegalArgumentException("filterAnyOf values must not be null");
             }
             checkEscapable(value);
-            encoded.add(encodeValue(value));
+            // Quoted exactly as filter() quotes, and for the same reason (probe 26): an unquoted
+            // `Not Completed` term inside the OR list parses as "NOT Completed" and answers a
+            // different question with an HTTP 200. Only the value is quoted; the OR separator
+            // below is ours and must stay bare, or it would become part of a literal.
+            encoded.add(encodeValue(quoteIfNeeded(value)));
         }
         // %20 rather than a literal space: the value halves are already percent-encoded, so leaving
         // real spaces here would make the separator the only unencoded whitespace in the URL.
         String clause = encodeValue(field) + "[" + String.join("%20OR%20", encoded) + "]";
+        return new AlmQuery(append(filterClauses, clause), fieldNames, orderByClauses, pageSize, startIndex);
+    }
+
+    /**
+     * Adds one {@code field[prefix*]} clause — "this field starts with {@code prefix}".
+     *
+     * <p>Exists for the record generator (P4a S2), which finds its own rows by provenance prefix
+     * ({@code ALTALM-GEN-<run>-}) before writing and again when resuming. The same wildcard form is
+     * what every probe sweep has used ({@code name[ALTALM-PROBE*]}, probes 5, 6 and 28), so the
+     * grammar is exercised; what this method adds is refusing every prefix whose meaning it cannot
+     * be sure of, rather than encoding it and hoping.
+     *
+     * <p>Refused, and why:
+     * <ul>
+     *   <li><strong>Blank</strong> — {@code field[*]} matches every row that has the field. For a
+     *       caller about to treat the result as "my rows", that is the most dangerous answer there is.
+     *   <li><strong>Whitespace</strong> — a multi-word literal needs quotes (probe 26), and whether a
+     *       wildcard still applies <em>inside</em> quotes is UNVERIFIED. Settling experiment: query
+     *       {@code name["two words*"]} against a row named {@code two words and more}.
+     *   <li><strong>{@code *}</strong> — a second wildcard changes "starts with" into a pattern.
+     *   <li><strong>{@code ; [ ] }}</strong> — structural, with no documented escape (api-ref §4.1).
+     *   <li><strong>{@code "}</strong> — a quote would open a literal this method did not mean to.
+     * </ul>
+     *
+     * <p>The prefix is percent-encoded exactly as {@link #filter} encodes a value; the trailing
+     * {@code *} is ours and is emitted bare ({@link URLEncoder} leaves {@code *} unencoded anyway).
+     *
+     * <p>⚠️ Check the collection actually <em>has</em> {@code field} first: a prefix query on a
+     * collection without it answers <strong>HTTP 404, not an empty list</strong> (probe 28 —
+     * {@code test-instances} has no {@code name}).
+     *
+     * @throws IllegalArgumentException if {@code prefix} is blank or contains a refused character
+     */
+    public AlmQuery filterPrefix(String field, String prefix) {
+        requireNonBlank(field, "filter field");
+        requireNonBlank(prefix, "filter prefix");
+        for (int i = 0; i < prefix.length(); i++) {
+            char c = prefix.charAt(i);
+            // isSpaceChar as well: isWhitespace deliberately excludes the no-break spaces, which a
+            // name pasted from a document can carry and whose treatment by ALM's tokenizer is
+            // UNVERIFIED — refusing is cheaper than finding out.
+            if (Character.isWhitespace(c) || Character.isSpaceChar(c)
+                    || PREFIX_FORBIDDEN_CHARS.indexOf(c) >= 0) {
+                throw new IllegalArgumentException("a filter prefix must not contain whitespace or "
+                        + "any of " + PREFIX_FORBIDDEN_CHARS + " (found '" + c + "' at index " + i + ")");
+            }
+        }
+        String clause = encodeValue(field) + "[" + encodeValue(prefix) + "*]";
         return new AlmQuery(append(filterClauses, clause), fieldNames, orderByClauses, pageSize, startIndex);
     }
 
@@ -284,14 +350,24 @@ public final class AlmQuery {
      *
      * <p>ALM's own {@code groups} endpoint quotes exactly these values in the drill-in
      * {@code expression} it returns, which is where the rule comes from rather than from a guess.
-     * Quoting is applied whenever the value contains whitespace or a grammar keyword; single tokens
-     * are left bare, matching what ALM itself emits.
+     * Quoting is applied whenever the value contains whitespace or <em>is</em> a grammar keyword
+     * ({@code NOT}, {@code OR}, {@code AND}, any case); other single tokens are left bare, matching
+     * what ALM itself emits.
+     *
+     * <p>⚠️ Until P4a S2 this javadoc claimed the keyword half while the code did only the
+     * whitespace half (risk register Q47). A lookup value that is literally {@code Not} — or a name
+     * filter for a record called {@code OR} — reached ALM as a bare keyword. Whitespace already
+     * covers every keyword <em>inside</em> a longer value, so the exact-match case is the only one
+     * that was missing. What ALM does with a bare keyword literal is UNVERIFIED (a 400 is likely, a
+     * different answer is possible); quoting is valid grammar either way, so it is not worth a probe
+     * to find out which.
      */
     private static String quoteIfNeeded(String value) {
         if (value.isEmpty() || (value.startsWith("\"") && value.endsWith("\""))) {
             return value;
         }
-        boolean needsQuotes = value.chars().anyMatch(Character::isWhitespace);
+        boolean needsQuotes = value.chars().anyMatch(Character::isWhitespace)
+                || GRAMMAR_KEYWORDS.contains(value.toUpperCase(java.util.Locale.ROOT));
         return needsQuotes ? "\"" + value + "\"" : value;
     }
 

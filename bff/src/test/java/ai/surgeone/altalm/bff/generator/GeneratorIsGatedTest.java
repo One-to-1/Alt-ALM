@@ -1,0 +1,78 @@
+package ai.surgeone.altalm.bff.generator;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The generator's write discipline, enforced on its source rather than hoped for
+ * (P4a build plan, decision 2):
+ * <ul>
+ *   <li>no private HTTP path to ALM — it writes only through the BFF's services;</li>
+ *   <li>at most one class (GeneratorWriter, from slice S3) holds those services;</li>
+ *   <li>only {@link GeneratorGate} mints a {@link WritePermit}.</li>
+ * </ul>
+ * Like {@code ApiIsReadOnlyTest}: change it deliberately, never delete it.
+ */
+class GeneratorIsGatedTest {
+
+    private static final Path ROOT = Path.of("src/main/java/ai/surgeone/altalm/bff/generator");
+
+    private static List<Path> sources() throws IOException {
+        try (Stream<Path> files = Files.walk(ROOT)) {
+            return files.filter(p -> p.toString().endsWith(".java")).toList();
+        }
+    }
+
+    @Test
+    @DisplayName("no HTTP client and no AlmWriteClient anywhere in the generator")
+    void noPrivateHttpPath() throws IOException {
+        for (Path f : sources()) {
+            String src = Files.readString(f);
+            assertThat(src).as(f.toString())
+                    .doesNotContain("RestClient")
+                    .doesNotContain("RestTemplate")
+                    .doesNotContain("HttpClient")
+                    .doesNotContain("WebClient")
+                    .doesNotContain("AlmWriteClient")
+                    .doesNotContain("HttpMethod.POST")
+                    .doesNotContain("HttpMethod.PUT")
+                    .doesNotContain("HttpMethod.DELETE");
+        }
+    }
+
+    @Test
+    @DisplayName("only GeneratorWriter may hold a write-capable service")
+    void onlyTheWriterHoldsWriteServices() throws IOException {
+        Pattern field = Pattern.compile(
+                "(private|protected|public)?\\s*(final\\s+)?(RecordService|LinkService|ParameterService|AttachmentService)\\s+\\w+\\s*[;=]");
+        for (Path f : sources()) {
+            if (f.getFileName().toString().equals("GeneratorWriter.java")) {
+                continue;
+            }
+            assertThat(field.matcher(Files.readString(f)).find())
+                    .as(f + " declares a write-service field; route the write through GeneratorWriter")
+                    .isFalse();
+        }
+    }
+
+    @Test
+    @DisplayName("only GeneratorGate constructs a WritePermit")
+    void onlyTheGateMintsPermits() throws IOException {
+        for (Path f : sources()) {
+            String name = f.getFileName().toString();
+            if (name.equals("GeneratorGate.java") || name.equals("WritePermit.java")) {
+                continue;
+            }
+            assertThat(Files.readString(f)).as(f.toString()).doesNotContain("new WritePermit(");
+        }
+        assertThat(Files.readString(ROOT.resolve("GeneratorGate.java"))).contains("new WritePermit(");
+    }
+}

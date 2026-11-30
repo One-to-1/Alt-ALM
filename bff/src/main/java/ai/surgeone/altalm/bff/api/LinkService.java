@@ -35,6 +35,11 @@ import java.util.Map;
  * {@link AlmCollections#isLinkable} narrows even that to the three collections whose create body is
  * probe-verified.
  *
+ * <p>The record generator (P4a S2) has no tab to name, so {@link #shapeFor} selects by collection
+ * instead — still from the same strip, and refusing rather than guessing when the strip offers more
+ * than one match. {@link #linkWith} then writes through a shape already in hand, and re-checks the
+ * allowlist itself because it cannot see where the shape came from.
+ *
  * <h2>Unlinking</h2>
  *
  * <p>Has no method here on purpose. A link row is an ordinary row with an id, so removing one is
@@ -72,6 +77,118 @@ public class LinkService {
      */
     public WriteDto.WriteResponse link(AlmProjectRef project, String collection, String id,
                                        String tabKey, String tableKey, String targetId) {
+        // Checked BEFORE the strip is read, as it always was: a missing or malformed end is the
+        // caller's mistake and should be named as such, not surface as a metadata read.
+        checkEnds(id, targetId);
+
+        TabDto.Link shape = shapeOf(project, collection, tabKey, tableKey);
+        return linkWith(project, shape, id, targetId);
+    }
+
+    /**
+     * Creates one link row from a shape the caller already holds.
+     *
+     * <p>Split out of {@link #link} for the record generator (P4a S2), which links records it has
+     * just created and has no tab or table key to name — it resolves the shape once with
+     * {@link #shapeFor} and then writes many rows through it. The body, the identity handed to
+     * verification and every refusal are exactly what {@link #link} has always sent, because
+     * {@link #link} is now this method plus a lookup.
+     *
+     * <p>⚠️ The shape must come from {@link #shapeFor} or {@link TabService#strip}, never be built by
+     * hand: the whole argument of this class is that link columns are derived from this project's
+     * relation metadata (ADR 0005), and a hand-built {@link TabDto.Link} quietly reintroduces the
+     * hardcoding that argument exists to rule out. Provenance cannot be checked here, but the one
+     * property that matters most can: the collection is re-checked against
+     * {@link AlmCollections#isLinkable}, so a {@code Link} naming any other collection is refused
+     * rather than becoming a way to create arbitrary rows through the link path.
+     *
+     * @param shape    the write shape, from {@link #shapeFor}
+     * @param ownerId  the owner end — what the strip calls the open record
+     * @param targetId the far end; must be a record id
+     */
+    public WriteDto.WriteResponse linkWith(AlmProjectRef project, TabDto.Link shape,
+                                           String ownerId, String targetId) {
+        if (shape == null) {
+            throw new IllegalArgumentException("a link shape is required");
+        }
+        // Null-guarded: Set.of(...).contains(null) throws rather than answering false.
+        if (shape.collection() == null || !AlmCollections.isLinkable(shape.collection())) {
+            throw new IllegalArgumentException("'" + shape.collection() + "' is not a link "
+                    + "collection — only requirement traceability, test coverage and defect links "
+                    + "are linkable");
+        }
+        checkEnds(ownerId, targetId);
+
+        Map<String, List<String>> fields = new LinkedHashMap<>();
+        fields.put(shape.ownerField(), List.of(ownerId));
+        fields.put(shape.targetField(), List.of(targetId));
+        shape.fixed().forEach((field, value) -> fields.put(field, List.of(value)));
+
+        // The identity of a link is complete: it is the row joining these two records, of this
+        // kind. Without it a 5xx create would be reported as "we cannot tell whether this link
+        // exists" — for the one write in this app whose row is fully described by what was sent.
+        Map<String, String> identity = new LinkedHashMap<>();
+        identity.put(shape.ownerField(), ownerId);
+        identity.put(shape.targetField(), targetId);
+        identity.putAll(shape.fixed());
+
+        return records.create(project, shape.collection(), fields, identity);
+    }
+
+    /**
+     * The one link shape the strip for {@code ownerCollection} offers into {@code linkCollection}
+     * towards {@code targetCollection}.
+     *
+     * <p>For callers that know <em>what</em> they want to link but have no UI tab to name — the
+     * record generator (P4a S2) linking a requirement to a test it just created. The shape is still
+     * read from {@link TabService#strip}, so it is still derived from this project's relation
+     * metadata and still subject to {@link AlmCollections#isLinkable}; this method only replaces
+     * "which tab and table" with "which collections".
+     *
+     * <p>⚠️ Ambiguity is refused rather than resolved by picking the first match. Requirement
+     * traceability offers <strong>two</strong> tables into {@code req-traces}, both towards
+     * {@code requirements}, writing {@code from-req-id} and {@code to-req-id} opposite ways round
+     * (see {@code TabServiceTest.traceabilityWritesBothDirections}). A "first match" would file
+     * every trace in whichever direction the relation list happened to list first — consistently,
+     * and therefore invisibly. {@code ownerFieldOrNull} is how a caller says which direction it means.
+     *
+     * @param ownerCollection   the collection whose strip to read, e.g. {@code requirements}
+     * @param linkCollection    the collection the link row is created in, e.g.
+     *                          {@code requirement-coverages}
+     * @param targetCollection  the far end's module, as {@link TabDto.Table#targetCollection()}
+     *                          names it, e.g. {@code tests}
+     * @param ownerFieldOrNull  when non-null, only a shape whose {@link TabDto.Link#ownerField()}
+     *                          equals it matches — e.g. {@code from-req-id} for "this requirement
+     *                          traces to the target"
+     * @throws IllegalArgumentException when zero or several tables match; the message names the
+     *                                  counts, so a caller can tell "not offered" from "ambiguous"
+     */
+    public TabDto.Link shapeFor(AlmProjectRef project, String ownerCollection,
+                                String linkCollection, String targetCollection,
+                                String ownerFieldOrNull) {
+        List<TabDto.Link> linkable = tabs.strip(project, ownerCollection).tabs().stream()
+                .flatMap(t -> t.tables().stream())
+                .filter(t -> t.link() != null)
+                .filter(t -> t.link().collection().equals(linkCollection))
+                .filter(t -> t.targetCollection().equals(targetCollection))
+                .map(TabDto.Table::link)
+                .toList();
+        List<TabDto.Link> matches = ownerFieldOrNull == null
+                ? linkable
+                : linkable.stream().filter(l -> l.ownerField().equals(ownerFieldOrNull)).toList();
+        if (matches.size() != 1) {
+            throw new IllegalArgumentException("expected exactly one link shape, found "
+                    + matches.size() + " (" + linkable.size()
+                    + " into that link collection towards that target"
+                    + (ownerFieldOrNull == null
+                            ? ", no owner field given — name one to choose a direction)"
+                            : ", narrowed by owner field)"));
+        }
+        return matches.getFirst();
+    }
+
+    /** The checks both write entry points share — see {@link #link} for the reasons. */
+    private static void checkEnds(String id, String targetId) {
         if (id == null || id.isBlank()) {
             throw new IllegalArgumentException("id is required");
         }
@@ -91,23 +208,6 @@ public class LinkService {
             // where refusing costs nothing: no tab in the stock client offers it either.
             throw new IllegalArgumentException("a record cannot be linked to itself");
         }
-
-        TabDto.Link shape = shapeOf(project, collection, tabKey, tableKey);
-
-        Map<String, List<String>> fields = new LinkedHashMap<>();
-        fields.put(shape.ownerField(), List.of(id));
-        fields.put(shape.targetField(), List.of(targetId));
-        shape.fixed().forEach((field, value) -> fields.put(field, List.of(value)));
-
-        // The identity of a link is complete: it is the row joining these two records, of this
-        // kind. Without it a 5xx create would be reported as "we cannot tell whether this link
-        // exists" — for the one write in this app whose row is fully described by what was sent.
-        Map<String, String> identity = new LinkedHashMap<>();
-        identity.put(shape.ownerField(), id);
-        identity.put(shape.targetField(), targetId);
-        identity.putAll(shape.fixed());
-
-        return records.create(project, shape.collection(), fields, identity);
     }
 
     /**

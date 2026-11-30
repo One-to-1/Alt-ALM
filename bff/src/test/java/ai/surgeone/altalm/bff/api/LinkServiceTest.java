@@ -1,17 +1,26 @@
 package ai.surgeone.altalm.bff.api;
 
+import ai.surgeone.altalm.bff.alm.metadata.AlmMetadataCatalog;
+import ai.surgeone.altalm.bff.alm.metadata.AlmRelationParser;
+import ai.surgeone.altalm.bff.alm.read.AlmAccessPolicy;
+import ai.surgeone.altalm.bff.alm.read.AlmEntityClient;
 import ai.surgeone.altalm.bff.alm.read.AlmProjectRef;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.entry;
+import static org.assertj.core.api.Assumptions.assumeThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -169,6 +178,144 @@ class LinkServiceTest {
                     .hasMessageContaining("targetId is required");
             assertThatThrownBy(() -> service.link(PROJECT, "requirements", "", "cov", "tbl", "21"))
                     .hasMessageContaining("id is required");
+        }
+    }
+
+    /**
+     * {@link LinkService#linkWith} — the generator's entry point, which must send byte-for-byte what
+     * {@link LinkService#link} sends, because {@code link} is now a lookup plus this.
+     */
+    @Nested
+    @DisplayName("linkWith, given a shape")
+    class LinkWith {
+
+        @Test
+        @DisplayName("sends the same body and identity link() sends, without reading the strip")
+        void sameBodyAsLink() {
+            service.linkWith(PROJECT, coverage(), "217", "21");
+
+            assertThat(fieldsSent()).containsOnly(
+                    entry("requirement-id", List.of("217")),
+                    entry("test-id", List.of("21")),
+                    entry("entity-type", List.of("test")));
+            assertThat(identitySent()).containsOnly(
+                    entry("requirement-id", "217"),
+                    entry("test-id", "21"),
+                    entry("entity-type", "test"));
+            verify(tabs, never()).strip(any(), anyString());
+        }
+
+        @Test
+        @DisplayName("keeps every refusal link() has: non-numeric target, self-link, missing ends")
+        void sameRefusals() {
+            assertThatThrownBy(() -> service.linkWith(PROJECT, coverage(), "217", "21;x"))
+                    .hasMessageContaining("must be a record id");
+            assertThatThrownBy(() -> service.linkWith(PROJECT, coverage(), "217", "217"))
+                    .hasMessageContaining("cannot be linked to itself");
+            assertThatThrownBy(() -> service.linkWith(PROJECT, coverage(), "", "21"))
+                    .hasMessageContaining("id is required");
+            assertThatThrownBy(() -> service.linkWith(PROJECT, coverage(), "217", null))
+                    .hasMessageContaining("targetId is required");
+            assertThatThrownBy(() -> service.linkWith(PROJECT, null, "217", "21"))
+                    .hasMessageContaining("shape is required");
+            verify(records, never()).create(any(), anyString(), any(), any());
+        }
+
+        @Test
+        @DisplayName("⚠️ a hand-built shape naming a non-link collection is refused")
+        void refusesANonLinkCollection() {
+            // linkWith takes a shape rather than reading the strip, so it re-checks the one
+            // property that keeps the link path from becoming a general create: the allowlist.
+            TabDto.Link forged = new TabDto.Link("tests", "parent-id", "id", Map.of());
+
+            assertThatThrownBy(() -> service.linkWith(PROJECT, forged, "217", "21"))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("not a link collection");
+            verify(records, never()).create(any(), anyString(), any(), any());
+        }
+    }
+
+    /**
+     * {@link LinkService#shapeFor} over the <em>real</em> captured relations, with a real
+     * {@link TabService} — unlike the cases above, which stub the strip.
+     *
+     * <p>The difference is the point. What {@code shapeFor} adds is a selection over the strip, and
+     * the case it exists to get right — two traceability tables into the same collection, towards
+     * the same module — is a property of ALM's payload. A stubbed strip would contain however many
+     * tables this test's author believed in.
+     */
+    @Nested
+    @DisplayName("shapeFor, over the real requirement relations")
+    class ShapeFor {
+
+        private final AlmEntityClient entities = mock(AlmEntityClient.class);
+        private final AlmMetadataCatalog metadata = mock(AlmMetadataCatalog.class);
+        private final AlmAccessPolicy policy = new AlmAccessPolicy(PROJECT, Set.of());
+        private final TabService realTabs = new TabService(
+                new GridService(entities, metadata, policy), entities, metadata, policy);
+        private final LinkService real = new LinkService(realTabs, records);
+
+        private void requirementRelations() throws IOException {
+            Path path = Path.of("..", "tests", "fixtures", "customization-relations-requirement.json");
+            assumeThat(Files.exists(path)).isTrue();
+            when(metadata.relations(eq(PROJECT), eq("requirement")))
+                    .thenReturn(AlmRelationParser.parseRelations(Files.readString(path)));
+        }
+
+        @Test
+        @DisplayName("requirement → coverage → test is unique: requirement-id, test-id, entity-type=test")
+        void coverageIsUnique() throws IOException {
+            requirementRelations();
+
+            TabDto.Link link = real.shapeFor(PROJECT, "requirements", "requirement-coverages",
+                    "tests", null);
+
+            // The same body api-ref 6.2 hand-wrote and probe 38 re-verified live.
+            assertThat(link.collection()).isEqualTo("requirement-coverages");
+            assertThat(link.ownerField()).isEqualTo("requirement-id");
+            assertThat(link.targetField()).isEqualTo("test-id");
+            assertThat(link.fixed()).containsExactly(entry("entity-type", "test"));
+        }
+
+        @Test
+        @DisplayName("⚠️ req-traces is ambiguous without an owner field — two directions, refused")
+        void traceWithoutOwnerFieldIsRefused() throws IOException {
+            requirementRelations();
+
+            assertThatThrownBy(() -> real.shapeFor(PROJECT, "requirements", "req-traces",
+                    "requirements", null))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("found 2");
+        }
+
+        @Test
+        @DisplayName("req-traces with owner from-req-id resolves to the one table writing to-req-id")
+        void traceWithOwnerFieldResolves() throws IOException {
+            requirementRelations();
+
+            TabDto.Link link = real.shapeFor(PROJECT, "requirements", "req-traces",
+                    "requirements", "from-req-id");
+
+            assertThat(link.collection()).isEqualTo("req-traces");
+            assertThat(link.ownerField()).isEqualTo("from-req-id");
+            assertThat(link.targetField()).isEqualTo("to-req-id");
+            assertThat(link.fixed()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("a link nobody offers is refused with a count of zero")
+        void unofferedIsRefused() throws IOException {
+            requirementRelations();
+
+            // Coverage exists, but never towards defects — the target narrows, it does not widen.
+            assertThatThrownBy(() -> real.shapeFor(PROJECT, "requirements", "requirement-coverages",
+                    "defects", null))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("found 0");
+            // An owner field that matches nothing is also zero, not a fallback to the unnarrowed set.
+            assertThatThrownBy(() -> real.shapeFor(PROJECT, "requirements", "req-traces",
+                    "requirements", "no-such-field"))
+                    .hasMessageContaining("found 0");
         }
     }
 }

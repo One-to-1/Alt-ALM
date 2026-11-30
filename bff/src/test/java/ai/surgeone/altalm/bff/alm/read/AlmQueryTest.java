@@ -162,6 +162,25 @@ class AlmQueryTest {
                 .isEqualTo("?query={status[Failed]}");
     }
 
+    @ParameterizedTest
+    @DisplayName("⚠️ a value that IS a grammar keyword is quoted, in any case (Q47)")
+    @ValueSource(strings = {"NOT", "Not", "or", "AND"})
+    void quotesBareKeywords(String keyword) {
+        // The javadoc claimed this long before the code did it. Whitespace already caught every
+        // keyword inside a longer value; a value that is exactly a keyword was the gap.
+        assertThat(AlmQuery.none().filter("status", keyword).toQueryString())
+                .isEqualTo("?query={status[%22" + keyword + "%22]}");
+    }
+
+    @Test
+    @DisplayName("a value merely CONTAINING a keyword's letters is a single token, left bare")
+    void keywordLettersInsideATokenAreNotQuoted() {
+        assertThat(AlmQuery.none().filter("status", "Notable").toQueryString())
+                .isEqualTo("?query={status[Notable]}");
+        assertThat(AlmQuery.none().filter("owner", "ANDREW").toQueryString())
+                .isEqualTo("?query={owner[ANDREW]}");
+    }
+
     @Test
     @DisplayName("an already-quoted value is not double-quoted")
     void alreadyQuotedValuePassesThrough() {
@@ -232,11 +251,28 @@ class AlmQueryTest {
     }
 
     @Test
-    @DisplayName("filterAnyOf encodes each value, so a value cannot inject grammar of its own")
+    @DisplayName("filterAnyOf encodes AND quotes each value, so a value cannot inject grammar of its own")
     void filterAnyOfEncodesValues() {
         String q = AlmQuery.none().filterAnyOf("owner", java.util.List.of("a b", "c&d")).toQueryString();
 
-        assertThat(q).isEqualTo("?query={owner[a%20b%20OR%20c%26d]}");
+        // This test previously asserted `{owner[a%20b%20OR%20c%26d]}` — the same bug
+        // quotesMultiWordValues() records for filter(), surviving here because filterAnyOf skipped
+        // the quoting (P4a S2). Read as ALM reads it, the old form was `a b OR c&d`: three tokens
+        // and an OR, not two values.
+        assertThat(q).isEqualTo("?query={owner[%22a%20b%22%20OR%20c%26d]}");
+    }
+
+    @Test
+    @DisplayName("⚠️ filterAnyOf quotes 'Not Completed' — the probe 26 regression, in the OR form")
+    void filterAnyOfQuotesMultiWordValues() {
+        String q = AlmQuery.none()
+                .filterAnyOf("status", java.util.List.of("Not Completed", "Failed"))
+                .toQueryString();
+
+        // Unquoted, `Not Completed OR Failed` parses with NOT as a keyword and answers a different
+        // question with a 200 (probe 26: 233 rows against a group count of 8). The separator stays
+        // bare and encoded as %20OR%20 — it is ours, and quoting it would make it part of a literal.
+        assertThat(q).isEqualTo("?query={status[%22Not%20Completed%22%20OR%20Failed]}");
     }
 
     @Test
@@ -251,6 +287,43 @@ class AlmQueryTest {
     void filterAnyOfRejectsEmpty() {
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> AlmQuery.none().filterAnyOf("parent-id", java.util.List.of()));
+    }
+
+    @Test
+    @DisplayName("filterPrefix emits field[prefix*], encoding the prefix and leaving the wildcard bare")
+    void filterPrefixForm() {
+        assertThat(AlmQuery.none().filterPrefix("name", "ALTALM-GEN-8f3a1c-").toQueryString())
+                .isEqualTo("?query={name[ALTALM-GEN-8f3a1c-*]}");
+        // Encoded exactly as filter() encodes a value.
+        assertThat(AlmQuery.none().filterPrefix("name", "A&B").toQueryString())
+                .isEqualTo("?query={name[A%26B*]}");
+    }
+
+    @Test
+    @DisplayName("filterPrefix composes with other clauses in the one outer brace pair")
+    void filterPrefixComposes() {
+        assertThat(AlmQuery.none().filter("parent-id", "2").filterPrefix("name", "ALTALM-")
+                .toQueryString())
+                .isEqualTo("?query={parent-id[2];name[ALTALM-*]}");
+    }
+
+    @ParameterizedTest
+    @DisplayName("filterPrefix refuses whitespace and each of * ; [ ] } \"")
+    @ValueSource(strings = {" ", "\t", "*", ";", "[", "]", "}", "\""})
+    void filterPrefixRefusesForbiddenCharacters(String bad) {
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> AlmQuery.none().filterPrefix("name", "ALTALM" + bad + "X"));
+    }
+
+    @Test
+    @DisplayName("⚠️ filterPrefix refuses a blank prefix — field[*] would match every row")
+    void filterPrefixRefusesBlank() {
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> AlmQuery.none().filterPrefix("name", ""));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> AlmQuery.none().filterPrefix("name", null));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> AlmQuery.none().filterPrefix(" ", "ALTALM-"));
     }
 
     @Test

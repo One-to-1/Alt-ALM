@@ -31,6 +31,33 @@ public record AlmProjectRef(String domain, String project) {
         }
     }
 
+    /**
+     * Parses a {@code 'DOMAIN/PROJECT'} string, as written in configuration.
+     *
+     * <p>Extracted from {@code AlmConfiguration.almAccessPolicy} for P4a S2, because the generator's
+     * allowlist ({@code alt-alm.generator.allowed-projects}) is spelled the same way and two
+     * hand-rolled copies of a parse would eventually disagree about what "the same project" means.
+     * The rule is unchanged from the original: the input is trimmed, the <em>first</em> slash
+     * separates domain from project, and a slash that is first or last (or absent) is malformed.
+     * Nothing else is trimmed — whitespace around the slash is kept, exactly as before.
+     *
+     * <p>⚠️ The exception message deliberately does <strong>not</strong> echo the input: these strings
+     * name other teams' live projects (probe 16), and a startup failure is precisely the kind of
+     * message that gets pasted into a chat. Callers that know <em>where</em> the value came from
+     * (a property index) should catch and rethrow with that position, never the value.
+     *
+     * @param raw the configured value; {@code null} is treated as empty, hence malformed
+     * @throws IllegalArgumentException if the value is not {@code DOMAIN/PROJECT}
+     */
+    public static AlmProjectRef parse(String raw) {
+        String s = raw == null ? "" : raw.trim();
+        int slash = s.indexOf('/');
+        if (slash <= 0 || slash == s.length() - 1) {
+            throw new IllegalArgumentException("must be 'DOMAIN/PROJECT'");
+        }
+        return new AlmProjectRef(s.substring(0, slash), s.substring(slash + 1));
+    }
+
     /** The project this BFF's credentials authenticate against — the only writable one. */
     public static AlmProjectRef sandboxOf(AlmCredentials credentials) {
         return new AlmProjectRef(credentials.domain(), credentials.project());

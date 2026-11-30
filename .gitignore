@@ -57,3 +57,7 @@ graphify-out/
 # JVM crash dumps (a surefire fork that ran out of memory leaves these in bff/)
 hs_err_pid*.log
 replay_pid*.log
+
+# Record generator run manifests (write-ahead logs; may name sandbox ids)
+generator-runs/
+bff/generator-runs/

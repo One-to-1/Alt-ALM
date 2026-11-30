@@ -1,5 +1,8 @@
 package ai.surgeone.altalm.bff.alm.metadata;
 
+import java.util.Objects;
+import java.util.Optional;
+
 /**
  * One subtype of an entity, from {@code customization/entities/{entity}/types}.
  *
@@ -11,8 +14,29 @@ package ai.surgeone.altalm.bff.alm.metadata;
  * <strong>HTTP 500</strong> — so asking unconditionally fires a failing request on every defect
  * opened, forever, since a failed metadata load is deliberately not cached.
  *
- * @param id   the value a {@code type-id} field stores
- * @param name display name, e.g. {@code Folder}, {@code Functional}
+ * @param id                the value a {@code type-id} field stores
+ * @param name              display name, e.g. {@code Folder}, {@code Functional}
+ * @param hasDirectCoverage whether a record of this subtype may be covered by tests directly —
+ *                          the payload's {@code has-direct-coverage} {@code "Y"}/{@code "N"}. On the
+ *                          captured requirement types it is {@code N} for Folder, Group and Business
+ *                          and {@code Y} for the rest. Added for the record generator (P4a S2),
+ *                          which must not plan a {@code requirement-coverage} row against a subtype
+ *                          that refuses one. <strong>Empty means the payload did not say</strong>
+ *                          (absent, null, or a value other than Y/N) — never read that as "no",
+ *                          because a per-project customization this parser has not seen is exactly
+ *                          where a wrong default would hide
  */
-public record AlmEntityType(String id, String name) {
+public record AlmEntityType(String id, String name, Optional<Boolean> hasDirectCoverage) {
+
+    public AlmEntityType {
+        hasDirectCoverage = Objects.requireNonNullElse(hasDirectCoverage, Optional.empty());
+    }
+
+    /**
+     * A subtype whose coverage flag is unknown. Kept so call sites that predate the flag — and
+     * tests that hand-build a type — compile unchanged.
+     */
+    public AlmEntityType(String id, String name) {
+        this(id, name, Optional.empty());
+    }
 }

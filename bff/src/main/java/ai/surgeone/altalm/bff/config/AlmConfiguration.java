@@ -164,13 +164,13 @@ public class AlmConfiguration {
         var readable = new java.util.LinkedHashSet<AlmProjectRef>();
         var entries = props.getReadableProjects();
         for (int i = 0; i < entries.size(); i++) {
-            String raw = entries.get(i) == null ? "" : entries.get(i).trim();
-            int slash = raw.indexOf('/');
-            if (slash <= 0 || slash == raw.length() - 1) {
+            try {
+                readable.add(AlmProjectRef.parse(entries.get(i)));
+            } catch (IllegalArgumentException malformed) {
+                // Rethrown with the position, never the value: these name third-party projects.
                 throw new IllegalStateException(
                         "alt-alm.alm.readable-projects[" + i + "] must be 'DOMAIN/PROJECT'");
             }
-            readable.add(new AlmProjectRef(raw.substring(0, slash), raw.substring(slash + 1)));
         }
         return new AlmAccessPolicy(AlmProjectRef.sandboxOf(creds), readable);
     }
