@@ -271,6 +271,17 @@ public class RecordService {
      * deletion as "every field is empty" would let a guarded write sail through against a record
      * that no longer exists, and ALM's answer to that write is a 500 the caller cannot interpret.
      */
+    /**
+     * One field of one row, as ALM holds it now. For a caller in this package that must check a fact
+     * about a row before writing it — {@link ParameterService} uses it to refuse editing a parameter
+     * through a test it does not belong to.
+     *
+     * @throws IllegalArgumentException when the row does not exist
+     */
+    List<String> currentValue(AlmProjectRef project, String collection, String id, String field) {
+        return currentValuesOf(project, collection, id, List.of(field)).get(field);
+    }
+
     private Map<String, List<String>> currentValuesOf(AlmProjectRef project, String collection,
                                                       String id, List<String> fields) {
         List<String> requested = new ArrayList<>();

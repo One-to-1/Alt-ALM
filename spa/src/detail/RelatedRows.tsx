@@ -328,6 +328,8 @@ function LinkTable({
   /** Whether rows get a remove button — a link row, a file, or a parameter. */
   const removable = linkable || attachable || parameterEditable
   const [addingParameter, setAddingParameter] = useState(false)
+  /** The id of the parameter open for editing, if any. One form at a time, add or edit. */
+  const [editingParameter, setEditingParameter] = useState<string | null>(null)
 
   const fileInput = useRef<HTMLInputElement>(null)
   const [uploading, setUploading] = useState(false)
@@ -456,7 +458,10 @@ function LinkTable({
             <button
               type="button"
               className="related-link-add"
-              onClick={() => setAddingParameter((open) => !open)}
+              onClick={() => {
+                setEditingParameter(null)
+                setAddingParameter((open) => !open)
+              }}
               aria-expanded={addingParameter}
               title="Add a parameter to this test"
             >
@@ -504,6 +509,29 @@ function LinkTable({
         />
       )}
 
+      {(() => {
+        const row = parameterEditable && editingParameter !== null
+          ? table.grid.rows.find((r) => r.id === editingParameter)
+          : undefined
+        if (!row) return null
+        const ownName = (row.values.name?.[0] ?? '').toLowerCase()
+        return (
+          <ParameterAdder
+            // Keyed by row so switching from one parameter's edit to another's starts fresh.
+            key={row.id}
+            project={owner.project}
+            testId={owner.entityId}
+            existingNames={table.grid.rows
+              .filter((r) => r.id !== row.id)
+              .map((r) => r.values.name?.[0] ?? '')
+              .filter((n) => n !== '' && n.toLowerCase() !== ownName)}
+            editing={{ id: row.id, values: row.values }}
+            onAdded={onChanged}
+            onClose={() => setEditingParameter(null)}
+          />
+        )
+      })()}
+
       {uploadNote && (
         <p
           className={`related-note related-note-${uploadNote.tone}`}
@@ -549,7 +577,7 @@ function LinkTable({
                   {removable && (
                     <th scope="col" className="related-unlink-head">
                       <span className="sr-only">
-                        {isAttachments ? 'Remove file' : isParameters ? 'Remove parameter' : 'Remove link'}
+                        {isAttachments ? 'Remove file' : isParameters ? 'Edit or remove parameter' : 'Remove link'}
                       </span>
                     </th>
                   )}
@@ -619,6 +647,21 @@ function LinkTable({
                       })}
                       {removable && (
                         <td className="related-unlink-cell">
+                          {parameterEditable && confirming !== row.id && (
+                            <button
+                              type="button"
+                              className="related-unlink related-edit"
+                              onClick={() => {
+                                setAddingParameter(false)
+                                setEditingParameter((id) => (id === row.id ? null : row.id))
+                              }}
+                              aria-label={`Edit parameter ${paramName}`}
+                              aria-expanded={editingParameter === row.id}
+                              title="Edit this parameter's name, default value or description"
+                            >
+                              ✎
+                            </button>
+                          )}
                           {/* Two clicks, not a confirm dialog. Removing a link destroys no record
                               and is undone by linking again, so a modal would be heavier than the
                               action — but a single click in a dense table is too easy to hit by

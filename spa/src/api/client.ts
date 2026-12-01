@@ -1141,7 +1141,7 @@ export function deleteAttachment(
  * own message (`Duplicate Test Parameter: '…'`). ALM answers it with a 500 that stores nothing
  * (probe 41), so the BFF reports a refusal rather than an unknown.
  *
- * Editing and removing a parameter are {@link updateRecord}/{@link deleteRecord} on
+ * Editing one is {@link editTestParameter}; removing one is {@link deleteRecord} on
  * `test-parameters`, like any row with an id.
  */
 export function addTestParameter(
@@ -1153,6 +1153,29 @@ export function addTestParameter(
     `/api/records/tests/${encodeURIComponent(testId)}/parameters${projectQuery(project)}`,
     'POST',
     parameter,
+  )
+}
+
+/**
+ * Edits a test's parameter in place. Plain text, like {@link addTestParameter}; a member left out is
+ * unchanged, and an empty description or default value clears it.
+ *
+ * `expectedValues` is the row as READ — the raw stored values (a memo's HTML), not the plain text
+ * the form showed — because the BFF compares it with what ALM holds now. A rename onto a name the
+ * test already has comes back `rejected`: ALM's 500 for it changes nothing (probe 41).
+ */
+export function editTestParameter(
+  project: string,
+  testId: string,
+  parameterId: string,
+  edit: { name?: string; description?: string; defaultValue?: string },
+  expectedValues: Record<string, FieldValue>,
+): Promise<WriteResult> {
+  return apiWrite(
+    `/api/records/tests/${encodeURIComponent(testId)}/parameters/${encodeURIComponent(parameterId)}` +
+      projectQuery(project),
+    'PUT',
+    { ...edit, expectedValues },
   )
 }
 

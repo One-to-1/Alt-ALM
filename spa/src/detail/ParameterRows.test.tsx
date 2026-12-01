@@ -51,7 +51,16 @@ const ROWS = [
       ],
       rows: [
         { id: '11', values: { name: ['browser'], 'default-value': ['firefox'], 'ref-count': ['1'] } },
-        { id: '12', values: { name: ['user'], 'default-value': [], 'ref-count': ['0'] } },
+        {
+          id: '12',
+          values: {
+            name: ['user'],
+            'default-value': [],
+            // Stored as ALM wraps a memo (probe 41) — the editor must show the text, not the markup.
+            description: ['<html><body>\nwho &lt;logs&gt; in\n</body></html>'],
+            'ref-count': ['0'],
+          },
+        },
       ],
       page: { rowsReturned: 2, reportedTotal: 2, mayHaveMore: false },
     },
@@ -197,11 +206,108 @@ describe('the Parameters tab', () => {
     )
   })
 
-  it('offers neither add nor remove on a project that is not writable', async () => {
+  it('offers neither add, edit nor remove on a project that is not writable', async () => {
     stubWrites()
     renderTab({ writable: false })
     await screen.findByText('browser')
     expect(screen.queryByRole('button', { name: /add parameter/i })).toBeNull()
     expect(screen.queryByRole('button', { name: /^remove/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^edit/i })).toBeNull()
+  })
+
+  describe('editing in place', () => {
+    const COMMITTED = {
+      status: 200,
+      body: { outcome: 'COMMITTED', id: '12', verified: false, retried: false, errorId: '', detail: 'committed', problems: [] },
+    }
+
+    it('opens prefilled with plain text — a memo shows its text, not its markup', async () => {
+      stubWrites()
+      renderTab()
+      await userEvent.click(await screen.findByRole('button', { name: 'Edit parameter user' }))
+      const form = screen.getByRole('form', { name: 'Edit parameter user' })
+      expect(form).toBeTruthy()
+      expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('user')
+      expect((screen.getByLabelText('Description') as HTMLInputElement).value).toBe('who <logs> in')
+      // Nothing changed yet, so nothing to save.
+      expect((screen.getByRole('button', { name: 'Save parameter' }) as HTMLButtonElement).disabled).toBe(true)
+    })
+
+    it('sends only the changed fields, as plain text, with the RAW values as the baseline', async () => {
+      const calls = stubWrites(COMMITTED)
+      renderTab()
+      await userEvent.click(await screen.findByRole('button', { name: 'Edit parameter user' }))
+      const desc = screen.getByLabelText('Description')
+      await userEvent.clear(desc)
+      await userEvent.type(desc, 'who signs in')
+      await userEvent.click(screen.getByRole('button', { name: 'Save parameter' }))
+
+      await waitFor(() => expect(reads(calls)).toHaveLength(2))
+      const put = calls.find((c) => c.init?.method === 'PUT')!
+      expect(put.url).toContain('/api/records/tests/22/parameters/12')
+      expect(JSON.parse(put.init!.body as string)).toEqual({
+        description: 'who signs in',
+        expectedValues: { description: ['<html><body>\nwho &lt;logs&gt; in\n</body></html>'] },
+      })
+      expect(screen.queryByRole('form', { name: 'Edit parameter user' })).toBeNull()
+    })
+
+    it('clearing a default value sends it empty', async () => {
+      const calls = stubWrites(COMMITTED)
+      renderTab()
+      await userEvent.click(await screen.findByRole('button', { name: 'Edit parameter browser' }))
+      await userEvent.clear(screen.getByLabelText('Default value'))
+      await userEvent.click(screen.getByRole('button', { name: 'Save parameter' }))
+
+      await waitFor(() => expect(calls.some((c) => c.init?.method === 'PUT')).toBe(true))
+      const put = calls.find((c) => c.init?.method === 'PUT')!
+      expect(JSON.parse(put.init!.body as string)).toEqual({
+        defaultValue: '',
+        expectedValues: { 'default-value': ['firefox'] },
+      })
+    })
+
+    it("⚠️ refuses a rename onto another parameter's name, case-insensitively — but not a case change of its own", async () => {
+      const calls = stubWrites()
+      renderTab()
+      await userEvent.click(await screen.findByRole('button', { name: 'Edit parameter user' }))
+      const nameBox = screen.getByLabelText('Name')
+      await userEvent.clear(nameBox)
+      await userEvent.type(nameBox, 'Browser')
+      expect(screen.getByText(/already has a parameter named “browser”/)).toBeTruthy()
+      expect((screen.getByRole('button', { name: 'Save parameter' }) as HTMLButtonElement).disabled).toBe(true)
+
+      await userEvent.clear(nameBox)
+      await userEvent.type(nameBox, 'USER')
+      expect(screen.queryByText(/already has a parameter named/)).toBeNull()
+      expect((screen.getByRole('button', { name: 'Save parameter' }) as HTMLButtonElement).disabled).toBe(false)
+      expect(calls.some((c) => c.init?.method === 'PUT')).toBe(false)
+    })
+
+    it('a conflict keeps the form and the typed text, and re-reads the tab', async () => {
+      const calls = stubWrites({
+        status: 409,
+        body: { outcome: 'CONFLICT', id: null, verified: false, retried: false, errorId: '', detail: 'changed', problems: [] },
+      })
+      renderTab()
+      await userEvent.click(await screen.findByRole('button', { name: 'Edit parameter browser' }))
+      const dv = screen.getByLabelText('Default value')
+      await userEvent.clear(dv)
+      await userEvent.type(dv, 'chrome')
+      await userEvent.click(screen.getByRole('button', { name: 'Save parameter' }))
+
+      expect((await screen.findByRole('alert')).textContent).toMatch(/Someone else changed this parameter/)
+      await waitFor(() => expect(reads(calls)).toHaveLength(2))
+      expect((screen.getByLabelText('Default value') as HTMLInputElement).value).toBe('chrome')
+    })
+
+    it('Cancel closes the editor without writing', async () => {
+      const calls = stubWrites()
+      renderTab()
+      await userEvent.click(await screen.findByRole('button', { name: 'Edit parameter browser' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+      expect(screen.queryByRole('form', { name: 'Edit parameter browser' })).toBeNull()
+      expect(calls.some((c) => c.init?.method === 'PUT')).toBe(false)
+    })
   })
 })

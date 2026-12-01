@@ -77,6 +77,13 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   `Project.writable`; stopped runs offer Resume/Clean up, never Retry. Live in Firefox: 56/56 at 149 rows/min,
   REPLAY cleanup to baseline. 1336 BFF + 193 SPA tests. **NEXT (replan order): P2 remainder → P3 → P4b → P5 → P6;
   REQ_TARGET still deferred; deployment D2–D4 open.** Still UNVERIFIED: does deleting a test leave a `test-config-coverage` residue.
+  ✅ **P2: a test parameter is editable in place (2026-12-01)** — `PUT /api/records/tests/{t}/parameters/{p}`
+  (`ParameterService.update`): plain text in like the add route, only changed fields sent, raw values as the
+  stale-write baseline, ownership checked (a parameter of another test → 400). SPA: ✎ per row on the
+  Parameters tab opens the same form prefilled (memo shown as text). Live (sandbox test 21, params 38/39):
+  rename + `a<b & c` stored escaped; **an empty string clears a memo** (reads back `[]`); case-insensitive
+  rename onto a sibling → REJECTED, nothing changed; stale → 409. 1341 BFF + 199 SPA tests. P2 left:
+  filter persistence #154–158, bulk update #106, RBT #17–19.
   Live generator tests: `./mvnw test -Pcontract -Dtest=GeneratorRunContractTest
   -Daltalm.generator.manifestDir=<dir off OneDrive>`, BFF stopped.
   **User decisions (2026-11-30), binding for S5+:** (1) execute is **ON** on the office server — dev/test

@@ -14,8 +14,10 @@ import static org.assertj.core.api.Assertions.entry;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 /** What {@link ParameterService} sends to create a test parameter, and what it refuses. */
 class ParameterServiceTest {
@@ -86,6 +88,61 @@ class ParameterServiceTest {
                 .hasMessageContaining("test id");
         assertThatThrownBy(() -> service.create(PROJECT, null, "p", null, null))
                 .isInstanceOf(IllegalArgumentException.class);
+        verifyNoInteractions(records);
+    }
+
+    // --- editing in place --------------------------------------------------------------------
+
+    @Test
+    @DisplayName("an edit sends only the fields given, as plain text made HTML, with the caller's baseline")
+    void editSendsOnlyGivenFields() {
+        when(records.currentValue(PROJECT, "test-parameters", "11", "parent-id")).thenReturn(List.of("22"));
+        Map<String, List<String>> baseline = Map.of("default-value", List.of("<html><body>old</body></html>"));
+
+        service.update(PROJECT, "22", "11", null, null, " a<b ", baseline);
+
+        var fields = fieldsCaptor();
+        verify(records).update(eq(PROJECT), eq("test-parameters"), eq("11"), fields.capture(), eq(baseline));
+        assertThat(fields.getValue()).containsExactly(entry("default-value", List.of("a&lt;b")));
+    }
+
+    @Test
+    @DisplayName("a rename is trimmed; a blank description or default value clears it")
+    void renameAndClear() {
+        when(records.currentValue(PROJECT, "test-parameters", "11", "parent-id")).thenReturn(List.of("22"));
+
+        service.update(PROJECT, "22", "11", "  browser2 ", "", "  ", null);
+
+        var fields = fieldsCaptor();
+        verify(records).update(eq(PROJECT), eq("test-parameters"), eq("11"), fields.capture(), any());
+        assertThat(fields.getValue()).containsExactly(
+                entry("name", List.of("browser2")),
+                entry("description", List.of("")),
+                entry("default-value", List.of("")));
+    }
+
+    @Test
+    @DisplayName("refuses editing a parameter through a test it does not belong to, and writes nothing")
+    void refusesForeignParameter() {
+        when(records.currentValue(PROJECT, "test-parameters", "11", "parent-id")).thenReturn(List.of("99"));
+
+        assertThatThrownBy(() -> service.update(PROJECT, "22", "11", "x", null, null, null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("does not belong to test 22");
+        verify(records, never()).update(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("refuses a blank name, an empty edit, and non-id ids before reading anything")
+    void refusesBadEdits() {
+        assertThatThrownBy(() -> service.update(PROJECT, "22", "11", "  ", null, null, null))
+                .hasMessageContaining("cannot be blank");
+        assertThatThrownBy(() -> service.update(PROJECT, "22", "11", null, null, null, null))
+                .hasMessageContaining("nothing to change");
+        assertThatThrownBy(() -> service.update(PROJECT, "22", "11]}", "x", null, null, null))
+                .hasMessageContaining("parameter id");
+        assertThatThrownBy(() -> service.update(PROJECT, "x", "11", "x", null, null, null))
+                .hasMessageContaining("test id");
         verifyNoInteractions(records);
     }
 }

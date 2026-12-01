@@ -174,7 +174,7 @@ finding in the project surfaced by product code under test rather than a hand-wr
   **bounded retry on 5xx reads** — separate from the 5xx-on-*write* verify-by-query rule (**Q46**).
 
 🟡 **P2 IN PROGRESS — the write core, the CRUD endpoints and the validation layer are in and
-verified live (2026-08-19). **1336 BFF tests + 193 SPA tests green** as of 2026-12-01 (P4a complete) (`-Pcontract` not re-run since 2026-08-21, when it was 438). **CRUD is
+verified live (2026-08-19). **1341 BFF tests + 199 SPA tests green** as of 2026-12-01 (P4a complete; test parameters editable in place) (`-Pcontract` not re-run since 2026-08-21, when it was 438). **CRUD is
 complete in the SPA (2026-08-20)** — read, create, edit, comment, delete — and the whole path is
 verified end to end against the live sandbox (probe 32), in the SPA's own request shapes.**
 `AlmWriteClient` is the single write path; `ApiIsReadOnlyTest` asserts writes *route through it*
@@ -322,7 +322,9 @@ limit is Alt-ALM's own; ALM's is UNVERIFIED above 10.5 MB.
 ⚠️ A **duplicate name is a 500 that commits nothing** (case-insensitive), so `AlmKnownRefusals` maps
 it to `REJECTED`: the first, evidence-gated exception to "5xx → UNKNOWN" — add an entry only with a
 probe that re-read the collection. ⚠️ ALM **allows deleting a parameter a step still uses** (200) and
-turns the step's `<<<token>>>` into plain text; the UI warns via `ref-count`.
+turns the step's `<<<token>>>` into plain text; the UI warns via `ref-count`. **Editable in place since
+2026-12-01** (`PUT /api/records/tests/{t}/parameters/{p}`, plain text like the add route; a rename carries
+the steps' tokens with it, probe 41). An empty string **clears** a memo field (live, 2026-12-01).
 
 🟢 **P1 IS FEATURE-COMPLETE (2026-08-18).** Grid (metadata-driven
 columns, sort, filter, paging, **group-by with real counts**), folder tree, detail pane with a

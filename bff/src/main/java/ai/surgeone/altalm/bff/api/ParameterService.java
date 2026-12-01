@@ -8,11 +8,12 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Adding a parameter to a test — the one write on the Parameters tab that is not an ordinary row.
+ * Adding and editing a test's parameters — the writes on the Parameters tab that are not ordinary rows.
  *
- * <p>Editing and deleting a parameter are plain {@code PUT}/{@code DELETE} on
- * {@code test-parameters/{id}} and go through {@link RecordService} like any other row. Creating one
- * needs a body the SPA should not have to know how to build, which is what this class is for.
+ * <p>Deleting a parameter is a plain {@code DELETE} on {@code test-parameters/{id}} through
+ * {@link RecordService} like any other row. Creating and editing one take <em>plain text</em> for two
+ * memo fields, which needs a body the SPA should not have to know how to build — that is what this
+ * class is for.
  *
  * <h2>What ALM needs, from probes 9 and 41</h2>
  *
@@ -72,6 +73,72 @@ public class ParameterService {
         identity.put("parent-id", testId);
         identity.put("name", trimmed);
         return records.create(project, "test-parameters", fields, identity);
+    }
+
+    /**
+     * Edits one parameter in place: any of its name, description and default value.
+     *
+     * <p>Plain text in, exactly like {@link #create}. That symmetry is the reason this is not the
+     * generic {@code PUT test-parameters/{id}}: the two memo fields would otherwise need the SPA to
+     * build HTML, and a value of {@code a<b} typed into one route would be stored differently from the
+     * same value typed into the other.
+     *
+     * <p>What probe 41 established for these writes:
+     * <ul>
+     *   <li>A <strong>rename carries the design steps with it</strong> — {@code <<<old>>>} becomes
+     *       {@code <<<new>>>} in the step text — so a parameter that steps use may be renamed.
+     *   <li>⚠️ A rename onto a name the test already has (case-insensitively) is the same 500 as a
+     *       duplicate create, and changes nothing. {@code AlmKnownRefusals} reports it as
+     *       {@code REJECTED}.
+     *   <li>{@code order} is deliberately not editable: ALM does not renumber the siblings.
+     * </ul>
+     *
+     * @param name           null leaves it unchanged; blank is refused (ALM requires one)
+     * @param description    null leaves it unchanged; blank clears it
+     * @param defaultValue   null leaves it unchanged; blank clears it
+     * @param expectedValues the row's values as the caller displayed them, for the stale-write check
+     *                       — compared against ALM's stored form, so they are the raw values read,
+     *                       not the plain text shown
+     */
+    public WriteDto.WriteResponse update(AlmProjectRef project, String testId, String parameterId,
+                                         String name, String description, String defaultValue,
+                                         Map<String, List<String>> expectedValues) {
+        if (testId == null || !testId.matches("\\d+")) {
+            throw new IllegalArgumentException("a test id is required, got '" + testId + "'");
+        }
+        if (parameterId == null || !parameterId.matches("\\d+")) {
+            throw new IllegalArgumentException("a parameter id is required, got '" + parameterId + "'");
+        }
+
+        Map<String, List<String>> fields = new LinkedHashMap<>();
+        if (name != null) {
+            String trimmed = name.strip();
+            if (trimmed.isEmpty()) {
+                throw new IllegalArgumentException("a parameter name cannot be blank");
+            }
+            fields.put("name", List.of(trimmed));
+        }
+        putEdit(fields, "description", description);
+        putEdit(fields, "default-value", defaultValue);
+        if (fields.isEmpty()) {
+            throw new IllegalArgumentException("nothing to change");
+        }
+
+        // The route names the test, so the write must not reach a parameter of a different one: a
+        // stale tab, or a hand-built URL, would otherwise edit a stranger's row and report success.
+        List<String> owner = records.currentValue(project, "test-parameters", parameterId, "parent-id");
+        if (!owner.contains(testId)) {
+            throw new IllegalArgumentException(
+                    "parameter " + parameterId + " does not belong to test " + testId);
+        }
+        return records.update(project, "test-parameters", parameterId, fields, expectedValues);
+    }
+
+    /** An edited memo: blank clears the field, anything else is plain text made HTML. */
+    private static void putEdit(Map<String, List<String>> fields, String field, String text) {
+        if (text != null) {
+            fields.put(field, List.of(text.isBlank() ? "" : asHtml(text.strip())));
+        }
     }
 
     private static void putText(Map<String, List<String>> fields, String field, String text) {

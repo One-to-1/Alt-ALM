@@ -2708,3 +2708,19 @@ Marionette, in a new tab. Attributed by an ALM-direct `probe_state.snapshot` tak
 
 Fixed during the check: a sweep with nothing left still offered "Delete 0 rows"; it now says there is
 nothing left to delete.
+
+## P2 parameter edit through the running BFF (2026-12-01)
+
+`scratchpad p2/param_edit_live.py` + Firefox, sandbox only (no `project` parameter, so every call resolved
+to the sandbox). Test 21; parameters 38 (`ALTALM-P2E-130922-a`) and 39 (`…-b`) created through the add
+route and **kept**.
+
+| step | answer |
+|---|---|
+| rename + `default-value` `a<b & c`, raw values as baseline | **200** COMMITTED; name changed, value stored as `a&lt;b &amp; c` (unwrapped, as probe 41 saw) |
+| `description` sent as `""` | **200**; reads back as **no value** (`[]`) — an empty string clears a memo. Previously UNVERIFIED |
+| rename 39 onto 38's name, lower-cased | **400** REJECTED `Duplicate Test Parameter: '…'` (the known refusal applies to updates too); 39 unchanged |
+| baseline that does not match | **409** from the stale-write guard, nothing sent to ALM |
+| route naming a different test | **400** `parameter 39 does not belong to test …`, nothing sent |
+| Firefox: ✎ on 39, type a default and a description, Save | form closes, the tab re-reads and shows both; the editor prefilled 38's stored `a&lt;b &amp; c` as `a<b & c` |
+

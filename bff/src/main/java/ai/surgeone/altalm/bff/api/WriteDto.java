@@ -79,6 +79,18 @@ public final class WriteDto {
     public record ParameterRequest(String name, String description, String defaultValue) {
     }
 
+    /**
+     * An edit to a test parameter. Plain text, like {@link ParameterRequest}; a {@code null} member is
+     * left unchanged, and a blank description or default value clears it.
+     *
+     * @param expectedValues the row's values as read, keyed by field name, for the stale-write check.
+     *                       ⚠️ The <em>raw</em> values (a memo's stored HTML), not the plain text the
+     *                       form showed — they are compared with what ALM holds now
+     */
+    public record ParameterUpdateRequest(String name, String description, String defaultValue,
+                                         Map<String, Object> expectedValues) {
+    }
+
     public record Problem(String field, String code, String detail) {
 
         static Problem of(AlmWriteValidator.Problem p) {

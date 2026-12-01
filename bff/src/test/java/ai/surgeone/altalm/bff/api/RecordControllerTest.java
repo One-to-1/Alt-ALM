@@ -111,6 +111,20 @@ class RecordControllerTest {
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.detail").value("Duplicate Test Parameter: 'browser'"));
         }
+
+        @Test
+        @DisplayName("editing one passes plain text and the raw baseline through, 200 on commit")
+        void edit() throws Exception {
+            when(parameters.update(any(), eq("22"), eq("31"), eq("browser2"), eq(null), eq(""),
+                    eq(Map.of("name", List.of("browser"))))).thenReturn(committed("31"));
+
+            mvc.perform(put("/api/records/tests/22/parameters/31")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"name\":\"browser2\",\"defaultValue\":\"\","
+                                    + "\"expectedValues\":{\"name\":\"browser\"}}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.outcome").value("COMMITTED"));
+        }
     }
 
     private static WriteDto.WriteResponse committed(String id) {

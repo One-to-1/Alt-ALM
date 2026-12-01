@@ -201,8 +201,8 @@ public class RecordController {
      * Adds a parameter to a test. 201 on a committed write.
      *
      * <p>A route of its own because the create body is ALM knowledge the SPA should not hold — see
-     * {@link ParameterService}. Editing and removing one are {@link #update}/{@link #delete} on
-     * {@code test-parameters}, like any row with an id.
+     * {@link ParameterService}. Editing one is {@link #editParameter}; removing one is
+     * {@link #delete} on {@code test-parameters}, like any row with an id.
      *
      * <p>⚠️ A duplicate name — case-insensitively — is a 400 {@code REJECTED} carrying ALM's message,
      * not a 502: probe 41 showed ALM's 500 for it stores nothing.
@@ -217,6 +217,26 @@ public class RecordController {
         WriteDto.WriteResponse response = parameters.create(resolve(project), id, request.name(),
                 request.description(), request.defaultValue());
         return respond(response, HttpStatus.CREATED);
+    }
+
+    /**
+     * Edits a test's parameter in place — name, description, default value. 200 on a committed write.
+     *
+     * <p>Plain text, like {@link #addParameter}; see {@link ParameterService#update}. A rename onto a
+     * name the test already has is a 400 {@code REJECTED} (probe 41: ALM's 500 changes nothing).
+     */
+    @PutMapping("/tests/{testId}/parameters/{parameterId}")
+    public ResponseEntity<WriteDto.WriteResponse> editParameter(@PathVariable String testId,
+                                                                @PathVariable String parameterId,
+                                                                @RequestParam(required = false) String project,
+                                                                @RequestBody WriteDto.ParameterUpdateRequest request) {
+        if (request == null) {
+            throw new IllegalArgumentException("a parameter edit is required");
+        }
+        WriteDto.WriteResponse response = parameters.update(resolve(project), testId, parameterId,
+                request.name(), request.description(), request.defaultValue(),
+                fieldsOf(request.expectedValues()));
+        return respond(response, HttpStatus.OK);
     }
 
     /** Removes one attachment from this record, by the attachment's id. */
