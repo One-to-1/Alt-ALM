@@ -2750,3 +2750,24 @@ route and **kept**.
   different thing and stays UNVERIFIED.) A cross-filter UI must offer **only `Unique: true` aliases**, and the
   BFF should refuse a non-unique one rather than let the read path retry a 5xx that will never succeed.
 
+## Probe 46 - which "unique" aliases ALM actually accepts (#155 SPA), read-only (2026-12-01)
+
+Through the running BFF (`/api/cross-filters/{c}` then `/api/grid/{c}?filter=<alias>.id:>0`, pageSize 1), **GETs
+only**, sandbox. Relation metadata marks far more aliases `Unique` than a user should be offered: requirements alone
+listed **33**, including one spelled **`-`** (far end `comment`), attachments, comments, and the link tables
+themselves (`requirement-coverage`, `defect-link`, `req-trace`, `bpm-link`, `requirement-target-*`, `assets-relation`).
+After keeping only plain-word aliases whose far end is a module entity, every remaining alias of eight modules
+(requirements, tests, defects, test-sets, test-instances, runs, releases, release-cycles) was tried once:
+
+- **Accepted (HTTP 200) - all but two.** Counts are the sparse sandbox's (e.g. requirements `depends-on-requirement`
+  9, `has-dependent-requirement` 11, `test` 1, `defect` 2; tests `test-folder` 3; releases `release-folder` 9). A 0 is
+  an empty answer, not a failure.
+- ⚠️ **`contains-requirement` and `contained-in-requirement` on requirements: HTTP 5xx** (502 from the BFF = ALM 5xx).
+  Both come from `requirementToRequirementContainment` - a type **containing itself** (the requirement tree). The
+  only other containment offered, `test-folder` from a test, is accepted. So `GridService.crossFilters` drops an
+  entity's self-containment aliases; the cause on ALM's side is UNVERIFIED.
+- `connected-to-X` duplicates alias `X` (probe 45 a1/a2), so the picker offers only `X`.
+- End to end in Firefox: Related test > Test ID `>0` -> 1 row; with Exclude -> 169; 1 + 169 = all 170 requirements.
+- Correctness against ground truth is still only probe 45's (test/requirement/defect). The other aliases are
+  "accepted", not "proven to mean what their name says".
+

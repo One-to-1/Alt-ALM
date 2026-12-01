@@ -766,6 +766,24 @@ export function fetchLists(project: string): Promise<Record<string, LookupList>>
   return apiGet<Record<string, LookupList>>(`/api/lists?project=${encodeURIComponent(project)}`)
 }
 
+/**
+ * A related record the grid can be filtered by (#155): `<alias>.<field>` names a field of the record at
+ * the other end. Only aliases ALM marks unique are listed, since it answers an ambiguous one with a 500.
+ */
+export interface CrossFilter {
+  alias: string
+  /** The relation's own label; may be blank. */
+  label: string
+  targetEntity: string
+  columns: GridColumn[]
+}
+
+/** The related records this collection's grid can be filtered by. Metadata only — reads no records. */
+export function fetchCrossFilters(project: string, collection: string): Promise<CrossFilter[]> {
+  const params = new URLSearchParams({ project })
+  return apiGet<CrossFilter[]>(`/api/cross-filters/${encodeURIComponent(collection)}?${params.toString()}`)
+}
+
 /** Server-side group-by counts for one field. */
 export function fetchGroups(
   project: string,

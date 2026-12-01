@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import type { GridColumn } from '../api/client.ts'
+import type { CrossFilter, GridColumn } from '../api/client.ts'
+import { fetchCrossFilters } from '../api/client.ts'
 import { Close, FilterIcon } from '../shell/icons.tsx'
 import type { GridView } from './viewState.ts'
 import { forbiddenCharIn, parseView, serializeView } from './viewState.ts'
@@ -11,6 +12,22 @@ interface Props {
   columns: GridColumn[]
   view: GridView
   onChange: (next: GridView) => void
+  /** The project, for the "Related" fields (#155). Without it only this entity's own fields are offered. */
+  project?: string | null
+}
+
+/** The suffix that turns one alias's conditions into an exclusion (api-ref 4.2, probe 45 d). */
+const EXCLUDE = 'inclusive-filter'
+
+/** `alias.field` → [alias, field]; null for an own field. */
+function splitKey(key: string): [string, string] | null {
+  const dot = key.indexOf('.')
+  return dot < 0 ? null : [key.slice(0, dot), key.slice(dot + 1)]
+}
+
+/** How a related record is named in the picker: the far end's entity, and the alias when it differs. */
+function relatedName(r: CrossFilter): string {
+  return r.alias === r.targetEntity ? `Related ${r.targetEntity}` : `Related ${r.targetEntity} (${r.alias})`
 }
 
 /**
@@ -23,8 +40,13 @@ interface Props {
  *
  * Memo fields are not offered: they are HTML documents, and an equality test against one matches
  * nothing a user would type.
+ *
+ * "Related" fields (#155) filter by a linked record — requirements by a covering test's name, say —
+ * as `<alias>.<field>`. Every condition on one alias describes the SAME linked record, and "Exclude"
+ * inverts that alias as a whole: records with no such link (probe 45 d). The aliases are loaded on
+ * first open, per project; failing to load them leaves the own fields working.
  */
-export function FilterPanel({ collection, columns, view, onChange }: Props) {
+export function FilterPanel({ collection, columns, view, onChange, project }: Props) {
   const ids = useId()
   const [open, setOpen] = useState(false)
   const [field, setField] = useState('')
@@ -35,6 +57,29 @@ export function FilterPanel({ collection, columns, view, onChange }: Props) {
   /** The copied text, shown when the clipboard refused it. */
   const [copyFallback, setCopyFallback] = useState<string | null>(null)
   const ref = useRef<HTMLDivElement>(null)
+  const [exclude, setExclude] = useState(false)
+  /** The loaded aliases, tagged with the project+collection they were loaded for. */
+  const [related, setRelated] = useState<{ key: string; list: CrossFilter[] | null } | null>(null)
+  const relatedKey = `${project ?? ''}|${collection}`
+  const relatedLoaded = related?.key === relatedKey
+
+  useEffect(() => {
+    if (!open || !project || relatedLoaded) return
+    let live = true
+    fetchCrossFilters(project, collection).then(
+      (list) => {
+        if (live) setRelated({ key: relatedKey, list })
+      },
+      () => {
+        if (live) setRelated({ key: relatedKey, list: null })
+      },
+    )
+    return () => {
+      live = false
+    }
+  }, [open, project, collection, relatedKey, relatedLoaded])
+
+  const aliases = useMemo(() => (relatedLoaded && related?.list ? related.list : []), [related, relatedLoaded])
 
   // Close on outside click / Escape, as the column picker does.
   useEffect(() => {
@@ -60,14 +105,28 @@ export function FilterPanel({ collection, columns, view, onChange }: Props) {
         .sort((a, b) => (a.label || a.name).localeCompare(b.label || b.name)),
     [columns],
   )
-  const labelOf = (name: string) => columns.find((c) => c.name === name)?.label || name
+  const labelOf = (name: string) => {
+    const split = splitKey(name)
+    if (!split) return columns.find((c) => c.name === name)?.label || name
+    const [alias, f] = split
+    const r = aliases.find((a) => a.alias === alias)
+    const who = r ? relatedName(r) : `Related ${alias}`
+    if (f === EXCLUDE) return `${who}: exclude`
+    return `${who} › ${r?.columns.find((c) => c.name === f)?.label || f}`
+  }
   const active = Object.entries(view.filters)
   const bad = forbiddenCharIn(value)
   const canAdd = field !== '' && value.trim() !== '' && !bad
+  const fieldAlias = splitKey(field)?.[0] ?? null
 
   function add() {
     if (!canAdd) return
-    onChange({ ...view, filters: { ...view.filters, [field]: value.trim() } })
+    const filters = { ...view.filters, [field]: value.trim() }
+    if (fieldAlias) {
+      if (exclude) filters[`${fieldAlias}.${EXCLUDE}`] = 'false'
+      else delete filters[`${fieldAlias}.${EXCLUDE}`]
+    }
+    onChange({ ...view, filters })
     setValue('')
     setNote(null)
   }
@@ -75,6 +134,11 @@ export function FilterPanel({ collection, columns, view, onChange }: Props) {
   function remove(name: string) {
     const rest = { ...view.filters }
     delete rest[name]
+    // An exclusion with no condition left on its alias would ask ALM a question nobody posed.
+    const alias = splitKey(name)?.[0]
+    if (alias && !Object.keys(rest).some((k) => k.startsWith(`${alias}.`) && k !== `${alias}.${EXCLUDE}`)) {
+      delete rest[`${alias}.${EXCLUDE}`]
+    }
     onChange({ ...view, filters: rest })
   }
 
@@ -94,7 +158,11 @@ export function FilterPanel({ collection, columns, view, onChange }: Props) {
   }
 
   function applyPaste() {
-    const result = parseView(pasteText, collection, columns.map((c) => c.name))
+    const known = [
+      ...columns.map((c) => c.name),
+      ...aliases.flatMap((a) => [`${a.alias}.${EXCLUDE}`, ...a.columns.map((c) => `${a.alias}.${c.name}`)]),
+    ]
+    const result = parseView(pasteText, collection, known)
     if (!result.ok) {
       setNote({ tone: 'error', text: result.reason })
       return
@@ -137,7 +205,7 @@ export function FilterPanel({ collection, columns, view, onChange }: Props) {
                   <span className="filterpanel-field" title={name}>
                     {labelOf(name)}
                   </span>
-                  <code className="filterpanel-value">{v}</code>
+                  <code className="filterpanel-value">{splitKey(name)?.[1] === EXCLUDE ? 'no such link' : v}</code>
                   <button
                     type="button"
                     className="filterpanel-remove"
@@ -162,12 +230,41 @@ export function FilterPanel({ collection, columns, view, onChange }: Props) {
             <label className="sr-only" htmlFor={`${ids}-field`}>
               Field
             </label>
-            <select id={`${ids}-field`} value={field} onChange={(e) => setField(e.target.value)}>
+            <select id={`${ids}-field`} value={field} onChange={(e) => {
+                const next = e.target.value
+                setField(next)
+                // The checkbox shows whether this alias is already excluded; adding keeps it in step.
+                const alias = splitKey(next)?.[0]
+                setExclude(alias ? view.filters[`${alias}.${EXCLUDE}`] === 'false' : false)
+              }}
+            >
               <option value="">Field…</option>
-              {filterable.map((c) => (
-                <option key={c.name} value={c.name}>
-                  {c.label || c.name}
-                </option>
+              {aliases.length === 0 ? (
+                filterable.map((c) => (
+                  <option key={c.name} value={c.name}>
+                    {c.label || c.name}
+                  </option>
+                ))
+              ) : (
+                <optgroup label="This record">
+                  {filterable.map((c) => (
+                    <option key={c.name} value={c.name}>
+                      {c.label || c.name}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {aliases.map((a) => (
+                <optgroup key={a.alias} label={relatedName(a)}>
+                  {a.columns
+                    .filter((c) => c.type !== 'MEMO')
+                    .sort((x, y) => (x.label || x.name).localeCompare(y.label || y.name))
+                    .map((c) => (
+                      <option key={c.name} value={`${a.alias}.${c.name}`}>
+                        {c.label || c.name}
+                      </option>
+                    ))}
+                </optgroup>
               ))}
             </select>
             <label className="sr-only" htmlFor={`${ids}-value`}>
@@ -184,6 +281,19 @@ export function FilterPanel({ collection, columns, view, onChange }: Props) {
               Add
             </button>
           </form>
+          {fieldAlias && (
+            <label className="filterpanel-exclude">
+              <input type="checkbox" checked={exclude} onChange={(e) => setExclude(e.target.checked)} />
+              <span>
+                Exclude — show records with no linked{' '}
+                {aliases.find((a) => a.alias === fieldAlias)?.targetEntity ?? fieldAlias} matching the{' '}
+                {fieldAlias} conditions
+              </span>
+            </label>
+          )}
+          {relatedLoaded && related?.list === null && (
+            <p className="filterpanel-note">Related fields could not be loaded; this record’s own fields still work.</p>
+          )}
           {bad && (
             <p className="filterpanel-note filterpanel-note-error">
               ALM’s query language has no way to search for “{bad}”.

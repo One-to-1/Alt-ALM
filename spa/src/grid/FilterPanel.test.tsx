@@ -15,10 +15,19 @@ const col = (name: string, label: string, type: FieldType = 'STRING'): GridColum
 const COLUMNS = [col('id', 'Defect ID', 'NUMBER'), col('status', 'Status', 'LOOKUP_LIST'), col('description', 'Description', 'MEMO')]
 
 /** The panel with a real parent holding the view, so changes render; every change is recorded. */
-function Host({ initial = EMPTY_VIEW, changes }: { initial?: GridView; changes: GridView[] }) {
+function Host({
+  initial = EMPTY_VIEW,
+  changes,
+  project,
+}: {
+  initial?: GridView
+  changes: GridView[]
+  project?: string
+}) {
   const [view, setView] = useState(initial)
   return (
     <FilterPanel
+      project={project}
       collection="defects"
       columns={COLUMNS}
       view={view}
@@ -123,5 +132,94 @@ describe('FilterPanel', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Apply' }))
     expect(screen.getByRole('alert').textContent).toMatch(/for tests, not defects/)
     expect(changes).toHaveLength(0)
+  })
+})
+
+describe('FilterPanel related fields (#155)', () => {
+  const RELATED = [
+    {
+      alias: 'test',
+      label: 'Requirement to covering Tests',
+      targetEntity: 'test',
+      columns: [col('name', 'Test Name'), col('description', 'Description', 'MEMO')],
+    },
+  ]
+
+  function serveRelated(ok = true) {
+    const urls: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        urls.push(url)
+        return ok
+          ? { ok: true, status: 200, json: async () => RELATED }
+          : { ok: false, status: 500, json: async () => ({}) }
+      }),
+    )
+    return urls
+  }
+
+  it('offers the far end fields (no memo) under their own group, loaded for this project', async () => {
+    const urls = serveRelated()
+    render(<Host changes={[]} project="D/P" />)
+    await openPanel()
+    await screen.findByRole('option', { name: 'Test Name' })
+    expect(urls[0]).toBe('/api/cross-filters/defects?project=D%2FP')
+    const group = screen.getByRole('group', { name: 'Related test' })
+    expect([...group.querySelectorAll('option')].map((o) => o.value)).toEqual(['test.name'])
+  })
+
+  it('adds a related condition, with Exclude as the alias-wide inclusive-filter', async () => {
+    serveRelated()
+    const changes: GridView[] = []
+    render(<Host changes={changes} project="D/P" />)
+    await openPanel()
+    await screen.findByRole('option', { name: 'Test Name' })
+    await userEvent.selectOptions(screen.getByLabelText('Field'), 'test.name')
+    await userEvent.type(screen.getByLabelText('Value'), 'Login*')
+    await userEvent.click(screen.getByRole('checkbox', { name: /Exclude/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+
+    expect(changes.at(-1)?.filters).toEqual({ 'test.name': 'Login*', 'test.inclusive-filter': 'false' })
+    const list = screen.getByRole('list', { name: 'Active filters' }).textContent
+    expect(list).toContain('Related test › Test Name')
+    expect(list).toContain('no such link')
+  })
+
+  it('removing the last condition on an alias also drops its exclusion', async () => {
+    serveRelated()
+    const changes: GridView[] = []
+    const initial = { filters: { 'test.name': 'A*', 'test.inclusive-filter': 'false', id: '3' }, sort: 'id', desc: false }
+    render(<Host initial={initial} changes={changes} project="D/P" />)
+    await openPanel()
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove the Related test › Test Name filter' }))
+    expect(changes.at(-1)?.filters).toEqual({ id: '3' })
+  })
+
+  it('a paste keeps related conditions this project has', async () => {
+    serveRelated()
+    const changes: GridView[] = []
+    render(<Host changes={changes} project="D/P" />)
+    await openPanel()
+    await screen.findByRole('option', { name: 'Test Name' })
+    await userEvent.click(screen.getByRole('button', { name: 'Paste settings…' }))
+    const text = serializeView('defects', {
+      filters: { 'test.name': 'A*', 'test.inclusive-filter': 'false', 'run.name': 'x' },
+      sort: 'id',
+      desc: false,
+    })
+    fireEvent.change(screen.getByLabelText('Paste copied filter settings'), { target: { value: text } })
+    await userEvent.click(screen.getByRole('button', { name: 'Apply' }))
+    expect(changes.at(-1)?.filters).toEqual({ 'test.name': 'A*', 'test.inclusive-filter': 'false' })
+    expect(screen.getByRole('status').textContent).toContain('run.name')
+  })
+
+  it('when the related list cannot load, says so and the own fields still work', async () => {
+    serveRelated(false)
+    render(<Host changes={[]} project="D/P" />)
+    await openPanel()
+    await screen.findByText(/Related fields could not be loaded/)
+    const options = [...(screen.getByLabelText('Field') as HTMLSelectElement).options].map((o) => o.value)
+    expect(options).toEqual(['', 'id', 'status'])
   })
 })

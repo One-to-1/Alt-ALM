@@ -113,6 +113,13 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   `test.nope:1` → 400, exclusion → 169 (all minus 1, root included). **Left for #155: the SPA** — a "Related"
   section in `FilterPanel` (needs an endpoint or tab metadata listing each relation's unique aliases + target
   entity, and the target's columns for the field picker). 1344 BFF tests.
+  ✅ **#155 SPA half done (2026-12-01)**: `GET /api/cross-filters/{c}` (`GridService.crossFilters`) lists each
+  offered alias with its far entity's columns - unique, single-target, plain-word, far end a module entity, no
+  `connected-to-X` twin of `X`, no self-containment (probe 46: the requirement tree 5xx's). `FilterPanel` takes the
+  project, loads the list on first open, shows "Related <entity> (alias)" option groups, and an Exclude checkbox
+  that sets `<alias>.inclusive-filter:false` (dropped with the alias's last condition). Live in Firefox: 1 covered
+  + 169 excluded = 170. 1345 BFF + 228 SPA tests. **P2 left: RBT #17-19, multi-level group #157.**
+  BFF launch for live checks: `./mvnw -q spring-boot:run "-Dspring-boot.run.arguments=--spring.config.additional-location=file:../Secrets/local.properties"`.
   Live generator tests: `./mvnw test -Pcontract -Dtest=GeneratorRunContractTest
   -Daltalm.generator.manifestDir=<dir off OneDrive>`, BFF stopped.
   **User decisions (2026-11-30), binding for S5+:** (1) execute is **ON** on the office server — dev/test
