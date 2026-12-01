@@ -1,6 +1,7 @@
 package ai.surgeone.altalm.bff.alm.read;
 
 import ai.surgeone.altalm.bff.alm.session.AlmCredentials;
+import ai.surgeone.altalm.bff.alm.session.AlmDeadSession;
 import ai.surgeone.altalm.bff.alm.session.AlmSession;
 import ai.surgeone.altalm.bff.alm.session.AlmSessionPool;
 import org.springframework.http.HttpHeaders;
@@ -135,6 +136,7 @@ public final class AlmAttachmentClient {
 
         return retry.call(() -> {
             AlmSession session = borrow();
+            boolean dead = false;
             try {
                 ResponseEntity<byte[]> response = http.get()
                         .uri(AlmEntityClient.almUri(url))
@@ -145,6 +147,16 @@ public final class AlmAttachmentClient {
                         .toEntity(byte[].class);
 
                 int status = response.getStatusCode().value();
+                if (status == 401 || status == 403) {
+                    // The body is the file's bytes on success; on a refusal it is ALM's error text.
+                    String text = response.getBody() == null ? ""
+                            : new String(response.getBody(), StandardCharsets.UTF_8);
+                    if (AlmDeadSession.answered(status, text)) {
+                        dead = true;
+                        pool.drop(session);
+                        throw new AlmReadRetry.StaleSession(status);
+                    }
+                }
                 if (status >= 500) {
                     throw new AlmReadRetry.Transient5xx(status);
                 }
@@ -157,7 +169,9 @@ public final class AlmAttachmentClient {
                         mediaTypeOf(response.getHeaders()),
                         fileNameOf(response.getHeaders()));
             } finally {
-                pool.release(session);
+                if (!dead) {
+                    pool.release(session);
+                }
             }
         });
     }
@@ -173,6 +187,7 @@ public final class AlmAttachmentClient {
 
     private String getJson(String url) {
         AlmSession session = borrow();
+        boolean dead = false;
         try {
             ResponseEntity<String> response = http.get()
                     .uri(AlmEntityClient.almUri(url))
@@ -183,6 +198,11 @@ public final class AlmAttachmentClient {
                     .toEntity(String.class);
 
             int status = response.getStatusCode().value();
+            if (AlmDeadSession.answered(status, response.getBody())) {
+                dead = true;
+                pool.drop(session);
+                throw new AlmReadRetry.StaleSession(status);
+            }
             if (status >= 500) {
                 throw new AlmReadRetry.Transient5xx(status);
             }
@@ -192,7 +212,9 @@ public final class AlmAttachmentClient {
             }
             return response.getBody();
         } finally {
-            pool.release(session);
+            if (!dead) {
+                pool.release(session);
+            }
         }
     }
 

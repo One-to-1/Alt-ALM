@@ -2796,3 +2796,20 @@ After keeping only plain-word aliases whose far end is a module entity, every re
 - Through the BFF afterwards: all **21** groups of `status,type-id,req-priority` drilled to exactly their size;
   four levels and a repeated field are refused with 400 before ALM is asked.
 
+## Observation - a pooled session went dead as 403 "Token invalid" (2026-12-01, live, not a probe)
+
+After the BFF had sat idle for a few hours (its Maven launcher was killed under memory pressure; the JVM kept
+serving), the requirements grid failed with `ALM rejected the read (HTTP 403): {"Id":"qccore.general-error",
+"Title":"Token invalid! Please re-authenticate."}`. Four back-to-back reads alternated **400 / 200 / 400 / 200**:
+of the pool's two sessions one was dead and one was not, and every read path **released** a session whatever ALM
+answered, so the dead one went straight back to the next caller. The keepalive sweep did not catch it.
+
+- Not a 401: **ALM reports an invalidated token as a 403**, which elsewhere means *permission* (BPT components,
+  probe 11). `AlmDeadSession` therefore treats 401, and 403 only with that title, as a dead session.
+- Fix: every client drops (never releases, never logs out - probe 13) a dead session; reads then ask again on a
+  fresh one (`AlmReadRetry.StaleSession`; the metadata client retries once itself); writes report REJECTED and are
+  never retried. A BFF restart cleared the state at the time.
+- UNVERIFIED: why the token died (idle length, a server-side invalidation, or the suspended process missing its
+  keepalive), and whether the keepalive's `GET site-session` would have reported it. Reproducing it on demand
+  would mean waiting the idle period out.
+

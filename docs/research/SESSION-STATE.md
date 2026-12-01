@@ -129,6 +129,10 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   filter. `/api/groups/{c}/a,b,c` (<=3, distinct, known) returns nested buckets with `drill` (value, or `""`);
   `GroupBar` has "then by" selects and a chip row per level from ONE request; App holds `groupFields`/`groupValues`.
   Live via the BFF: 21/21 groups drill to exactly their size. **P2 left: RBT #17-19 only.**
+  ✅ **Dead pooled sessions are dropped (2026-12-01)**: ALM answered an idle-killed session with **403 "Token
+  invalid! Please re-authenticate."**, and reads released it, so the grid failed on alternate requests.
+  `AlmDeadSession` (401, or 403 with that title) -> drop, re-read on a fresh session; writes drop, never retry.
+  See the live-probe-log observation of the same date.
   BFF launch for live checks: `./mvnw -q spring-boot:run "-Dspring-boot.run.arguments=--spring.config.additional-location=file:../Secrets/local.properties"`.
   Live generator tests: `./mvnw test -Pcontract -Dtest=GeneratorRunContractTest
   -Daltalm.generator.manifestDir=<dir off OneDrive>`, BFF stopped.

@@ -2,11 +2,13 @@ package ai.surgeone.altalm.bff.alm.metadata;
 
 import ai.surgeone.altalm.bff.alm.read.AlmProjectRef;
 import ai.surgeone.altalm.bff.alm.session.AlmCredentials;
+import ai.surgeone.altalm.bff.alm.session.AlmDeadSession;
 import ai.surgeone.altalm.bff.alm.session.AlmSession;
 import ai.surgeone.altalm.bff.alm.session.AlmSessionPool;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
 
 import java.net.URI;
 import java.net.URLEncoder;
@@ -128,24 +130,40 @@ public final class AlmMetadataClient {
 
     /** One authenticated GET, borrowing and releasing a pooled session. */
     private String getPath(String path) {
-        AlmSession session;
-        try {
-            session = pool.borrow(borrowTimeout);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("interrupted while waiting for an ALM session", e);
-        }
-        try {
-            return http.get()
-                    // URI, not the String overload: that one treats braces as URI variables, and ALM
-                    // query syntax is made of braces. Harmless here, a trap the moment this is copied.
-                    .uri(URI.create(path))
-                    .header(HttpHeaders.COOKIE, session.cookieHeader())
-                    .accept(MediaType.APPLICATION_JSON)
-                    .retrieve()
-                    .body(String.class);
-        } finally {
-            pool.release(session);
+        // A dead session (AlmDeadSession) is dropped and the read asked once more on a fresh one:
+        // released, it would go to the next caller and fail them too (2026-12-01).
+        for (int attempt = 1; ; attempt++) {
+            AlmSession session;
+            try {
+                session = pool.borrow(borrowTimeout);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("interrupted while waiting for an ALM session", e);
+            }
+            boolean dead = false;
+            try {
+                return http.get()
+                        // URI, not the String overload: that one treats braces as URI variables, and ALM
+                        // query syntax is made of braces. Harmless here, a trap the moment this is copied.
+                        .uri(URI.create(path))
+                        .header(HttpHeaders.COOKIE, session.cookieHeader())
+                        .accept(MediaType.APPLICATION_JSON)
+                        .retrieve()
+                        .body(String.class);
+            } catch (RestClientResponseException e) {
+                if (!AlmDeadSession.answered(e.getStatusCode().value(), e.getResponseBodyAsString())) {
+                    throw e;
+                }
+                dead = true;
+                pool.drop(session);
+                if (attempt >= 2) {
+                    throw e;
+                }
+            } finally {
+                if (!dead) {
+                    pool.release(session);
+                }
+            }
         }
     }
 }

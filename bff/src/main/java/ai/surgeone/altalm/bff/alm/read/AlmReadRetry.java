@@ -59,6 +59,17 @@ public final class AlmReadRetry {
         }
     }
 
+    /**
+     * The session that sent this read is dead ({@code AlmDeadSession}): the caller has already DROPPED
+     * it, so the next attempt borrows a fresh one. Retried exactly like a 5xx — a read is side-effect
+     * free — and for the same reason never reused by a write.
+     */
+    public static class StaleSession extends Transient5xx {
+        public StaleSession(int status) {
+            super(status);
+        }
+    }
+
     private final int maxAttempts;
     private final Duration backoff;
     private final Sleeper sleeper;

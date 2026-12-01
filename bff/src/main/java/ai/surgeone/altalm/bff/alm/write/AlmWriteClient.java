@@ -3,6 +3,7 @@ package ai.surgeone.altalm.bff.alm.write;
 import ai.surgeone.altalm.bff.alm.read.AlmAccessPolicy;
 import ai.surgeone.altalm.bff.alm.read.AlmProjectRef;
 import ai.surgeone.altalm.bff.alm.session.AlmCredentials;
+import ai.surgeone.altalm.bff.alm.session.AlmDeadSession;
 import ai.surgeone.altalm.bff.alm.session.AlmSession;
 import ai.surgeone.altalm.bff.alm.session.AlmSessionPool;
 import org.springframework.http.HttpHeaders;
@@ -313,11 +314,11 @@ public final class AlmWriteClient {
             }
 
             int status = response.getStatusCode().value();
-            if (status == 401) {
+            if (AlmDeadSession.answered(status, response.getBody())) {
                 // The session is dead (or was refused) — returning it to the pool would hand the
-                // next caller the same 401. Dropped without logout: logout ends the shared
-                // authentication, every pooled session with it (probe 13). Nothing is retried; a
-                // 401 is REJECTED and the caller decides.
+                // next caller the same 401 (or 403 "Token invalid", AlmDeadSession). Dropped without
+                // logout: logout ends the shared authentication, every pooled session with it (probe
+                // 13). Nothing is retried; the refusal is REJECTED and the caller decides.
                 dropSession(session);
                 session = null;
             }
