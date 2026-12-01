@@ -174,7 +174,7 @@ finding in the project surfaced by product code under test rather than a hand-wr
   **bounded retry on 5xx reads** — separate from the 5xx-on-*write* verify-by-query rule (**Q46**).
 
 🟡 **P2 IN PROGRESS — the write core, the CRUD endpoints and the validation layer are in and
-verified live (2026-08-19). **1347 BFF tests + 236 SPA tests green** as of 2026-12-01 (P4a complete; test parameters editable in place; grid field filters + saved views; bulk update as a per-row loop; filter by a related record, #155; infotips; multi-level group-by, #157) (`-Pcontract` not re-run since 2026-08-21, when it was 438). **CRUD is
+verified live (2026-08-19). **1363 BFF tests + 236 SPA tests green** as of 2026-12-01 (P4a complete; test parameters editable in place; grid field filters + saved views; bulk update as a per-row loop; filter by a related record, #155; infotips; multi-level group-by, #157) (`-Pcontract` not re-run since 2026-08-21, when it was 438). **CRUD is
 complete in the SPA (2026-08-20)** — read, create, edit, comment, delete — and the whole path is
 verified end to end against the live sandbox (probe 32), in the SPA's own request shapes.**
 `AlmWriteClient` is the single write path; `ApiIsReadOnlyTest` asserts writes *route through it*
@@ -386,6 +386,11 @@ it. **The `ALTALM-*` prefix sweep is not redundancy; it is the only cleanup that
 files and skips recompiling, so a source with a compile error can run as a class that throws
 `Unresolved compilation problem` — and `mvnw test-compile` reports BUILD SUCCESS. Read test failures for
 that string; `touch` the source to force Maven to recompile it.
+
+⚠️ **RBT hours fields are Integer** (probe 48): `rbt-testing-hours`, `rbt-custom-testing-hours`,
+`rbt-rnd-estim-effort-hours` refuse a decimal with a clean 400 — the first evidence on Number integer-ness. Every
+`rbt-*` field takes a write despite metadata, and **ALM recomputes risk server-side**; only testing level/hours need
+Analyze (`RbtService`, over a per-project policy file the OTA export writes — `alt-alm.rbt.policy-dir`).
 
 ⚠️ **An idle-killed ALM session answers 403 "Token invalid! Please re-authenticate.", not 401** (2026-12-01).
 `AlmDeadSession` is the one test for a dead session; every client that borrows from the pool must drop such a

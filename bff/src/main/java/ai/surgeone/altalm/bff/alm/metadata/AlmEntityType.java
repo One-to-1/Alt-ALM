@@ -30,10 +30,24 @@ import java.util.Optional;
  *                          because a per-project customization this parser has not seen is exactly
  *                          where a wrong default would hide
  */
-public record AlmEntityType(String id, String name, Optional<Boolean> hasDirectCoverage) {
+public record AlmEntityType(String id, String name, Optional<Boolean> hasDirectCoverage,
+                            String riskAnalysisType) {
+
+    /** {@code risk-analysis-type} 2: an analysis requirement — Folder and Group in the sandbox (#18). */
+    public static final String RISK_ANALYSIS = "2";
+    /** {@code risk-analysis-type} 1: an assessment requirement — Functional, Business, Testing, … (#17). */
+    public static final String RISK_ASSESSMENT = "1";
 
     public AlmEntityType {
         hasDirectCoverage = Objects.requireNonNullElse(hasDirectCoverage, Optional.empty());
+        // ALM's own per-type flag (customization/entities/requirement/types). "" when absent: an
+        // unknown type is neither kind, rather than a guess in either direction.
+        riskAnalysisType = riskAnalysisType == null ? "" : riskAnalysisType;
+    }
+
+    /** A subtype read before the RBT flag was parsed. */
+    public AlmEntityType(String id, String name, Optional<Boolean> hasDirectCoverage) {
+        this(id, name, hasDirectCoverage, "");
     }
 
     /**

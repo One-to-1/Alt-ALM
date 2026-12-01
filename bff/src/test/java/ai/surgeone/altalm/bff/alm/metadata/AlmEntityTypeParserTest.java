@@ -46,6 +46,18 @@ class AlmEntityTypeParserTest {
     }
 
     @Test
+    @DisplayName("risk-analysis-type: Folder and Group are analysis (2), the record types assessment (1), Undefined 0")
+    void riskAnalysisTypeMatchesTheFixture() throws IOException {
+        Map<String, AlmEntityType> types = requirementTypes();
+        assertThat(types.get("1").riskAnalysisType()).isEqualTo(AlmEntityType.RISK_ANALYSIS);
+        assertThat(types.get("2").riskAnalysisType()).isEqualTo(AlmEntityType.RISK_ANALYSIS);
+        for (String id : List.of("3", "4", "5", "6", "66")) {
+            assertThat(types.get(id).riskAnalysisType()).as(id).isEqualTo(AlmEntityType.RISK_ASSESSMENT);
+        }
+        assertThat(types.get("0").riskAnalysisType()).isEqualTo("0");
+    }
+
+    @Test
     @DisplayName("id and name still parse alongside the flag")
     void idAndNameUnchanged() throws IOException {
         AlmEntityType folder = requirementTypes().get("1");
