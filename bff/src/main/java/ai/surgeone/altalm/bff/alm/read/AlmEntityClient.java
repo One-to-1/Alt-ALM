@@ -1,6 +1,7 @@
 package ai.surgeone.altalm.bff.alm.read;
 
 import ai.surgeone.altalm.bff.alm.session.AlmCredentials;
+import ai.surgeone.altalm.bff.alm.session.AlmDeadSession;
 import ai.surgeone.altalm.bff.alm.session.AlmSession;
 import ai.surgeone.altalm.bff.alm.session.AlmSessionPool;
 import org.springframework.http.HttpHeaders;
@@ -202,6 +203,7 @@ public final class AlmEntityClient {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("interrupted while waiting for an ALM session", e);
         }
+        boolean dead = false;
         try {
             ResponseEntity<String> response = http.get()
                     .uri(almUri(url))
@@ -214,6 +216,14 @@ public final class AlmEntityClient {
                     .toEntity(String.class);
 
             int status = response.getStatusCode().value();
+            if (AlmDeadSession.answered(status, response.getBody())) {
+                // Dropped, never released: released, it would go straight to the next caller, and the
+                // grid failed on every other request (2026-12-01). AlmReadRetry asks again with a
+                // fresh session.
+                dead = true;
+                pool.drop(session);
+                throw new AlmReadRetry.StaleSession(status);
+            }
             if (status >= 500) {
                 throw new AlmReadRetry.Transient5xx(status);
             }
@@ -225,7 +235,9 @@ public final class AlmEntityClient {
             }
             return response.getBody();
         } finally {
-            pool.release(session);
+            if (!dead) {
+                pool.release(session);
+            }
         }
     }
 

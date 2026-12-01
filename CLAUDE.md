@@ -387,6 +387,10 @@ files and skips recompiling, so a source with a compile error can run as a class
 `Unresolved compilation problem` — and `mvnw test-compile` reports BUILD SUCCESS. Read test failures for
 that string; `touch` the source to force Maven to recompile it.
 
+⚠️ **An idle-killed ALM session answers 403 "Token invalid! Please re-authenticate.", not 401** (2026-12-01).
+`AlmDeadSession` is the one test for a dead session; every client that borrows from the pool must drop such a
+session, never release it — released, it went to the next caller and the grid failed on every other request.
+
 ⚠️ **`spring-boot:run` forks a child JVM.** Kill the **port holder**, not the Maven parent, or the
 old build keeps serving :8080 and answering health checks while the new one fails to bind.
 
