@@ -15,7 +15,8 @@ and anything marked as a probe to run is UNVERIFIED until that probe runs.
 | S3 GeneratorWriter, manifest, executor, first sandbox run | ✅ two live runs, 11/11 rows each, 117–135 rows/min; coverage answered 201 (not the 5xx probes 38/39 saw) |
 | S4 cleanup (manifest replay + run-scoped sweep) | ✅ both live: replay removed run fc9bab (11/11), sweep removed 65416a without its manifest (11/11), 0 refused. Added: containers holding a non-run record are kept; coverage FK OR-lists are a 500, so the sweep queries one requirement at a time |
 | S5 HTTP API (config, preview, async run, status, resume, cleanup) | ✅ live through the running BFF: two previews agree apart from the run id; stale digest 400, second start 409; run 01bde0 RUNNING→FINISHED 11/11 at 130 rows/min; cleanup REPLAY 11/11, sandbox back to baseline; all 8 non-sandbox projects 403 NOT_ALLOWLISTED (dev box allowlists `@sandbox`). Added: `@enrolled` allowlist entry, allow-non-sandbox default true, cleanup execute needs `previewedDigest`, seed travels as a string |
-| S6–S8 | not started |
+| S6 breadth A (release branch, requirement trees, req-traces, milestones) | 🟡 probe 43/43b (4ee47a2) + code b3a79e6, 1100 BFF tests; live run + replay cleanup pending. Deviations: releases always inside a planned release folder (`releasesPerFolder`, a release at the root is UNVERIFIED); `REQ_TARGET` (target-rel/target-rcyc PUT) **deferred** to a later slice; a missing trace shape is an `unverified` note + preview problem, not a refusal; wire counts are boxed so pre-S6 clients still work |
+| S7–S8 | not started |
 
 Deviations found while building S2: test subtypes exist (18 — probe 42; the plan assumed they might be
 empty), `ResolvedRun` also carries `dateAnchor` and `problems`, `ProjectContext` carries `unverified`,
