@@ -76,6 +76,22 @@ class AlmRelationParserTest {
     }
 
     @Test
+    @DisplayName("only Unique target aliases are kept — the ones a cross-filter may use (probe 45)")
+    void uniqueAliasesAreRead() throws IOException {
+        assumeThat(Files.exists(fixture("requirement"))).isTrue();
+        List<AlmRelation> relations = AlmRelationParser.parseRelations(
+                Files.readString(fixture("requirement")));
+
+        AlmRelation coverage = relations.stream()
+                .filter(r -> "requirementToTestConnection".equals(r.name()))
+                .findFirst().orElseThrow();
+        assertThat(coverage.uniqueAliases()).containsExactlyInAnyOrder("test", "connected-to-test");
+        // `requirement` is listed on requirement->requirement relations but marked non-unique: probe 45
+        // saw it refused as ambiguous, so it must never be offered.
+        assertThat(relations.stream().flatMap(r -> r.uniqueAliases().stream())).doesNotContain("requirement");
+    }
+
+    @Test
     @DisplayName("the association entity is read from AssociationStorage, and is the collection to query")
     void associationEntityIsExtracted() throws IOException {
         assumeThat(Files.exists(fixture("requirement"))).isTrue();

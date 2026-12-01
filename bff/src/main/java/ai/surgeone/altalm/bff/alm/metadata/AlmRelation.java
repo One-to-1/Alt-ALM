@@ -57,6 +57,10 @@ package ai.surgeone.altalm.bff.alm.metadata;
  *                      Defects" row must expose so clicking it can open that defect. Present only on
  *                      the association form ({@code AssociationTargetIdColumn}); see
  *                      {@link #navigable()}.
+ * @param uniqueAliases the relation's {@code TargetAliases} marked {@code Unique: true} — the names a
+ *                      cross-filter may use ({@code requirements?query={test.id[7]}}). ⚠️ Only these:
+ *                      probe 45 found a non-unique alias is a 500 "Illegal alias ... ambiguous". Empty
+ *                      when the document names none.
  */
 public record AlmRelation(
         String name,
@@ -69,7 +73,16 @@ public record AlmRelation(
         String filterIdField,
         String filterTypeField,
         String filterTypeValue,
-        String targetIdField) {
+        String targetIdField,
+        java.util.List<String> uniqueAliases) {
+
+    /** A relation read without its aliases — every use before cross-filters (probe 45). */
+    public AlmRelation(String name, String label, String sourceEntity, String targetEntity, String type,
+                       String associationEntity, boolean mirrored, String filterIdField,
+                       String filterTypeField, String filterTypeValue, String targetIdField) {
+        this(name, label, sourceEntity, targetEntity, type, associationEntity, mirrored, filterIdField,
+                filterTypeField, filterTypeValue, targetIdField, java.util.List.of());
+    }
 
     /** ALM's relation-type strings that this codebase reasons about by name. */
     public static final String TYPE_ATTACHMENT = "attachment";
@@ -85,6 +98,7 @@ public record AlmRelation(
         filterTypeField = filterTypeField == null ? "" : filterTypeField;
         filterTypeValue = filterTypeValue == null ? "" : filterTypeValue;
         targetIdField = targetIdField == null ? "" : targetIdField;
+        uniqueAliases = uniqueAliases == null ? java.util.List.of() : java.util.List.copyOf(uniqueAliases);
         if (filterTypeField.isBlank() != filterTypeValue.isBlank()) {
             throw new IllegalArgumentException(
                     "relation '" + name + "' has a half-built discriminator (field='"

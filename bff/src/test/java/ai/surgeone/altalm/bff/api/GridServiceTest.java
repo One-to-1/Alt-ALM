@@ -200,6 +200,64 @@ class GridServiceTest {
         assertThat(captured.get().toQueryString()).contains("query={status[Passed]}");
     }
 
+    // --- cross-filters (#155, probe 45) --------------------------------------------------------
+
+    private static ai.surgeone.altalm.bff.alm.metadata.AlmRelation relation(String target, List<String> aliases) {
+        return new ai.surgeone.altalm.bff.alm.metadata.AlmRelation("requirementTo" + target, "", "requirement",
+                target, "connection", "", false, "requirement-id", "", "", "", aliases);
+    }
+
+    private AtomicReference<AlmQuery> crossFilterRig() {
+        when(metadata.fields(any(), eq("requirement"))).thenReturn(List.of(field("id", AlmFieldType.NUMBER)));
+        when(metadata.fields(any(), eq("test"))).thenReturn(List.of(field("id", AlmFieldType.NUMBER),
+                field("name", AlmFieldType.STRING)));
+        when(metadata.relations(any(), eq("requirement"))).thenReturn(List.of(
+                relation("test", List.of("test", "connected-to-test")),
+                // `requirement` is NOT unique on a requirement (probe 45 f): never accepted.
+                relation("requirement", List.of("contains-requirement"))));
+        AtomicReference<AlmQuery> captured = new AtomicReference<>();
+        when(entities.page(any(), any(), any())).thenAnswer(inv -> {
+            captured.set(inv.getArgument(2));
+            return page(0);
+        });
+        return captured;
+    }
+
+    @Test
+    @DisplayName("a cross-filter on a unique alias's far-end field is passed to ALM, with exclusion")
+    void crossFilterIsApplied() {
+        var captured = crossFilterRig();
+
+        service.grid(READONLY, "requirements", 50, 1, null, false, new java.util.LinkedHashMap<>(java.util.Map.of(
+                "test.name", "ALTALM*")));
+        assertThat(captured.get().toQueryString()).contains("query={test.name[ALTALM*]}");
+
+        var both = new java.util.LinkedHashMap<String, String>();
+        both.put("test.id", "33");
+        both.put("test.inclusive-filter", "false");
+        service.grid(READONLY, "requirements", 50, 1, null, false, both);
+        assertThat(captured.get().toQueryString())
+                .contains("query={test.id[33];test.inclusive-filter[false]}");
+    }
+
+    @Test
+    @DisplayName("⚠️ a non-unique or unknown alias, or an unknown far-end field, is refused before ALM can 500")
+    void badCrossFiltersAreRefused() {
+        crossFilterRig();
+
+        assertThatThrownBy(() -> service.grid(READONLY, "requirements", 50, 1, null, false,
+                java.util.Map.of("requirement.id", "5")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("not a cross-filter alias");
+        assertThatThrownBy(() -> service.grid(READONLY, "requirements", 50, 1, null, false,
+                java.util.Map.of("test.no-such", "5")))
+                .hasMessageContaining("unknown field 'no-such' on test");
+        assertThatThrownBy(() -> service.grid(READONLY, "requirements", 50, 1, null, false,
+                java.util.Map.of("test.inclusive-filter", "true")))
+                .hasMessageContaining("only takes 'false'");
+        verify(entities, never()).page(any(), any(), any());
+    }
+
     @Test
     @DisplayName("detail returns empty for an id that does not exist rather than an empty grid")
     void detailIsEmptyWhenMissing() {

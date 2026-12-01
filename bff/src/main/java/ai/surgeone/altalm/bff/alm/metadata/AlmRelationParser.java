@@ -102,9 +102,24 @@ public final class AlmRelationParser {
                     typeField,
                     typeValue,
                     // Only the association form knows the far end; a plain reference names one column.
-                    association.path("AssociationTargetIdColumn").asString("")));
+                    association.path("AssociationTargetIdColumn").asString(""),
+                    uniqueAliasesOf(r.path("TargetAliases"))));
         }
         return List.copyOf(out);
+    }
+
+    /** The aliases a cross-filter may use: {@code Unique: true} only (probe 45 — an ambiguous one is a 500). */
+    private static List<String> uniqueAliasesOf(JsonNode aliases) {
+        List<String> out = new ArrayList<>();
+        if (aliases.isArray()) {
+            for (JsonNode a : aliases) {
+                String name = a.path("Name").asString("");
+                if (!name.isBlank() && a.path("Unique").asBoolean(false)) {
+                    out.add(name);
+                }
+            }
+        }
+        return out;
     }
 
 }

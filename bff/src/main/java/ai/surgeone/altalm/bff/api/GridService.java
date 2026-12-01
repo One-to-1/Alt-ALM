@@ -1,6 +1,7 @@
 package ai.surgeone.altalm.bff.api;
 
 import ai.surgeone.altalm.bff.alm.metadata.AlmMetadataCatalog;
+import ai.surgeone.altalm.bff.alm.metadata.AlmRelation;
 import ai.surgeone.altalm.bff.alm.metadata.FieldDescriptor;
 import ai.surgeone.altalm.bff.alm.read.AlmAccessPolicy;
 import ai.surgeone.altalm.bff.alm.read.AlmEntityClient;
@@ -76,7 +77,11 @@ public class GridService {
             // separator (probe 17), and rejecting it here names the actual problem.
             var known = fields.stream().map(FieldDescriptor::name).collect(java.util.stream.Collectors.toSet());
             for (var entry : filters.entrySet()) {
-                if (!known.contains(entry.getKey())) {
+                int dot = entry.getKey().indexOf('.');
+                if (dot > 0) {
+                    checkCrossFilter(project, collection, entry.getKey().substring(0, dot),
+                            entry.getKey().substring(dot + 1), entry.getValue());
+                } else if (!known.contains(entry.getKey())) {
                     throw new IllegalArgumentException(
                             "unknown filter field '" + entry.getKey() + "' for " + collection
                                     + " in this project — field sets are per-project customization, "
@@ -328,6 +333,50 @@ public class GridService {
      * the number".
      */
     private static final int CHOICE_CAP = 200;
+
+    /**
+     * A cross-filter clause, {@code <alias>.<field>[value]} (#155): filters this collection by a related
+     * record's field — {@code requirements} by {@code test.id}, say.
+     *
+     * <p>Probe 45 verified the grammar against link-table ground truth. What is checked here, and why:
+     * <ul>
+     *   <li>the alias must be a {@code Unique: true} target alias of one of this entity's relations —
+     *       a non-unique one is an HTTP 500 "Illegal alias ... ambiguous", which the read path would
+     *       otherwise retry as if it were transient;
+     *   <li>the field must exist on the relation's target entity in THIS project (same reason as an
+     *       own-field filter: an unknown one is a 404 indistinguishable from a malformed query);
+     *   <li>{@code <alias>.inclusive-filter} is ALM's exclusion switch, not a field: only {@code false}
+     *       means anything (probe 45 d: it returns exactly the rows the alias's other clauses exclude).
+     * </ul>
+     */
+    private void checkCrossFilter(AlmProjectRef project, String collection, String alias, String field,
+                                  String value) {
+        String entity = entityOf(collection);
+        List<AlmRelation> matching = metadata.relations(project, entity).stream()
+                .filter(r -> r.uniqueAliases().contains(alias))
+                .toList();
+        if (matching.isEmpty()) {
+            throw new IllegalArgumentException("'" + alias + "' is not a cross-filter alias of " + entity
+                    + " in this project — only an alias the relation metadata marks unique is accepted, "
+                    + "because ALM refuses an ambiguous one");
+        }
+        if (matching.stream().map(AlmRelation::targetEntity).distinct().count() > 1) {
+            throw new IllegalArgumentException("'" + alias + "' names more than one related entity of "
+                    + entity + "; it cannot be used as a cross-filter");
+        }
+        if ("inclusive-filter".equals(field)) {
+            if (!"false".equals(value)) {
+                throw new IllegalArgumentException(alias + ".inclusive-filter only takes 'false' (exclusion)");
+            }
+            return;
+        }
+        String target = matching.getFirst().targetEntity();
+        boolean known = metadata.fields(project, target).stream().anyMatch(f -> f.name().equals(field));
+        if (!known) {
+            throw new IllegalArgumentException("unknown field '" + field + "' on " + target
+                    + " (the far end of '" + alias + "') in this project");
+        }
+    }
 
     private static String entityOf(String collection) {
         return AlmCollections.entityOf(collection);

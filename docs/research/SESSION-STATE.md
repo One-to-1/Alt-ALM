@@ -103,7 +103,14 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   ⚠️ Tests 21/22 now hold `estimate-devtime` 5 and 7 (sandbox; kept). 1341 BFF + 223 SPA tests.
   **P2 left: RBT #17–19 (needs the one-time OTA matrix read), cross filter #155, multi-level group #157.**
   Probe 45 (GET-only) settled #155's grammar: unique `TargetAliases` work both ways, with wildcards and
-  `inclusive-filter[false]`; an ambiguous alias is a loud 500. #155 is now a UI + BFF-validation build, not research.
+  `inclusive-filter[false]`; an ambiguous alias is a loud 500.
+  ✅ **#155 BFF half done (2026-12-01)**: `AlmRelation.uniqueAliases` (parsed from `TargetAliases`,
+  `Unique: true` only); `/api/grid/{c}?filter=<alias>.<field>:<value>` validated in `GridService.checkCrossFilter`
+  (unique alias of this entity, field on the far entity, `<alias>.inclusive-filter` only `false`), refused with a
+  400 before ALM can 500. Live via the BFF: `test.id:33` → 1, `test.name:ALTALM*` → 1, `requirement.id:5` → 400,
+  `test.nope:1` → 400, exclusion → 169 (all minus 1, root included). **Left for #155: the SPA** — a "Related"
+  section in `FilterPanel` (needs an endpoint or tab metadata listing each relation's unique aliases + target
+  entity, and the target's columns for the field picker). 1344 BFF tests.
   Live generator tests: `./mvnw test -Pcontract -Dtest=GeneratorRunContractTest
   -Daltalm.generator.manifestDir=<dir off OneDrive>`, BFF stopped.
   **User decisions (2026-11-30), binding for S5+:** (1) execute is **ON** on the office server — dev/test
