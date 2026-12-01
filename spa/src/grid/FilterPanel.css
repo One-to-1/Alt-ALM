@@ -1,0 +1,152 @@
+/* The grid's field filters. Same shell as the column picker beside it, so the two read as a pair. */
+
+.filterpanel {
+  position: relative;
+}
+
+.filterpanel-count {
+  min-width: 1.4em;
+  padding: 0 4px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-bg);
+  color: var(--text-h);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.filterpanel-panel {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-start: calc(100% + 4px);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 340px;
+  max-width: calc(100vw - 32px);
+  padding: var(--space-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+  font-size: var(--text-sm);
+}
+
+.filterpanel-empty {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.filterpanel-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.filterpanel-item {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 3px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-alt);
+}
+
+.filterpanel-field {
+  overflow: hidden;
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filterpanel-value {
+  overflow: hidden;
+  color: var(--text-h);
+  font: var(--text-xs) / 1.6 var(--mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filterpanel-remove {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.filterpanel-remove:hover {
+  border-color: var(--border-strong);
+  color: var(--text-h);
+}
+
+.filterpanel-remove:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.filterpanel-add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 6px;
+}
+
+.filterpanel-add select,
+.filterpanel-add input,
+.filterpanel-paste textarea {
+  min-width: 0;
+  height: 26px;
+  padding-inline: var(--space-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-h);
+  font: var(--text-sm) / 1 var(--sans);
+}
+
+.filterpanel-add input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.filterpanel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border);
+}
+
+.filterpanel-paste {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--text);
+}
+
+.filterpanel-paste textarea {
+  height: auto;
+  padding-block: 4px;
+  font: var(--text-xs) / 1.4 var(--mono);
+  resize: vertical;
+}
+
+.filterpanel-paste .btn {
+  align-self: flex-end;
+}
+
+.filterpanel-note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+
+.filterpanel-note-error {
+  color: var(--danger);
+}

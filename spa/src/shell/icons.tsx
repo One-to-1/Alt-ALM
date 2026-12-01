@@ -156,6 +156,15 @@ export function Columns(props: IconProps) {
   )
 }
 
+/** A funnel: the grid's field filters. */
+export function FilterIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M2.75 3.25h10.5L9.25 8.25v4l-2.5 1v-5z" />
+    </Svg>
+  )
+}
+
 export function Close(props: IconProps) {
   return (
     <Svg {...props}>

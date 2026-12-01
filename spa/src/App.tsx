@@ -3,6 +3,9 @@ import type { GridColumn, Project, TreeNode, TreeRow, LinkTarget } from './api/c
 import { ApiError, fetchProjects, fetchTreePath } from './api/client.ts'
 import { DataGrid } from './grid/DataGrid.tsx'
 import { ColumnPicker } from './grid/ColumnPicker.tsx'
+import { FilterPanel } from './grid/FilterPanel.tsx'
+import type { GridView as SavedView } from './grid/viewState.ts'
+import { readView, writeView } from './grid/viewState.ts'
 import { GroupBar } from './grid/GroupBar.tsx'
 import { TreeGrid } from './tree/TreeGrid.tsx'
 import { DetailPane } from './detail/DetailPane.tsx'
@@ -423,6 +426,28 @@ function App() {
   const treeCollection = TREE_FOR[collection]
   const columnsKey = `columns.${selectedProjectKey ?? ''}.${collection}`
 
+  /**
+   * The grid's field filters and sort, saved per project and module (#154–156, #158).
+   *
+   * Re-read DURING render when the project or module changes (React's derived-state pattern), not in
+   * an effect: an effect would let the grid fetch once with the previous module's filters — a 400 for
+   * any field the new entity lacks — before the right ones arrived.
+   */
+  const viewKey = `${selectedProjectKey ?? ''}|${collection}`
+  const [gridView, setGridView] = useState<SavedView>(() => readView(selectedProjectKey, collection))
+  const [gridViewFor, setGridViewFor] = useState(viewKey)
+  if (gridViewFor !== viewKey) {
+    setGridViewFor(viewKey)
+    setGridView(readView(selectedProjectKey, collection))
+  }
+  const changeGridView = useCallback(
+    (next: SavedView) => {
+      setGridView(next)
+      writeView(selectedProjectKey, collection, next)
+    },
+    [selectedProjectKey, collection],
+  )
+
   // A draft belongs to the collection and project it was typed against. Carrying it across would
   // post one entity's fields to another, which the BFF validator would refuse — after the user had
   // filled in a form for nothing.
@@ -431,7 +456,9 @@ function App() {
   }, [collection, selectedProjectKey])
 
   const filters = useMemo(() => {
-    const f: Record<string, string> = {}
+    // The saved field filters first, so everything below — folder, search, group, drill-in scope —
+    // narrows on top of them and a saved filter can never widen a scope.
+    const f: Record<string, string> = { ...gridView.filters }
     if (folder) f['parent-id'] = folder.id
     if (search.trim() !== '') f['name'] = search.trim()
     // Drilling into a group re-queries rather than filtering the loaded page: the grid holds one
@@ -445,7 +472,7 @@ function App() {
       f[scope.field] = scope.parentId
     }
     return f
-  }, [folder, search, groupField, groupValue, scope])
+  }, [gridView.filters, folder, search, groupField, groupValue, scope])
 
   const resolveColumns = useCallback(
     (available: GridColumn[]) => {
@@ -884,7 +911,13 @@ function App() {
               reloadToken={listReloadToken}
               selectedId={selectedRowId}
               onSelectRow={handleSelectRow}
-              onClearFilters={clearScope}
+              onClearFilters={() => {
+                clearScope()
+                if (Object.keys(gridView.filters).length > 0) changeGridView({ ...gridView, filters: {} })
+              }}
+              sort={gridView.sort}
+              desc={gridView.desc}
+              onSortChange={(sort, desc) => changeGridView({ ...gridView, sort, desc })}
               onColumnsLoaded={resolveColumns}
               visibleColumns={columns ?? undefined}
               renderToolbar={(available) => (
@@ -907,6 +940,12 @@ function App() {
                     )}
                   </span>
                   <div className="grid-toolbar-right">
+                    <FilterPanel
+                      collection={collection}
+                      columns={available}
+                      view={gridView}
+                      onChange={changeGridView}
+                    />
                     <ColumnPicker
                       columns={available}
                       visible={columns ?? defaultColumns(available)}

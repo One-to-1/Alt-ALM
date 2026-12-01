@@ -82,8 +82,18 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   stale-write baseline, ownership checked (a parameter of another test → 400). SPA: ✎ per row on the
   Parameters tab opens the same form prefilled (memo shown as text). Live (sandbox test 21, params 38/39):
   rename + `a<b & c` stored escaped; **an empty string clears a memo** (reads back `[]`); case-insensitive
-  rename onto a sibling → REJECTED, nothing changed; stale → 409. 1341 BFF + 199 SPA tests. P2 left:
-  filter persistence #154–158, bulk update #106, RBT #17–19.
+  rename onto a sibling → REJECTED, nothing changed; stale → 409. 1341 BFF + 199 SPA tests.
+  ✅ **P2: field filters, saved views, copy/paste settings (2026-12-01, #154/#156/#158)** — `grid/FilterPanel.tsx`
+  (Filter button beside Columns; one literal-or-`word*` condition per field, ANDed; memo fields not offered;
+  `; [ ] }` refused before a request) and `grid/viewState.ts` (filters + sort saved in localStorage per
+  project+module, `alt-alm.view.<project>.<module>`; read during render on a module switch so the grid never
+  fetches with the previous module's filters). `DataGrid` sort is now controllable (`sort/desc/onSortChange`).
+  Copy = tagged JSON `{altAlmView:1, module, filters, sort, desc}`; paste refuses another module and drops +
+  names fields this project lacks. ⚠️ The office server over plain http is not a secure context, so
+  `clipboard.writeText` will likely be refused there — the panel then shows the text to copy by hand.
+  Live in Firefox on the sandbox: `name` = `ALTALM-PROBE-202611*` → 1 row; name sort desc + filter survive
+  a reload; paste with an unknown field applied the rest. 1341 BFF + 214 SPA tests. P2 left: bulk update
+  #106, RBT #17–19, cross filter #155, multi-level group #157.
   Live generator tests: `./mvnw test -Pcontract -Dtest=GeneratorRunContractTest
   -Daltalm.generator.manifestDir=<dir off OneDrive>`, BFF stopped.
   **User decisions (2026-11-30), binding for S5+:** (1) execute is **ON** on the office server — dev/test

@@ -3,10 +3,10 @@ import type { GridColumn, GridResponse } from '../api/client.ts'
 import { ApiError, fetchGrid } from '../api/client.ts'
 import { SortAsc, SortDesc, SortNone } from '../shell/icons.tsx'
 import { renderCell } from './renderers.tsx'
+import { DEFAULT_SORT } from './viewState.ts'
 import './DataGrid.css'
 
 const PAGE_SIZE = 50
-const DEFAULT_SORT = 'id'
 
 interface DataGridProps {
   /** "<domain>/<project>" */
@@ -40,6 +40,13 @@ interface DataGridProps {
    * is least trustworthy.
    */
   reloadToken?: number
+  /**
+   * The sort, when the host owns it — so it can be saved with the view and restored (#156). Given
+   * `onSortChange`, the grid is controlled; without it, the grid keeps its own sort as before.
+   */
+  sort?: string
+  desc?: boolean
+  onSortChange?: (sort: string, desc: boolean) => void
 }
 
 type LoadStatus = 'loading' | 'ready' | 'error'
@@ -55,20 +62,27 @@ export function DataGrid({
   onColumnsLoaded,
   onClearFilters,
   reloadToken = 0,
+  sort: sortProp,
+  desc: descProp,
+  onSortChange,
 }: DataGridProps) {
   const [start, setStart] = useState(1)
-  const [sort, setSort] = useState(DEFAULT_SORT)
-  const [desc, setDesc] = useState(false)
+  const [ownSort, setOwnSort] = useState(DEFAULT_SORT)
+  const [ownDesc, setOwnDesc] = useState(false)
+  const controlled = onSortChange !== undefined
+  const sort = controlled ? (sortProp ?? DEFAULT_SORT) : ownSort
+  const desc = controlled ? (descProp ?? false) : ownDesc
   const [data, setData] = useState<GridResponse | null>(null)
   const [status, setStatus] = useState<LoadStatus>('loading')
   const [error, setError] = useState<ApiError | null>(null)
   const [retryToken, setRetryToken] = useState(0)
 
-  // Switching project or collection starts a fresh view: back to page 1, default sort.
+  // Switching project or collection starts a fresh view: back to page 1, and — unless the host owns
+  // the sort and has restored a saved one — the default sort.
   useEffect(() => {
     setStart(1)
-    setSort(DEFAULT_SORT)
-    setDesc(false)
+    setOwnSort(DEFAULT_SORT)
+    setOwnDesc(false)
     setData(null)
   }, [project, collection])
 
@@ -119,11 +133,12 @@ export function DataGrid({
 
   const handleSort = (columnName: string) => {
     setStart(1)
-    if (sort === columnName) {
-      setDesc((prev) => !prev)
+    const nextDesc = sort === columnName ? !desc : false
+    if (controlled) {
+      onSortChange(columnName, nextDesc)
     } else {
-      setSort(columnName)
-      setDesc(false)
+      setOwnSort(columnName)
+      setOwnDesc(nextDesc)
     }
   }
 
