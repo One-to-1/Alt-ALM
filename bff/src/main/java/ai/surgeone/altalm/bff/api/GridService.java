@@ -162,20 +162,57 @@ public class GridService {
      * the literal text "null" as a group heading is the obvious way to get that wrong.
      */
     public List<Map<String, Object>> groups(AlmProjectRef project, String collection, String field) {
+        // Up to three comma-separated fields, nested (#157, probe 47) — what ALM's own Group tab offers.
+        List<String> levels = java.util.Arrays.stream(field == null ? new String[0] : field.split(",", -1))
+                .map(String::trim)
+                .toList();
+        if (levels.isEmpty() || levels.size() > MAX_GROUP_LEVELS || levels.stream().anyMatch(String::isEmpty)) {
+            throw new IllegalArgumentException("group by one to " + MAX_GROUP_LEVELS
+                    + " comma-separated fields, got '" + field + "'");
+        }
+        if (levels.stream().distinct().count() != levels.size()) {
+            throw new IllegalArgumentException("a field can be grouped on only once: '" + field + "'");
+        }
         List<FieldDescriptor> fields = metadata.fields(project, entityOf(collection));
-        if (fields.stream().noneMatch(f -> f.name().equals(field))) {
-            throw new IllegalArgumentException(
-                    "unknown group-by field '" + field + "' for " + collection + " in this project");
+        for (String level : levels) {
+            if (fields.stream().noneMatch(f -> f.name().equals(level))) {
+                throw new IllegalArgumentException(
+                        "unknown group-by field '" + level + "' for " + collection + " in this project");
+            }
         }
 
-        return entities.groups(project, collection, field).stream()
-                .map(g -> Map.<String, Object>of(
-                        "value", g.value() == null ? "" : g.value(),
-                        "label", g.displayValue() != null ? g.displayValue()
-                                : (g.value() == null ? "(none)" : g.value()),
-                        // A real count, unlike TotalResults elsewhere in this API.
-                        "size", g.size(),
-                        "expression", g.expression() == null ? "" : g.expression()))
+        return toBuckets(entities.groups(project, collection, levels));
+    }
+
+    /** ALM's own Group tab nests three deep; probe 47 verified exactly three against ground truth. */
+    static final int MAX_GROUP_LEVELS = 3;
+
+    /**
+     * Groups as the SPA reads them, nested under {@code children}.
+     *
+     * <p>{@code drill} is the filter value that selects exactly one group's rows, verified per level
+     * against {@code size} (probe 47 g): the group's own value, or {@code ""} for an empty one. ⚠️ Not
+     * ALM's {@code Expression}: that comes back <em>already quoted</em> ({@code "No Run"}), which the
+     * query builder would quote again, and on a nested group with an empty value it is blank.
+     * ⚠️ {@code ""} is a real "is empty" test, not "anything": on {@code type-id}, which no
+     * requirement leaves empty, it matches 0 rows. Empty-value groups ALM labels {@code N/A} carry
+     * {@code N/A} as their value, and {@code status[N/A]} selects them (48 of 48).
+     */
+    private static List<Map<String, Object>> toBuckets(List<ai.surgeone.altalm.bff.alm.read.AlmGroup> groups) {
+        return groups.stream()
+                .map(g -> {
+                    String value = g.value() == null ? "" : g.value();
+                    Map<String, Object> bucket = new LinkedHashMap<>();
+                    bucket.put("value", value);
+                    bucket.put("label", g.displayValue() != null ? g.displayValue()
+                            : (value.isEmpty() ? "(none)" : value));
+                    // A real count, unlike TotalResults elsewhere in this API.
+                    bucket.put("size", g.size());
+                    bucket.put("expression", g.expression() == null ? "" : g.expression());
+                    bucket.put("drill", value.isEmpty() ? "\"\"" : value);
+                    bucket.put("children", toBuckets(g.subGroups() == null ? List.of() : g.subGroups()));
+                    return bucket;
+                })
                 .toList();
     }
 

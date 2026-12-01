@@ -263,6 +263,11 @@ alm-web: [{"name":"type-id","value":"1","expression":"1","referenceValue":"Folde
 Both carry `size` (group count) and `expression` (the filter expression that drills into the group),
 so **server-side group-by works on plain JSON** — the dialect is not needed for grouping.
 
+**Multi-level (probe 47):** `groups/a,b,c` (comma) nests `subLevel` three deep with exact counts at every level;
+`groups/a;b` answers 200 grouped by `a` only. `query=` narrows the counts. A nested empty group's `Expression` is
+blank, and a top-level empty one is labelled `N/A`; drill with the plain value, or `""` for empty (a verified
+is-empty test). `Expression` is pre-quoted for multi-word values.
+
 On a **plain collection read** it drops the `Fields`/`values` envelope entirely:
 
 ```

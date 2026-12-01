@@ -241,6 +241,53 @@ class GridServiceTest {
     }
 
     @Test
+    @DisplayName("#157: up to three fields group as a nest, each bucket carrying the value that drills into it")
+    void multiLevelGroupsNest() {
+        when(metadata.fields(any(), eq("requirement"))).thenReturn(List.of(field("status", AlmFieldType.LOOKUP_LIST),
+                field("type-id", AlmFieldType.REFERENCE), field("req-priority", AlmFieldType.LOOKUP_LIST)));
+        var leafEmpty = new ai.surgeone.altalm.bff.alm.read.AlmGroup("req-priority", "", null, "", 19, List.of());
+        var typed = new ai.surgeone.altalm.bff.alm.read.AlmGroup("type-id", "3", "Functional", "3", 38, List.of(leafEmpty));
+        var top = new ai.surgeone.altalm.bff.alm.read.AlmGroup("status", "Not Covered", null, "\"Not Covered\"", 121,
+                List.of(typed));
+        when(entities.groups(any(), eq("requirements"), eq(List.of("status", "type-id", "req-priority"))))
+                .thenReturn(List.of(top));
+
+        var buckets = service.groups(READONLY, "requirements", "status,type-id,req-priority");
+
+        assertThat(buckets).singleElement().satisfies(b -> {
+            // the plain value, NOT ALM's already-quoted Expression, which would be quoted twice
+            assertThat(b.get("drill")).isEqualTo("Not Covered");
+            assertThat(b.get("size")).isEqualTo(121);
+        });
+        @SuppressWarnings("unchecked")
+        var second = (List<java.util.Map<String, Object>>) buckets.getFirst().get("children");
+        assertThat(second.getFirst().get("label")).isEqualTo("Functional");
+        @SuppressWarnings("unchecked")
+        var third = (List<java.util.Map<String, Object>>) second.getFirst().get("children");
+        // an empty value drills with "" — probe 47: a real "is empty" test, verified against size
+        assertThat(third.getFirst().get("drill")).isEqualTo("\"\"");
+        assertThat(third.getFirst().get("label")).isEqualTo("(none)");
+        assertThat((List<?>) third.getFirst().get("children")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("#157: more than three levels, a repeated field, a blank or unknown one are refused before ALM is asked")
+    void badGroupSpecsAreRefused() {
+        when(metadata.fields(any(), eq("requirement"))).thenReturn(List.of(field("status", AlmFieldType.LOOKUP_LIST),
+                field("type-id", AlmFieldType.REFERENCE)));
+
+        assertThatThrownBy(() -> service.groups(READONLY, "requirements", "status,type-id,status"))
+                .hasMessageContaining("only once");
+        assertThatThrownBy(() -> service.groups(READONLY, "requirements", "a,b,c,d"))
+                .hasMessageContaining("one to 3");
+        assertThatThrownBy(() -> service.groups(READONLY, "requirements", "status,"))
+                .hasMessageContaining("one to 3");
+        assertThatThrownBy(() -> service.groups(READONLY, "requirements", "status,nope"))
+                .hasMessageContaining("unknown group-by field 'nope'");
+        verify(entities, never()).groups(any(), any(), org.mockito.ArgumentMatchers.<List<String>>any());
+    }
+
+    @Test
     @DisplayName("the Related picker lists unique single-target aliases with the far end's fields, and nothing the grid would refuse")
     void crossFiltersListWhatTheGridAccepts() {
         when(metadata.fields(any(), eq("test"))).thenReturn(List.of(field("id", AlmFieldType.NUMBER),
