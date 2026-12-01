@@ -29,6 +29,17 @@ import java.util.List;
 @Service
 public class ModuleService {
 
+    /**
+     * Rail entries that open an Alt-ALM <strong>panel</strong> rather than an ALM collection (P4a S8).
+     *
+     * <p>A panel is READABLE without naming a collection, which {@link #item} would otherwise
+     * downgrade — so panel entries are built directly, and this set is the one, explicit exemption
+     * {@code ModuleServiceTest} allows. ⚠️ A panel key must never be an ALM collection: the SPA
+     * interpolates a collection into {@code /api/grid/{c}}, and {@code AlmCollections.ENTITY_OF} is a
+     * security allowlist, so "generator" stays out of both.
+     */
+    public static final java.util.Set<String> PANELS = java.util.Set.of("generator");
+
     /** The rail, in ALM's own order and grouping. */
     public ModuleDto.Rail rail() {
         return new ModuleDto.Rail(List.of(
@@ -74,7 +85,13 @@ public class ModuleService {
                         item("runs", "Test Runs", "runs", ModuleDto.Reach.READABLE, ""))),
 
                 new ModuleDto.Group("Defects", List.of(
-                        item("defects", "Defects", "defects", ModuleDto.Reach.READABLE, "")))));
+                        item("defects", "Defects", "defects", ModuleDto.Reach.READABLE, ""))),
+
+                // Not an ALM module: Alt-ALM's own record generator (P4a). Built directly — see PANELS.
+                // Whether a project may be generated into is the generator's own config answer
+                // (GET /api/generator/config), never this entry's reach and never Project.writable.
+                new ModuleDto.Group("Tools", List.of(
+                        new ModuleDto.Item("generator", "Record Generator", "", ModuleDto.Reach.READABLE, "")))));
     }
 
     /**

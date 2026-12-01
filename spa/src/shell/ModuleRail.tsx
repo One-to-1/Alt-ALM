@@ -4,7 +4,7 @@ import { fetchModules } from '../api/client.ts'
 import './ModuleRail.css'
 
 interface Props {
-  /** The collection currently open. */
+  /** The collection, or panel key, currently open. */
   active: string
   /** Collections this build actually renders a screen for. */
   rendered: readonly string[]
@@ -87,8 +87,11 @@ interface EntryProps {
 }
 
 function ModuleEntry({ item, active, rendered, onSelect }: EntryProps) {
-  const navigable = item.reach === 'READABLE' && rendered.includes(item.collection)
-  const isActive = navigable && item.collection === active
+  // A panel entry (the record generator) names no collection; its key is what opens it. ⚠️ The key
+  // is never sent to /api/grid — App routes it to a panel before any collection handling.
+  const target = item.collection || item.key
+  const navigable = item.reach === 'READABLE' && rendered.includes(target)
+  const isActive = navigable && target === active
 
   if (navigable) {
     return (
@@ -97,7 +100,7 @@ function ModuleEntry({ item, active, rendered, onSelect }: EntryProps) {
           type="button"
           className={`rail-module${isActive ? ' is-active' : ''}`}
           aria-current={isActive ? 'page' : undefined}
-          onClick={() => onSelect(item.collection)}
+          onClick={() => onSelect(target)}
         >
           {item.label}
         </button>

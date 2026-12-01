@@ -9,6 +9,7 @@ import { DetailPane } from './detail/DetailPane.tsx'
 import { RecordCreator } from './detail/RecordCreator.tsx'
 import { Splitter } from './shell/Splitter.tsx'
 import { ModuleRail } from './shell/ModuleRail.tsx'
+import { GeneratorPanel } from './generator/GeneratorPanel.tsx'
 import { ChevronLeft, Close, GridView, Moon, Monitor, Search, Sun, TreeView } from './shell/icons.tsx'
 import { applyTheme, readTheme, THEMES, type Theme } from './shell/theme.ts'
 import {
@@ -61,6 +62,21 @@ const MODULES = [
   'runs',
   'defects',
 ] as const satisfies readonly Collection[]
+
+/**
+ * Alt-ALM's own panels: rail entries that open a tool, not an ALM collection (P4a S8 — the record
+ * generator). ⚠️ Never in {@link COLLECTIONS}: those are interpolated into `/api/grid/{c}`, and the
+ * BFF's matching rule (`ModuleService.PANELS`) keeps them off its collection allowlist too.
+ */
+const PANELS = ['generator'] as const
+type Panel = (typeof PANELS)[number]
+
+function isPanel(value: string | null): value is Panel {
+  return value !== null && (PANELS as readonly string[]).includes(value)
+}
+
+/** What the rail can open: every module, and the panels. */
+const RAIL_TARGETS: readonly string[] = [...MODULES, ...PANELS]
 
 /**
  * ALM's own module names, not the collection names.
@@ -157,6 +173,15 @@ function App() {
   const [selectedProjectKey, setSelectedProjectKey] = useState<string | null>(null)
   const [collection, setCollection] = useState<Collection>(() =>
     isCollection(initialUrl.collection) ? initialUrl.collection : 'requirements',
+  )
+  /**
+   * An open panel, which takes the place of the grid and detail panes. Kept apart from `collection`
+   * on purpose: the collection effects below (clear on switch, restore a parked scope) are ordered
+   * with care, and a panel is not a collection they should ever see. The collection underneath is
+   * left as it was, so closing the panel returns to it.
+   */
+  const [panel, setPanel] = useState<Panel | null>(() =>
+    isPanel(initialUrl.collection) ? initialUrl.collection : null,
   )
 
   const [density, setDensity] = useState<Density>(() =>
@@ -347,14 +372,18 @@ function App() {
   // sent to someone else. Preferences stay out of it: a link should not restyle the recipient.
   useEffect(() => {
     if (projectsStatus !== 'ready') return
-    writeUrlState({
-      project: selectedProjectKey,
-      collection,
-      view,
-      id: selectedRowId,
-      search: search === '' ? null : search,
-    })
-  }, [projectsStatus, selectedProjectKey, collection, view, selectedRowId, search])
+    writeUrlState(
+      panel
+        ? { project: selectedProjectKey, collection: panel, view: null, id: null, search: null }
+        : {
+            project: selectedProjectKey,
+            collection,
+            view,
+            id: selectedRowId,
+            search: search === '' ? null : search,
+          },
+    )
+  }, [projectsStatus, selectedProjectKey, collection, view, selectedRowId, search, panel])
 
   // A module switch keeps history (Back to the previous module is useful) but drops the scope,
   // since a requirements folder means nothing in Defects.
@@ -653,7 +682,8 @@ function App() {
         </div>
       </header>
 
-      {/* Second bar: where you are and how you got here, separate from what module you are in. */}
+      {panel === null && (
+      /* Second bar: where you are and how you got here, separate from what module you are in. */
       <div className="app-subbar">
         <button
           type="button"
@@ -763,19 +793,38 @@ function App() {
           </form>
         )}
       </div>
+      )}
 
       <div className="app-body">
         {/* ALM's own left navigation. It replaced the header module bar rather than joining it:
             ALM has one nav, and two would have to agree about what "current module" means. */}
         <ModuleRail
-          active={collection}
-          rendered={MODULES}
+          active={panel ?? collection}
+          rendered={RAIL_TARGETS}
           onSelect={(c) => {
+            // A panel first, before any collection handling: 'generator' must never reach
+            // setCollection, and from there /api/grid.
+            if (isPanel(c)) {
+              setPanel(c)
+              setCreating(false)
+              return
+            }
+            const wasPanel = panel !== null
+            setPanel(null)
             if (!isCollection(c) || c === collection) return
-            pushHistory()
+            // Leaving a panel is not a step worth Back: the history holds grid states only.
+            if (!wasPanel) pushHistory()
             setCollection(c)
           }}
         />
+
+        {panel === 'generator' ? (
+          <section className="app-pane app-pane-main app-pane-panel" aria-label="Record Generator">
+            {/* Keyed by project: a plan, preview or run belongs to the project it was made for. */}
+            <GeneratorPanel key={selectedProjectKey} project={activeProject} />
+          </section>
+        ) : (
+        <>
 
         <section
           className="app-pane app-pane-main"
@@ -940,6 +989,8 @@ function App() {
           />
           )}
         </section>
+        </>
+        )}
       </div>
     </div>
   )

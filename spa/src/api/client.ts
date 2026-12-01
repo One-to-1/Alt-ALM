@@ -157,7 +157,16 @@ export interface GroupBucket {
   expression: string
 }
 
-type ErrorKind = 'access-denied' | 'bad-request' | 'alm-unavailable' | 'network' | 'unknown'
+type ErrorKind =
+  | 'access-denied'
+  | 'bad-request'
+  | 'alm-unavailable'
+  | 'network'
+  | 'unknown'
+  // The record generator's own answers (P4a S8): a run already holds the one job slot or exists, and
+  // a run id the server has no manifest for.
+  | 'run-in-progress'
+  | 'not-found'
 
 /** Thrown by every client function. `retryable` distinguishes a transient 502 from a definitive 400/403. */
 export class ApiError extends Error {
@@ -166,6 +175,8 @@ export class ApiError extends Error {
   readonly status: number | null
   readonly detail: string | undefined
   readonly almStatus: number | undefined
+  /** The generator's refusal code (`PLAN_CHANGED`, `EXECUTE_DISABLED`, …) when the server sent one. */
+  readonly code: string | undefined
 
   constructor(opts: {
     kind: ErrorKind
@@ -174,6 +185,7 @@ export class ApiError extends Error {
     status: number | null
     detail?: string
     almStatus?: number
+    code?: string
   }) {
     super(opts.message)
     this.name = 'ApiError'
@@ -182,6 +194,7 @@ export class ApiError extends Error {
     this.status = opts.status
     this.detail = opts.detail
     this.almStatus = opts.almStatus
+    this.code = opts.code
   }
 }
 
@@ -211,7 +224,18 @@ interface RefusedRequestBody {
   detail: string
 }
 
-type KnownErrorBody = AccessDeniedBody | BadRequestBody | AlmUnavailableBody | RefusedRequestBody
+/** The generator's two answers that are neither a refusal of access nor a bad request (P4a S8). */
+interface GeneratorStateBody {
+  error: 'run-in-progress' | 'not-found'
+  detail: string
+}
+
+type KnownErrorBody =
+  | AccessDeniedBody
+  | BadRequestBody
+  | AlmUnavailableBody
+  | RefusedRequestBody
+  | GeneratorStateBody
 
 function isKnownErrorBody(value: unknown): value is KnownErrorBody {
   if (typeof value !== 'object' || value === null || !('error' in value)) {
@@ -223,8 +247,19 @@ function isKnownErrorBody(value: unknown): value is KnownErrorBody {
     kind === 'bad-request' ||
     kind === 'alm-unavailable' ||
     kind === 'cross-site-request' ||
-    kind === 'unknown-host'
+    kind === 'unknown-host' ||
+    kind === 'run-in-progress' ||
+    kind === 'not-found'
   )
+}
+
+/** The generator's refusal code, when the body carries one. */
+function codeOf(body: unknown): string | undefined {
+  if (typeof body === 'object' && body !== null && 'code' in body) {
+    const c = (body as { code: unknown }).code
+    return typeof c === 'string' ? c : undefined
+  }
+  return undefined
 }
 
 async function toApiError(response: Response): Promise<ApiError> {
@@ -244,6 +279,7 @@ async function toApiError(response: Response): Promise<ApiError> {
           retryable: false,
           status: response.status,
           detail: body.detail,
+          code: codeOf(body),
         })
       case 'bad-request':
         return new ApiError({
@@ -252,6 +288,7 @@ async function toApiError(response: Response): Promise<ApiError> {
           retryable: false,
           status: response.status,
           detail: body.detail,
+          code: codeOf(body),
         })
       case 'alm-unavailable':
         return new ApiError({
@@ -269,6 +306,16 @@ async function toApiError(response: Response): Promise<ApiError> {
           retryable: false,
           status: response.status,
           detail: body.detail,
+        })
+      case 'run-in-progress':
+      case 'not-found':
+        return new ApiError({
+          kind: body.error,
+          message: body.detail,
+          retryable: false,
+          status: response.status,
+          detail: body.detail,
+          code: codeOf(body),
         })
     }
   }
@@ -940,6 +987,16 @@ function toApiErrorFrom(response: Response, body: unknown): ApiError {
           status: response.status,
           detail: body.detail,
         })
+      case 'run-in-progress':
+      case 'not-found':
+        return new ApiError({
+          kind: body.error,
+          message: body.detail,
+          retryable: false,
+          status: response.status,
+          detail: body.detail,
+          code: codeOf(body),
+        })
     }
   }
   return new ApiError({
@@ -1231,4 +1288,260 @@ export async function fetchCommentField(
     }
     throw error
   }
+}
+
+// ==================================================================================================
+// The record generator (P4a S8). Mirrors GeneratorDto on the BFF.
+// ==================================================================================================
+
+/** Which project a generator answer is about. `pseudonym` is what logs and manifests carry. */
+export interface GeneratorTarget {
+  domain: string
+  project: string
+  pseudonym: string
+  sandbox: boolean
+}
+
+/** A refusal by code: branch on `code`, never on `detail`. */
+export interface GeneratorRefusal {
+  code: string
+  detail: string
+}
+
+/**
+ * Whether this project may be planned into and executed against — the generator's own gates. ⚠️ Not
+ * `Project.writable`: enrolment grants writes to every project, and the generator's allowlist and
+ * execute switch are separate, stricter answers.
+ */
+export interface GeneratorConfig {
+  target: GeneratorTarget
+  plannable: boolean
+  executable: boolean
+  refusal: GeneratorRefusal | null
+  prefix: string
+  maxRowsPerRun: number
+}
+
+/** Every count is optional on the wire; the BFF defaults an absent one to what an older plan meant. */
+export interface GenerationCounts {
+  testFolders?: number
+  testsPerFolder?: number
+  requirements?: number
+  requirementDepth?: number
+  requirementFanout?: number
+  releaseFolders?: number
+  releasesPerFolder?: number
+  cyclesPerRelease?: number
+  milestonesPerRelease?: number
+  designStepsPerTest?: number
+  parametersPerTest?: number
+  defects?: number
+}
+
+export interface GenerationDensity {
+  coveragePerRequirement?: number
+  tracesPerRequirement?: number
+  stepParameterDensity?: number
+  defectLinkDensity?: number
+}
+
+export interface GenerationOptions {
+  testSubtypeId?: string | null
+  /** `yyyy-MM-dd`; null until a preview stamps it. */
+  dateAnchor?: string | null
+  containerTypeId?: string | null
+  defectLookupFields?: string[] | null
+}
+
+export interface GenerationPlan {
+  domain: string
+  project: string
+  /** A decimal 64-bit integer AS A STRING — a JS number would round it and the digest would change. */
+  seed: string | null
+  counts: GenerationCounts
+  density: GenerationDensity
+  options: GenerationOptions
+}
+
+export interface SampleField {
+  field: string
+  values: string[]
+}
+
+export interface RowProblem {
+  nodeKey: string
+  field: string
+  code: string
+  detail: string
+}
+
+export interface DryRunPreview {
+  runId: string
+  seed: string
+  digest: string
+  dateAnchor: string | null
+  counts: Record<string, number>
+  levels: string[][]
+  /** collection -> its first row's fields, in the order the write sends them */
+  samples: Record<string, SampleField[]>
+  problems: RowProblem[]
+  estimatedRequests: number
+  unverified: string[]
+}
+
+export interface PreviewResponse {
+  target: GeneratorTarget
+  /** The plan as stamped (seed assigned, date anchored): send it back unchanged to start the run. */
+  plan: GenerationPlan
+  preview: DryRunPreview
+}
+
+export interface RunThroughput {
+  rows: number
+  requests: number
+  p50Ms: number
+  p95Ms: number
+  rowsPerMinute: number
+  verifiedUnknown: number
+  retried: number
+}
+
+export type RunState = 'RUNNING' | 'HALTED' | 'FINISHED' | 'INTERRUPTED'
+
+export interface RunHalt {
+  key: string
+  kind: string | null
+  errorId: string
+  detail: string
+}
+
+export interface RunProgress {
+  runId: string
+  state: RunState
+  done: number
+  total: number
+  currentKey: string | null
+  halt: RunHalt | null
+  ids: Record<string, string>
+  throughput: RunThroughput
+}
+
+export type CleanupMode = 'REPLAY' | 'SWEEP'
+
+export interface CleanupItem {
+  collection: string
+  id: string
+  label: string
+  present: boolean
+}
+
+export interface CleanupResult {
+  planned: number
+  deleted: number
+  alreadyAbsent: number
+  stoppedAt: string | null
+  refused: string[]
+  complete: boolean
+}
+
+export interface CleanupResponse {
+  target: GeneratorTarget
+  runId: string
+  source: string
+  items: CleanupItem[]
+  refused: string[]
+  toDelete: number
+  /** Echo as `previewedDigest` to execute exactly this preview. */
+  digest: string
+  result: CleanupResult | null
+}
+
+/**
+ * A POST whose answer is an ordinary JSON document, not a record-write outcome — which is why it is
+ * not `apiWrite`: a preview answers 200 with no `outcome`, and `apiWrite` would call that
+ * uninterpretable.
+ *
+ * @param startsWork true when the request may already have changed ALM by the time the connection
+ *                   drops (starting or resuming a run, executing a cleanup). A network failure is
+ *                   then NOT retryable, exactly as for `apiWrite`: re-sending a start that landed
+ *                   would be refused at best, and the run's own progress is the thing to look at.
+ */
+async function apiPost<T>(path: string, body: unknown, startsWork: boolean): Promise<T> {
+  let response: Response
+  try {
+    response = await fetch(path, {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+  } catch {
+    throw new ApiError({
+      kind: 'network',
+      message: startsWork
+        ? 'The connection failed after the request was sent. The run may have started — check its progress before trying again.'
+        : 'Could not reach the server. Check your connection and try again.',
+      retryable: !startsWork,
+      status: null,
+    })
+  }
+  if (!response.ok) {
+    throw await toApiError(response)
+  }
+  return (await response.json()) as T
+}
+
+function targetQuery(domain: string, project: string): string {
+  return `domain=${encodeURIComponent(domain)}&project=${encodeURIComponent(project)}`
+}
+
+export function fetchGeneratorConfig(project: Project): Promise<GeneratorConfig> {
+  return apiGet<GeneratorConfig>(`/api/generator/config?${targetQuery(project.domain, project.project)}`)
+}
+
+/** A dry run: resolves and validates the plan, writes nothing. */
+export function previewGeneration(plan: GenerationPlan): Promise<PreviewResponse> {
+  return apiPost<PreviewResponse>('/api/generator/preview', plan, false)
+}
+
+/**
+ * Starts the run the preview showed. The server refuses (`PLAN_CHANGED`) unless the stamped plan,
+ * the preview's run id and its digest all match what it would resolve now.
+ */
+export function startGeneration(
+  plan: GenerationPlan,
+  runId: string,
+  previewedDigest: string,
+): Promise<{ runId: string }> {
+  return apiPost<{ runId: string }>('/api/generator/runs', { plan, runId, previewedDigest }, true)
+}
+
+export function fetchGenerationRun(runId: string): Promise<RunProgress> {
+  return apiGet<RunProgress>(`/api/generator/runs/${encodeURIComponent(runId)}`)
+}
+
+/** Resumes a halted or interrupted run: it finds each unsettled row before re-sending it. */
+export function resumeGeneration(project: Project, runId: string): Promise<{ runId: string }> {
+  return apiPost<{ runId: string }>(
+    `/api/generator/runs/${encodeURIComponent(runId)}/resume?${targetQuery(project.domain, project.project)}`,
+    {},
+    true,
+  )
+}
+
+/**
+ * Previews (execute false) or executes a cleanup. Executing needs the digest of the preview the
+ * operator approved; anything that changed since is refused rather than deleted.
+ */
+export function cleanupGeneration(
+  project: Project,
+  runId: string,
+  mode: CleanupMode,
+  execute: boolean,
+  previewedDigest?: string,
+): Promise<CleanupResponse> {
+  return apiPost<CleanupResponse>(
+    `/api/generator/runs/${encodeURIComponent(runId)}/cleanup?${targetQuery(project.domain, project.project)}`,
+    execute ? { mode, execute: true, previewedDigest } : { mode },
+    execute,
+  )
 }

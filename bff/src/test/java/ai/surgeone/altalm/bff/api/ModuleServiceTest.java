@@ -31,6 +31,8 @@ class ModuleServiceTest {
     void readableEntriesAreBackedByTheAllowlist() {
         assertThat(items())
                 .filteredOn(i -> i.reach() == ModuleDto.Reach.READABLE)
+                // The one exemption: an Alt-ALM panel, which opens no collection (P4a S8).
+                .filteredOn(i -> !ModuleService.PANELS.contains(i.key()))
                 .isNotEmpty()
                 .allSatisfy(i -> {
                     assertThat(i.collection()).isNotBlank();
@@ -38,6 +40,18 @@ class ModuleServiceTest {
                     // claiming to be readable past it would be a link that 400s.
                     assertThat(AlmCollections.isModule(i.collection())).isTrue();
                 });
+    }
+
+    @Test
+    @DisplayName("S8: the PANELS exemption covers only panels, and no panel key is an ALM collection")
+    void panelsAreTheOnlyExemption() {
+        assertThat(ModuleService.PANELS).containsExactly("generator");
+        assertThat(items()).filteredOn(i -> i.reach() == ModuleDto.Reach.READABLE && i.collection().isEmpty())
+                .extracting(ModuleDto.Item::key).containsExactlyElementsOf(ModuleService.PANELS);
+        for (String key : ModuleService.PANELS) {
+            assertThat(AlmCollections.isKnown(key)).as("panel '%s' must not be a collection", key).isFalse();
+            assertThat(AlmCollections.isModule(key)).isFalse();
+        }
     }
 
     @Test
