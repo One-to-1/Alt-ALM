@@ -1,7 +1,7 @@
 {
-  "_about": "MASKED project context for DryRunGoldenTest. No real domain, project, host or user appears here. requirementTypes are transcribed from tests/fixtures/customization-requirement-types.txt (stock ALM subtypes). testTypes are an EXCERPT of the 18 probe 42 listed on the sandbox; display names were not captured except DB-TEST's, so the others repeat their id. lists are three stock ALM lists copied from tests/fixtures/customization-used-lists.json. rootIds are the sandbox's per probe 15/42. The coverage link shape is the one LinkServiceTest derives from the relation fixtures (api-ref 6.2).",
+  "_about": "MASKED project context for DryRunGoldenTest. No real domain, project, host or user appears here. requirementTypes are transcribed from tests/fixtures/customization-requirement-types.txt (stock ALM subtypes). testTypes are an EXCERPT of the 18 probe 42 listed on the sandbox; display names were not captured except DB-TEST's, so the others repeat their id. lists are three stock ALM lists copied from tests/fixtures/customization-used-lists.json. rootIds are the sandbox's per probe 15/42/43. The coverage and forward-trace link shapes are the ones LinkServiceTest derives from the relation fixtures (api-ref 6.2, 6.3).",
   "project": { "domain": "DOM", "project": "SANDBOX" },
-  "rootIds": { "requirements": "0", "test-folders": "2" },
+  "rootIds": { "release-folders": "1", "requirements": "0", "test-folders": "2" },
   "requirementTypes": [
     { "id": "0", "name": "Undefined", "hasDirectCoverage": true },
     { "id": "1", "name": "Folder", "hasDirectCoverage": false },
@@ -36,6 +36,12 @@
       "ownerField": "requirement-id",
       "targetField": "test-id",
       "fixed": { "entity-type": "test" }
+    },
+    "req-traces": {
+      "collection": "req-traces",
+      "ownerField": "from-req-id",
+      "targetField": "to-req-id",
+      "fixed": {}
     }
   },
   "unverified": []

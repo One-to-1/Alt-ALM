@@ -45,6 +45,10 @@ public class ProjectContextLoader {
     static final String TEST_FOLDERS = GenEntity.TEST_FOLDER.collection();
     static final String TESTS = GenEntity.TEST.collection();
     static final String COVERAGES = GenEntity.REQ_COVERAGE.collection();
+    static final String RELEASE_FOLDERS = GenEntity.RELEASE_FOLDER.collection();
+    static final String TRACES = GenEntity.REQ_TRACE.collection();
+    /** The owner end of a forward trace: ALM's traceability offers both directions (LinkServiceTest). */
+    static final String TRACE_OWNER_FIELD = "from-req-id";
 
     private final AlmMetadataCatalog catalog;
     private final AlmEntityClient entities;
@@ -75,7 +79,7 @@ public class ProjectContextLoader {
         // happened (probe 15).
         AlmTreeRoots roots = entities.treeRoots(project);
         Map<String, String> rootIds = new TreeMap<>();
-        for (String tree : List.of(REQUIREMENTS, TEST_FOLDERS)) {
+        for (String tree : List.of(REQUIREMENTS, TEST_FOLDERS, RELEASE_FOLDERS)) {
             rootIds.put(tree, rootOf(roots, tree, who));
         }
 
@@ -119,8 +123,21 @@ public class ProjectContextLoader {
                     who + " offers no single requirement-coverage link shape from requirements to tests", e);
         }
 
-        return ProjectContext.of(project, rootIds, requirementTypes, testTypes, lists,
-                Map.of(COVERAGES, coverage), unverified);
+        Map<String, TabDto.Link> shapes = new TreeMap<>();
+        shapes.put(COVERAGES, coverage);
+        try {
+            // Forward traceability only (from-req-id owns the row): the resolver writes edges from a
+            // lower key to a higher one, so one direction is all a run needs.
+            shapes.put(TRACES, links.shapeFor(project, REQUIREMENTS, TRACES, REQUIREMENTS, TRACE_OWNER_FIELD));
+        } catch (RuntimeException e) {
+            // NOT a refusal, unlike coverage: a run without traces is a whole run, and a project whose
+            // traceability metadata cannot be read should still be able to generate everything else.
+            // A plan that asks for traces gets a problem in its preview instead.
+            unverified.add("no single requirement-to-requirement traceability shape could be derived "
+                    + "for " + who + ", so this project's runs plan no req-traces");
+        }
+
+        return ProjectContext.of(project, rootIds, requirementTypes, testTypes, lists, shapes, unverified);
     }
 
     private List<AlmEntityType> types(AlmProjectRef project, String entity, String who) {

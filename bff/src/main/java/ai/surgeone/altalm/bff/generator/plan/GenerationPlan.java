@@ -6,9 +6,10 @@ import java.time.LocalDate;
 /**
  * What the operator asked for — declarative, never code (data-generator-spec §3).
  *
- * <p>S2's walking skeleton only: test-folders, tests under them, a flat set of requirements under
- * the requirement root, and requirement-coverage between the two. Later slices add fields here;
- * every addition is part of the digest the moment it influences a node.
+ * <p>S2's walking skeleton — test-folders, tests under them, requirements, and requirement-coverage —
+ * widened by S6 with requirement trees, requirement traceability, and the release branch (release
+ * folders, releases, cycles, milestones). Every addition is part of the digest the moment it
+ * influences a node; one that is absent from an older plan defaults to what that plan meant.
  *
  * @param domain  target domain, as configured; resolved to an {@code AlmProjectRef} by the caller
  * @param project target project
@@ -30,40 +31,122 @@ public record GenerationPlan(String domain, String project, Long seed, Counts co
     }
 
     /**
-     * @param testFolders    folders created directly under the test-folder root
-     * @param testsPerFolder tests created in <em>each</em> of those folders. ⚠️ Never under the root
-     *                       itself: ALM refuses a test in the root subject folder (probe 38), so a
-     *                       plan with tests and no folders is invalid rather than silently empty
-     * @param requirements   requirements created flat under the requirement root
+     * @param testFolders          folders created directly under the test-folder root
+     * @param testsPerFolder       tests created in <em>each</em> of those folders. ⚠️ Never under the
+     *                             root itself: ALM refuses a test in the root subject folder (probe 38),
+     *                             so a plan with tests and no folders is invalid rather than silently
+     *                             empty
+     * @param requirements         requirements created directly under the requirement root — the top
+     *                             of each requirement tree
+     * @param requirementDepth     levels in each requirement tree, the top included: 1 (the default,
+     *                             also what 0 means) is S2's flat list. Internal nodes take the
+     *                             container subtype; only the deepest level is coverable
+     * @param requirementFanout    children of every internal requirement; must be at least 1 when
+     *                             {@code requirementDepth} is above 1
+     * @param releaseFolders       release folders created directly under the release-folder root
+     * @param releasesPerFolder    releases in <em>each</em> of those folders. Like tests, never at the
+     *                             root: a release directly under the root folder is UNVERIFIED
+     *                             (probe 43 only created one inside a folder)
+     * @param cyclesPerRelease     release cycles per release, consecutive and inside its window
+     * @param milestonesPerRelease milestones per release, inside its window (probe 43: milestones are
+     *                             children of a release, not of a folder)
      */
-    public record Counts(int testFolders, int testsPerFolder, int requirements) {
+    public record Counts(int testFolders, int testsPerFolder, int requirements, int requirementDepth,
+                         int requirementFanout, int releaseFolders, int releasesPerFolder,
+                         int cyclesPerRelease, int milestonesPerRelease) {
+
+        public Counts {
+            // 0 is what an absent JSON member deserialises to; a flat list is what it has always meant.
+            requirementDepth = requirementDepth == 0 ? 1 : requirementDepth;
+        }
+
+        /** S2's counts: flat requirements, no release branch. */
+        public Counts(int testFolders, int testsPerFolder, int requirements) {
+            this(testFolders, testsPerFolder, requirements, 1, 0, 0, 0, 0, 0);
+        }
 
         /** Tests in the whole run. Long: two configured ints multiplied must not wrap. */
         public long tests() {
             return (long) testFolders * testsPerFolder;
         }
+
+        /** Releases in the whole run. */
+        public long releases() {
+            return (long) releaseFolders * releasesPerFolder;
+        }
+
+        /**
+         * Requirements in the whole run: {@code requirements × (1 + f + f² + … + f^(depth-1))}.
+         * Saturates at {@link Long#MAX_VALUE} rather than wrapping, so an absurd plan is refused as
+         * too big instead of passing as small. Negative inputs count as zero; the gate refuses them.
+         */
+        public long requirementsTotal() {
+            long perTree = 0;
+            long level = 1;
+            int depth = Math.max(1, requirementDepth);
+            long fanout = Math.max(0, requirementFanout);
+            for (int i = 0; i < depth; i++) {
+                perTree = saturatingAdd(perTree, level);
+                level = saturatingMultiply(level, fanout);
+            }
+            return saturatingMultiply(Math.max(0, requirements), perTree);
+        }
+
+        /** Requirements in the deepest level only — the ones coverage may land on. */
+        public long requirementLeaves() {
+            long leaves = Math.max(0, requirements);
+            for (int i = 1; i < Math.max(1, requirementDepth); i++) {
+                leaves = saturatingMultiply(leaves, Math.max(0, requirementFanout));
+            }
+            return leaves;
+        }
+
+        private static long saturatingAdd(long a, long b) {
+            long r = a + b;
+            return r < 0 ? Long.MAX_VALUE : r;
+        }
+
+        private static long saturatingMultiply(long a, long b) {
+            if (a == 0 || b == 0) {
+                return 0;
+            }
+            return a > Long.MAX_VALUE / b ? Long.MAX_VALUE : a * b;
+        }
     }
 
     /**
-     * @param coveragePerRequirement probability, in [0,1], that a requirement is covered by at least
-     *                               one test. A covered requirement is linked to between 1 and
-     *                               {@link PlanResolver#MAX_TESTS_PER_COVERED_REQUIREMENT} distinct
+     * @param coveragePerRequirement probability, in [0,1], that a coverable requirement is covered by
+     *                               at least one test. A covered requirement is linked to between 1
+     *                               and {@link PlanResolver#MAX_TESTS_PER_COVERED_REQUIREMENT} distinct
      *                               tests. Spec §7's default band is 0.6–0.8
+     * @param tracesPerRequirement   probability, in [0,1], that a requirement traces to at least one
+     *                               later requirement — between 1 and
+     *                               {@link PlanResolver#MAX_TRACES_PER_REQUIREMENT}, always from a
+     *                               lower key to a higher one
      */
-    public record Density(double coveragePerRequirement) {
+    public record Density(double coveragePerRequirement, double tracesPerRequirement) {
+
+        /** S2's density: coverage only. */
+        public Density(double coveragePerRequirement) {
+            this(coveragePerRequirement, 0);
+        }
     }
 
     /**
-     * @param testSubtypeId the {@code subtype-id} every generated test carries. Default
-     *                      {@code MANUAL} (probe 4's verified create body). Validated against the
-     *                      project's test subtypes when ALM lists any (probe 42: the sandbox lists
-     *                      18), and recorded as unverified when it lists none
-     * @param dateAnchor    the "today" every generated date is relative to. Null until a preview
-     *                      stamps it — the resolver is pure and reads no clock — and from then on
-     *                      part of the digest, so a run executed after midnight is still the run
-     *                      that was previewed
+     * @param testSubtypeId   the {@code subtype-id} every generated test carries. Default
+     *                        {@code MANUAL} (probe 4's verified create body). Validated against the
+     *                        project's test subtypes when ALM lists any (probe 42: the sandbox lists
+     *                        18), and recorded as unverified when it lists none
+     * @param dateAnchor      the "today" every generated date is relative to. Null until a preview
+     *                        stamps it — the resolver is pure and reads no clock — and from then on
+     *                        part of the digest, so a run executed after midnight is still the run
+     *                        that was previewed
+     * @param containerTypeId the requirement {@code type-id} of every internal (non-leaf) node of a
+     *                        requirement tree. Null means the first subtype by id with
+     *                        {@code has-direct-coverage=N}. Must be one of the project's subtypes;
+     *                        probe 43 found every subtype may hold children
      */
-    public record Options(String testSubtypeId, LocalDate dateAnchor) {
+    public record Options(String testSubtypeId, LocalDate dateAnchor, String containerTypeId) {
 
         public static final String DEFAULT_TEST_SUBTYPE = "MANUAL";
 
@@ -71,10 +154,16 @@ public record GenerationPlan(String domain, String project, Long seed, Counts co
             testSubtypeId = testSubtypeId == null || testSubtypeId.isBlank()
                     ? DEFAULT_TEST_SUBTYPE
                     : testSubtypeId;
+            containerTypeId = containerTypeId == null || containerTypeId.isBlank() ? null : containerTypeId;
+        }
+
+        /** S2's options: no container subtype. */
+        public Options(String testSubtypeId, LocalDate dateAnchor) {
+            this(testSubtypeId, dateAnchor, null);
         }
 
         public static Options defaults() {
-            return new Options(DEFAULT_TEST_SUBTYPE, null);
+            return new Options(DEFAULT_TEST_SUBTYPE, null, null);
         }
     }
 
@@ -93,6 +182,6 @@ public record GenerationPlan(String domain, String project, Long seed, Counts co
     /** This plan with its date anchor stamped — done once, by whoever renders the preview. */
     public GenerationPlan withDateAnchor(LocalDate anchor) {
         return new GenerationPlan(domain, project, seed, counts, density,
-                new Options(options.testSubtypeId(), anchor));
+                new Options(options.testSubtypeId(), anchor, options.containerTypeId()));
     }
 }

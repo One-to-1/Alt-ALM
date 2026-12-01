@@ -2,6 +2,7 @@ package ai.surgeone.altalm.bff.generator;
 
 import ai.surgeone.altalm.bff.alm.read.AlmAccessPolicy;
 import ai.surgeone.altalm.bff.alm.read.AlmProjectRef;
+import ai.surgeone.altalm.bff.generator.plan.DateWindows;
 import ai.surgeone.altalm.bff.generator.plan.GenerationPlan;
 import ai.surgeone.altalm.bff.generator.plan.PlanResolver;
 import ai.surgeone.altalm.bff.generator.plan.RowProblem;
@@ -234,8 +235,7 @@ public class GeneratorGate {
      *
      * <p>⚠️ The row limit is checked against the <strong>worst case</strong>, not the expected
      * count: coverage is drawn from the seed, and a limit that held for one seed and not another
-     * would make "is this plan allowed" depend on a number nobody chose. Worst case is every
-     * requirement covered by {@link PlanResolver#MAX_TESTS_PER_COVERED_REQUIREMENT} tests.
+     * would make "is this plan allowed" depend on a number nobody chose — see {@link #worstCaseRows}.
      *
      * <p>Does not look at the seed: a preview may assign one ({@link GenerationPlan#withAssignedSeed}).
      * Execution checks it separately with {@link #requireSeed}.
@@ -246,41 +246,104 @@ public class GeneratorGate {
         }
         GenerationPlan.Counts c = plan.counts();
         List<String> problems = new java.util.ArrayList<>();
-        if (c.testFolders() < 0) {
-            problems.add("testFolders is negative");
-        }
-        if (c.testsPerFolder() < 0) {
-            problems.add("testsPerFolder is negative");
-        }
-        if (c.requirements() < 0) {
-            problems.add("requirements is negative");
-        }
+        nonNegative(problems, "testFolders", c.testFolders());
+        nonNegative(problems, "testsPerFolder", c.testsPerFolder());
+        nonNegative(problems, "requirements", c.requirements());
+        nonNegative(problems, "requirementFanout", c.requirementFanout());
+        nonNegative(problems, "releaseFolders", c.releaseFolders());
+        nonNegative(problems, "releasesPerFolder", c.releasesPerFolder());
+        nonNegative(problems, "cyclesPerRelease", c.cyclesPerRelease());
+        nonNegative(problems, "milestonesPerRelease", c.milestonesPerRelease());
         if (c.testsPerFolder() > 0 && c.testFolders() == 0) {
             // Not silently zero tests: ALM refuses a test in the root subject folder (probe 38), so
             // the operator asked for something that cannot be placed, and should be told.
             problems.add("testsPerFolder needs at least one test folder — ALM refuses tests in the "
                     + "root subject folder");
         }
+        if (c.requirementDepth() < 1 || c.requirementDepth() > MAX_REQUIREMENT_DEPTH) {
+            problems.add("requirementDepth must be between 1 and " + MAX_REQUIREMENT_DEPTH);
+        } else if (c.requirementDepth() > 1 && c.requirementFanout() < 1) {
+            problems.add("a requirement tree deeper than 1 needs requirementFanout of at least 1");
+        } else if (c.requirementDepth() == 1 && c.requirementFanout() > 0) {
+            problems.add("requirementFanout has no effect with requirementDepth 1 — set a depth or drop it");
+        }
+        if (c.releasesPerFolder() > 0 && c.releaseFolders() == 0) {
+            // A release directly under the release root is UNVERIFIED (probe 43 created one only in a
+            // folder), so it is refused like a test at the root rather than sent to find out.
+            problems.add("releasesPerFolder needs at least one release folder");
+        }
+        if ((c.cyclesPerRelease() > 0 || c.milestonesPerRelease() > 0) && Math.max(0, c.releases()) == 0) {
+            problems.add("cyclesPerRelease and milestonesPerRelease need at least one release");
+        }
+        if (c.cyclesPerRelease() > DateWindows.MAX_CHILDREN || c.milestonesPerRelease() > DateWindows.MAX_CHILDREN) {
+            problems.add("at most " + DateWindows.MAX_CHILDREN + " cycles and " + DateWindows.MAX_CHILDREN
+                    + " milestones per release");
+        }
         double d = plan.density().coveragePerRequirement();
         if (Double.isNaN(d) || d < 0 || d > 1) {
             problems.add("coveragePerRequirement must be between 0 and 1");
         }
+        double t = plan.density().tracesPerRequirement();
+        if (Double.isNaN(t) || t < 0 || t > 1) {
+            problems.add("tracesPerRequirement must be between 0 and 1");
+        } else if (t > 0 && c.requirementsTotal() < 2) {
+            problems.add("tracesPerRequirement needs at least two requirements to trace between");
+        }
         if (problems.isEmpty()) {
-            long tests = Math.max(0, c.tests());
-            long folders = Math.max(0, c.testFolders());
-            long reqs = Math.max(0, c.requirements());
-            long coverage = d > 0 ? reqs * Math.min(PlanResolver.MAX_TESTS_PER_COVERED_REQUIREMENT, tests) : 0;
-            long worst = folders + tests + reqs + coverage;
+            long worst = worstCaseRows(c, d, t);
             if (worst == 0) {
                 problems.add("the plan creates nothing");
             } else if (worst > props.getMaxRowsPerRun()) {
-                problems.add("up to " + worst + " rows, over alt-alm.generator.max-rows-per-run ("
-                        + props.getMaxRowsPerRun() + ")");
+                problems.add("up to " + (worst == Long.MAX_VALUE ? "an unbounded number of" : String.valueOf(worst))
+                        + " rows, over alt-alm.generator.max-rows-per-run (" + props.getMaxRowsPerRun() + ")");
             }
         }
         if (!problems.isEmpty()) {
             throw new GeneratorRefusedException(Refusal.Code.PLAN_INVALID, String.join("; ", problems));
         }
+    }
+
+    /** The deepest a requirement tree may be — far past any useful fixture, well short of a URL limit. */
+    public static final int MAX_REQUIREMENT_DEPTH = 6;
+
+    private static void nonNegative(List<String> problems, String field, int value) {
+        if (value < 0) {
+            problems.add(field + " is negative");
+        }
+    }
+
+    /**
+     * Every row the plan could create: the named rows exactly, and the links at their maximum —
+     * every leaf covered by {@link PlanResolver#MAX_TESTS_PER_COVERED_REQUIREMENT} tests, every
+     * requirement tracing to {@link PlanResolver#MAX_TRACES_PER_REQUIREMENT} others. Saturates at
+     * {@link Long#MAX_VALUE} instead of wrapping.
+     */
+    public static long worstCaseRows(GenerationPlan.Counts c, double coverage, double traces) {
+        long tests = Math.max(0, c.tests());
+        long reqs = c.requirementsTotal();
+        long releases = Math.max(0, c.releases());
+        long sum = 0;
+        sum = add(sum, Math.max(0, c.testFolders()));
+        sum = add(sum, tests);
+        sum = add(sum, reqs);
+        sum = add(sum, coverage > 0 ? mul(c.requirementLeaves(), Math.min(PlanResolver.MAX_TESTS_PER_COVERED_REQUIREMENT, tests)) : 0);
+        sum = add(sum, traces > 0 ? mul(reqs, Math.min(PlanResolver.MAX_TRACES_PER_REQUIREMENT, Math.max(0, reqs - 1))) : 0);
+        sum = add(sum, Math.max(0, c.releaseFolders()));
+        sum = add(sum, releases);
+        sum = add(sum, mul(releases, (long) Math.max(0, c.cyclesPerRelease()) + Math.max(0, c.milestonesPerRelease())));
+        return sum;
+    }
+
+    private static long add(long a, long b) {
+        long r = a + b;
+        return r < 0 ? Long.MAX_VALUE : r;
+    }
+
+    private static long mul(long a, long b) {
+        if (a == 0 || b == 0) {
+            return 0;
+        }
+        return a > Long.MAX_VALUE / b ? Long.MAX_VALUE : a * b;
     }
 
     /**

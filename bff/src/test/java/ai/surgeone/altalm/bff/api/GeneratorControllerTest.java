@@ -118,6 +118,24 @@ class GeneratorControllerTest {
     }
 
     @Test
+    @DisplayName("S6 counts, trace density and the container subtype reach the service; absent ones default")
+    void s6FieldsOnTheWire() throws Exception {
+        ArgumentCaptor<GenerationPlan> sent = ArgumentCaptor.forClass(GenerationPlan.class);
+        when(service.preview(sent.capture())).thenThrow(refusal(Refusal.Code.PLAN_INVALID));
+        postJson("/api/generator/preview", """
+                {"domain":"DOM","project":"SANDBOX","seed":"1",
+                 "counts":{"requirements":2,"requirementDepth":3,"requirementFanout":2,"releaseFolders":1,
+                           "releasesPerFolder":2,"cyclesPerRelease":2,"milestonesPerRelease":1},
+                 "density":{"tracesPerRequirement":0.3},
+                 "options":{"containerTypeId":"1"}}""");
+        GenerationPlan p = sent.getValue();
+        assertThat(p.counts()).isEqualTo(new GenerationPlan.Counts(0, 0, 2, 3, 2, 1, 2, 2, 1));
+        assertThat(p.density()).isEqualTo(new GenerationPlan.Density(0, 0.3));
+        assertThat(p.options().containerTypeId()).isEqualTo("1");
+        assertThat(p.options().testSubtypeId()).isEqualTo("MANUAL");
+    }
+
+    @Test
     @DisplayName("start answers 202 with the run id")
     void startAccepted() throws Exception {
         when(service.start(any(), eq("abc123"), eq("d"))).thenReturn("abc123");

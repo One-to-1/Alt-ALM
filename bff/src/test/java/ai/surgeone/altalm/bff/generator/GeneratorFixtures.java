@@ -101,7 +101,7 @@ public final class GeneratorFixtures {
 
     /**
      * The real {@link AlmWriteValidator} over a catalog that serves the captured field metadata for
-     * the four S2 entities and the context's lists — so a preview is validated against what the
+     * every entity the generator writes and the context's lists — so a preview is validated against what the
      * sandbox actually declares, not against a hand-written stub.
      */
     public static AlmWriteValidator validator(ProjectContext context) {
@@ -110,7 +110,12 @@ public final class GeneratorFixtures {
                 "requirement", FIXTURES.resolve("customization-fields-requirement.json"),
                 "test", FIXTURES.resolve("customization-fields-test.json"),
                 "test-folder", FIXTURES.resolve("customization-fields-test-folder.json"),
-                "requirement-coverage", FIXTURES.resolve("write-probe/customization-fields-requirement-coverage.json"));
+                "requirement-coverage", FIXTURES.resolve("write-probe/customization-fields-requirement-coverage.json"),
+                "release-folder", FIXTURES.resolve("customization-fields-release-folder.json"),
+                "release", FIXTURES.resolve("customization-fields-release.json"),
+                "release-cycle", FIXTURES.resolve("customization-fields-release-cycle.json"),
+                "milestone", FIXTURES.resolve("customization-fields-milestone.json"),
+                "req-trace", FIXTURES.resolve("write-probe/customization-fields-req-trace.json"));
         files.forEach((entity, file) -> {
             List<FieldDescriptor> fields = parse(file);
             when(catalog.fields(any(), eq(entity))).thenReturn(fields);

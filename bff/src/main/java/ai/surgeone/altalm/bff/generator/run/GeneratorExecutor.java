@@ -140,8 +140,8 @@ public class GeneratorExecutor {
             }
             ManifestLine.Header header = new ManifestLine.Header(ManifestLine.VERSION, run.runId(),
                     run.seed(), run.digest(), permit.project().pseudonym(), props.getPrefix(),
-                    plan.counts(), plan.density(), plan.options().testSubtypeId(), run.dateAnchor(),
-                    run.nodes().size(), clock.instant());
+                    plan.counts(), plan.density(), plan.options().testSubtypeId(),
+                    plan.options().containerTypeId(), run.dateAnchor(), run.nodes().size(), clock.instant());
             try (Manifest manifest = store.create(header)) {
                 return loop(permit, run, context, manifest, Map.of(), Set.of(), listener);
             }

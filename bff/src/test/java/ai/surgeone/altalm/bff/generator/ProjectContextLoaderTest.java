@@ -45,6 +45,7 @@ class ProjectContextLoaderTest {
     private static final AlmProjectRef OTHER = new AlmProjectRef("DOM", "OTHER-TEAM");
     private static final TabDto.Link COVERAGE = new TabDto.Link("requirement-coverages", "requirement-id",
             "test-id", Map.of("entity-type", "test"));
+    private static final TabDto.Link TRACE = new TabDto.Link("req-traces", "from-req-id", "to-req-id", Map.of());
 
     private AlmMetadataCatalog catalog;
     private AlmEntityClient entities;
@@ -56,6 +57,8 @@ class ProjectContextLoaderTest {
         case "requirements@-1" -> List.of(new AlmTreeRoots.Row("0", "Requirements"));
         // probe 42: test-folders answers NOTHING for -1; the fallback to 0 finds the root.
         case "test-folders@0" -> List.of(new AlmTreeRoots.Row("2", "Subject"));
+        // probe 42/43: release-folders answers -1 with the "Releases" root, id 1.
+        case "release-folders@-1" -> List.of(new AlmTreeRoots.Row("1", "Releases"));
         default -> List.of();
     };
 
@@ -76,6 +79,7 @@ class ProjectContextLoaderTest {
         when(catalog.typesStrict(SANDBOX, "test")).thenReturn(List.of(new AlmEntityType("MANUAL", "MANUAL")));
         when(catalog.listsStrict(SANDBOX)).thenReturn(Map.of(1, new AlmList(1, "YesNo", List.of())));
         when(links.shapeFor(SANDBOX, "requirements", "requirement-coverages", "tests", null)).thenReturn(COVERAGE);
+        when(links.shapeFor(SANDBOX, "requirements", "req-traces", "requirements", "from-req-id")).thenReturn(TRACE);
     }
 
     private static Refusal.Code codeOf(Runnable r) {
@@ -99,8 +103,9 @@ class ProjectContextLoaderTest {
     void loads() {
         ProjectContext ctx = loader.load(SANDBOX);
 
-        assertThat(ctx.rootIds()).containsEntry("requirements", "0").containsEntry("test-folders", "2");
-        assertThat(ctx.linkShapes()).containsEntry("requirement-coverages", COVERAGE);
+        assertThat(ctx.rootIds()).containsEntry("requirements", "0").containsEntry("test-folders", "2")
+                .containsEntry("release-folders", "1");
+        assertThat(ctx.linkShapes()).containsEntry("requirement-coverages", COVERAGE).containsEntry("req-traces", TRACE);
         assertThat(ctx.testTypes()).extracting(AlmEntityType::id).containsExactly("MANUAL");
         assertThat(ctx.unverified()).isEmpty();
         assertThat(ctx.fingerprint()).matches("[0-9a-f]{64}");
@@ -200,5 +205,17 @@ class ProjectContextLoaderTest {
             return e;
         }
         throw new AssertionError("expected a refusal");
+    }
+
+    @Test
+    @DisplayName("S6: no traceability shape is not a refusal — the context says so, and plans no traces")
+    void noTraceShapeIsUnverifiedNotRefused() {
+        when(links.shapeFor(SANDBOX, "requirements", "req-traces", "requirements", "from-req-id"))
+                .thenThrow(new IllegalArgumentException("expected exactly one link shape, found 0"));
+
+        ProjectContext ctx = loader.load(SANDBOX);
+
+        assertThat(ctx.linkShapes()).containsOnlyKeys("requirement-coverages");
+        assertThat(ctx.unverified()).anyMatch(u -> u.contains("traceability"));
     }
 }

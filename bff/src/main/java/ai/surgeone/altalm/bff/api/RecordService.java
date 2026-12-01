@@ -58,7 +58,9 @@ public class RecordService {
             "defect-links", "req-traces", "requirement-coverages",
             // Created through ParameterService, which owns the body ALM needs; edited and deleted
             // here like any row with an id (probe 41).
-            "test-parameters");
+            "test-parameters",
+            // Write-only: no read surface (AlmCollections.writeOnlyEntityOf). Probe 43.
+            "milestones");
 
     private final AlmWriteClient writes;
     private final AlmEntityClient reads;
@@ -247,6 +249,10 @@ public class RecordService {
      */
     private static String writableEntityOf(String collection) {
         if (!AlmCollections.isKnown(collection)) {
+            java.util.Optional<String> writeOnly = AlmCollections.writeOnlyEntityOf(collection);
+            if (writeOnly.isPresent() && WRITABLE_COLLECTIONS.contains(collection)) {
+                return writeOnly.get();
+            }
             throw new IllegalArgumentException("unknown collection '" + collection + "'");
         }
         if (!WRITABLE_COLLECTIONS.contains(collection)) {

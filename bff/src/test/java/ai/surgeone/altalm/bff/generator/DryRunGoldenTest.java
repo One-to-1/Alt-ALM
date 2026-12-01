@@ -32,6 +32,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class DryRunGoldenTest {
 
     private static final Path GOLDEN = Path.of("src", "test", "resources", "generator", "golden-s2.json");
+    private static final Path GOLDEN_S6 = Path.of("src", "test", "resources", "generator", "golden-s6.json");
     private static final LocalDate ANCHOR = LocalDate.of(2026, 1, 1);
 
     private static GenerationPlan plan(long seed, String subtype) {
@@ -100,5 +101,41 @@ class DryRunGoldenTest {
     void goldenIsMasked() throws IOException {
         String golden = Files.readString(GOLDEN, StandardCharsets.UTF_8);
         assertThat(golden).doesNotContain("qcbin").doesNotContain("http");
+    }
+
+    /**
+     * S6's contract-run shape: 1 release folder × 2 releases × 2 cycles × 1 milestone, a depth-3,
+     * fanout-2 requirement tree, trace density 0.3.
+     */
+    private static GenerationPlan s6Plan() {
+        return new GenerationPlan("DOM", "SANDBOX", 42L,
+                new GenerationPlan.Counts(1, 2, 2, 3, 2, 1, 2, 2, 1),
+                new GenerationPlan.Density(0.7, 0.3),
+                new GenerationPlan.Options("MANUAL", ANCHOR));
+    }
+
+    @Test
+    @DisplayName("S6 seed 42, run 000000: byte-equal to golden-s6.json, and clean")
+    void goldenS6() throws IOException {
+        ProjectContext ctx = GeneratorFixtures.sandboxContext();
+        ResolvedRun run = new PlanResolver("ALTALM-GEN").resolve(s6Plan(), ctx, "000000", 42);
+        DryRunPreview preview = new PreviewRenderer().render(run, ctx, GeneratorFixtures.validator(ctx));
+        Map<String, Object> both = new LinkedHashMap<>();
+        both.put("preview", preview.toCanonical());
+        both.put("run", CanonicalJson.run(run));
+        String actual = CanonicalJson.write(both);
+        if (Boolean.getBoolean("generator.golden.update")) {
+            Files.writeString(GOLDEN_S6, actual, StandardCharsets.UTF_8);
+        }
+        assertThat(actual).isEqualTo(Files.readString(GOLDEN_S6, StandardCharsets.UTF_8).replace(String.valueOf((char) 13), ""));
+        assertThat(preview.problems()).isEmpty();
+        // The order probe 43 sent and committed: name, parent-id, start-date, end-date.
+        assertThat(preview.samples().get("release-cycles")).extracting(DryRunPreview.SampleField::field)
+                .containsExactly("name", "parent-id", "start-date", "end-date");
+        assertThat(preview.samples().get("milestones").get(1).values()).containsExactly("<REL-001>");
+        assertThat(run.counts()).containsEntry("release-folders", 1).containsEntry("releases", 2)
+                .containsEntry("release-cycles", 4).containsEntry("milestones", 2)
+                .containsEntry("requirements", 14);
+        assertThat(run.counts().get("req-traces")).isPositive();
     }
 }

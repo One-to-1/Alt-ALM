@@ -54,8 +54,53 @@ public final class GeneratorDto {
                                  String prefix, int maxRowsPerRun) {
     }
 
-    /** {@link GenerationPlan}'s options, with the date anchor as {@code yyyy-MM-dd}. */
-    public record OptionsDto(String testSubtypeId, String dateAnchor) {
+    /**
+     * {@link GenerationPlan}'s options, with the date anchor as {@code yyyy-MM-dd}.
+     *
+     * @param containerTypeId the requirement subtype of a tree's internal nodes; null for the default
+     */
+    public record OptionsDto(String testSubtypeId, String dateAnchor, String containerTypeId) {
+    }
+
+    /**
+     * {@link GenerationPlan.Counts} on the wire. ⚠️ Boxed on purpose: Jackson 3 refuses a missing
+     * member for a primitive ({@code FAIL_ON_NULL_FOR_PRIMITIVES}), so a client written before S6
+     * added the release and tree counts would get a 400 for a plan that was valid yesterday. Absent
+     * means what an S2 plan meant: flat requirements (depth 1), nothing else.
+     */
+    public record CountsDto(Integer testFolders, Integer testsPerFolder, Integer requirements,
+                            Integer requirementDepth, Integer requirementFanout, Integer releaseFolders,
+                            Integer releasesPerFolder, Integer cyclesPerRelease, Integer milestonesPerRelease) {
+
+        static CountsDto of(GenerationPlan.Counts c) {
+            return new CountsDto(c.testFolders(), c.testsPerFolder(), c.requirements(), c.requirementDepth(),
+                    c.requirementFanout(), c.releaseFolders(), c.releasesPerFolder(), c.cyclesPerRelease(),
+                    c.milestonesPerRelease());
+        }
+
+        GenerationPlan.Counts toCounts() {
+            return new GenerationPlan.Counts(or0(testFolders), or0(testsPerFolder), or0(requirements),
+                    requirementDepth == null ? 1 : requirementDepth, or0(requirementFanout),
+                    or0(releaseFolders), or0(releasesPerFolder), or0(cyclesPerRelease),
+                    or0(milestonesPerRelease));
+        }
+
+        private static int or0(Integer v) {
+            return v == null ? 0 : v;
+        }
+    }
+
+    /** {@link GenerationPlan.Density} on the wire; boxed for the same reason as {@link CountsDto}. */
+    public record DensityDto(Double coveragePerRequirement, Double tracesPerRequirement) {
+
+        static DensityDto of(GenerationPlan.Density d) {
+            return new DensityDto(d.coveragePerRequirement(), d.tracesPerRequirement());
+        }
+
+        GenerationPlan.Density toDensity() {
+            return new GenerationPlan.Density(coveragePerRequirement == null ? 0 : coveragePerRequirement,
+                    tracesPerRequirement == null ? 0 : tracesPerRequirement);
+        }
     }
 
     /**
@@ -63,13 +108,14 @@ public final class GeneratorDto {
      *
      * @param seed decimal string, or null/blank for "assign one"
      */
-    public record PlanDto(String domain, String project, String seed, GenerationPlan.Counts counts,
-                          GenerationPlan.Density density, OptionsDto options) {
+    public record PlanDto(String domain, String project, String seed, CountsDto counts,
+                          DensityDto density, OptionsDto options) {
 
         static PlanDto of(GenerationPlan p) {
             return new PlanDto(p.domain(), p.project(), p.seed() == null ? null : Long.toString(p.seed()),
-                    p.counts(), p.density(), new OptionsDto(p.options().testSubtypeId(),
-                    p.options().dateAnchor() == null ? null : p.options().dateAnchor().toString()));
+                    CountsDto.of(p.counts()), DensityDto.of(p.density()), new OptionsDto(p.options().testSubtypeId(),
+                    p.options().dateAnchor() == null ? null : p.options().dateAnchor().toString(),
+                    p.options().containerTypeId()));
         }
 
         GenerationPlan toPlan() {
@@ -86,8 +132,10 @@ public final class GeneratorDto {
             } catch (DateTimeParseException e) {
                 throw new IllegalArgumentException("options.dateAnchor must be yyyy-MM-dd");
             }
-            return new GenerationPlan(domain, project, s, counts, density,
-                    new GenerationPlan.Options(options == null ? null : options.testSubtypeId(), anchor));
+            return new GenerationPlan(domain, project, s, counts == null ? null : counts.toCounts(),
+                    density == null ? null : density.toDensity(),
+                    new GenerationPlan.Options(options == null ? null : options.testSubtypeId(), anchor,
+                            options == null ? null : options.containerTypeId()));
         }
     }
 

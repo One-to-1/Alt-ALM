@@ -43,14 +43,20 @@ import java.util.regex.Pattern;
  * preview has the digest the operator approved — and deletes only that preview's rows.
  *
  * <p><strong>Every row is checked against ALM before it is listed</strong>, in both modes: a named
- * row must still carry the run's prefix, and a coverage row must join two rows of the same run
+ * row must still carry the run's prefix, and a link row must join two rows of the same run
  * (data-generator-spec §2.5, transitive provenance). A manifest is a local file; this is what makes a
  * stale or edited one unable to aim a delete at somebody else's record.
  *
- * <p>⚠️ The coverage endpoint fields ({@code requirement-id}, {@code test-id}) are the names api-ref
- * 6.2 and probes 38/39 verified, and that every coverage shape this BFF derives has carried. They are
- * named here rather than derived because a cleanup must work when the metadata it would derive from
- * is the thing that changed.
+ * <p>⚠️ The link endpoint fields — coverage {@code requirement-id}/{@code test-id} (api-ref 6.2,
+ * probes 38/39), traces {@code from-req-id}/{@code to-req-id} (api-ref 6.3, probe 43) — are named here
+ * rather than derived because a cleanup must work when the metadata it would derive from is the thing
+ * that changed.
+ *
+ * <p>⚠️ <strong>Known gap:</strong> a link somebody else made <em>into</em> a generated record (a real
+ * requirement covered by a generated test, say) is not looked for. It is not deleted directly, but
+ * deleting the generated record may take it with it — whether ALM cascades a link on deleting an
+ * endpoint is UNVERIFIED. Finding them would cost one read per generated record per endpoint field,
+ * because an OR-list over a foreign key is a 500 (S4).
  */
 @Component
 public class GeneratorCleaner {
@@ -61,9 +67,41 @@ public class GeneratorCleaner {
     static final int CHUNK = 100;
 
     private static final Pattern RUN_ID = Pattern.compile("^[0-9a-f]{6}$");
-    private static final String COVERAGE = GenEntity.REQ_COVERAGE.collection();
-    private static final String COV_REQUIREMENT = "requirement-id";
-    private static final String COV_TEST = "test-id";
+    /**
+     * The two endpoints of each link entity the generator writes: the field holding each end, and
+     * which entity it points into.
+     */
+    record LinkEnds(String ownerField, GenEntity owner, String targetField, GenEntity target) {
+    }
+
+    static final Map<GenEntity, LinkEnds> LINK_ENDS = Map.of(
+            GenEntity.REQ_COVERAGE, new LinkEnds("requirement-id", GenEntity.REQUIREMENT, "test-id", GenEntity.TEST),
+            GenEntity.REQ_TRACE, new LinkEnds("from-req-id", GenEntity.REQUIREMENT, "to-req-id", GenEntity.REQUIREMENT));
+
+    /** Named entities, in the order the sweep deletes them: every child before its container. */
+    static final List<GenEntity> SWEEP_DELETE_ORDER = List.of(
+            GenEntity.TEST, GenEntity.TEST_FOLDER, GenEntity.REQUIREMENT,
+            GenEntity.MILESTONE, GenEntity.RELEASE_CYCLE, GenEntity.RELEASE, GenEntity.RELEASE_FOLDER);
+
+    /** Link entities, in the order the sweep deletes them — before any named row. */
+    static final List<GenEntity> SWEEP_LINK_ORDER = List.of(GenEntity.REQ_COVERAGE, GenEntity.REQ_TRACE);
+
+    /**
+     * Container → the entities that sit in it by {@code parent-id}. A container holding a child this
+     * run did not create is left in place, with its ancestors.
+     */
+    static final Map<GenEntity, List<GenEntity>> CHILDREN_OF = Map.of(
+            GenEntity.TEST_FOLDER, List.of(GenEntity.TEST, GenEntity.TEST_FOLDER),
+            GenEntity.REQUIREMENT, List.of(GenEntity.REQUIREMENT),
+            GenEntity.RELEASE_FOLDER, List.of(GenEntity.RELEASE, GenEntity.RELEASE_FOLDER),
+            GenEntity.RELEASE, List.of(GenEntity.RELEASE_CYCLE, GenEntity.MILESTONE));
+
+    /** A generated container's own parent entity, when that parent may also be the run's. */
+    static final Map<GenEntity, GenEntity> PARENT_OF = Map.of(
+            GenEntity.TEST_FOLDER, GenEntity.TEST_FOLDER,
+            GenEntity.REQUIREMENT, GenEntity.REQUIREMENT,
+            GenEntity.RELEASE_FOLDER, GenEntity.RELEASE_FOLDER,
+            GenEntity.RELEASE, GenEntity.RELEASE_FOLDER);
 
     private final GeneratorGate gate;
     private final GeneratorWriter writer;
@@ -108,9 +146,8 @@ public class GeneratorCleaner {
 
         String runPrefix = runPrefix(runId);
         List<String> refused = new ArrayList<>();
-        // The run's own requirement and test ids: a coverage row is ours only if it joins two of them.
-        Set<String> runReqs = new LinkedHashSet<>();
-        Set<String> runTests = new LinkedHashSet<>();
+        // The run's own ids per entity: a link row is ours only if it joins two of them.
+        Map<GenEntity, Set<String>> runIds = new HashMap<>();
         Map<String, List<ManifestLine.Settled>> byCollection = new LinkedHashMap<>();
         Set<String> seen = new LinkedHashSet<>();
         for (ManifestLine.Settled s : settled) {
@@ -121,11 +158,8 @@ public class GeneratorCleaner {
             if (!seen.add(s.collection() + "/" + s.id())) {
                 continue;
             }
-            if (s.collection().equals(GenEntity.REQUIREMENT.collection())) {
-                runReqs.add(s.id());
-            } else if (s.collection().equals(GenEntity.TEST.collection())) {
-                runTests.add(s.id());
-            }
+            runIds.computeIfAbsent(GenEntity.ofCollection(s.collection()).orElseThrow(), k -> new LinkedHashSet<>())
+                    .add(s.id());
             byCollection.computeIfAbsent(s.collection(), c -> new ArrayList<>()).add(s);
         }
 
@@ -148,7 +182,7 @@ public class GeneratorCleaner {
             }
             AlmEntityPage.AlmEntity row = live.get(ref);
             if (row != null) {
-                Optional<String> why = notOurs(s.collection(), row, runPrefix, runReqs, runTests);
+                Optional<String> why = notOurs(s.collection(), row, runPrefix, runIds);
                 if (why.isPresent()) {
                     refused.add(ref + ": " + why.get());
                     continue;
@@ -181,7 +215,7 @@ public class GeneratorCleaner {
         List<String> refused = new ArrayList<>();
 
         Map<GenEntity, List<AlmEntityPage.AlmEntity>> named = new LinkedHashMap<>();
-        for (GenEntity e : List.of(GenEntity.REQUIREMENT, GenEntity.TEST_FOLDER, GenEntity.TEST)) {
+        for (GenEntity e : SWEEP_DELETE_ORDER) {
             List<AlmEntityPage.AlmEntity> ours = new ArrayList<>();
             for (AlmEntityPage.AlmEntity row : entities.pageAll(project, e.collection(),
                     AlmQuery.none().filterPrefix("name", runPrefix).fields("id", "name", "parent-id"),
@@ -199,36 +233,41 @@ public class GeneratorCleaner {
             named.put(e, ours);
         }
 
-        Set<String> reqIds = idsOf(named.get(GenEntity.REQUIREMENT));
-        Set<String> testIds = idsOf(named.get(GenEntity.TEST));
+        Map<GenEntity, Set<String>> runIds = new HashMap<>();
+        named.forEach((e, rows) -> runIds.put(e, idsOf(rows)));
 
-        // Nameless children, by foreign key into swept parents only — never {name[..]} on a
+        // Nameless link rows, by foreign key into swept owners only — never {name[..]} on a
         // collection without a name, which ALM answers with a 404 (probes 28/38).
-        // ⚠️ One query PER requirement, not an OR list: {requirement-id[a OR b]} on this collection
-        // is HTTP 500 "Failed to set params in the parametrized query" (S4 live check, 2026-11-30;
-        // test-id the same), while a single value is verified (probe log §1469). An OR list on id
-        // works, which is why the replay's id reads can batch and this cannot.
+        // ⚠️ One query PER owner, not an OR list: {requirement-id[a OR b]} on coverage is HTTP 500
+        // "Failed to set params in the parametrized query" (S4 live check, 2026-11-30; test-id the
+        // same), while a single value is verified (probe log §1469). An OR list on id works, which
+        // is why the replay's id reads can batch and this cannot.
         List<CleanupPreview.Item> items = new ArrayList<>();
-        Set<String> coverageSeen = new LinkedHashSet<>();
-        for (String reqId : reqIds) {
-            for (AlmEntityPage.AlmEntity row : entities.pageAll(project, COVERAGE,
-                    AlmQuery.none().filter(COV_REQUIREMENT, reqId)
-                            .fields("id", COV_REQUIREMENT, COV_TEST), MAX_ROWS)) {
-                String id = row.id().orElse("");
-                if (id.isBlank() || !coverageSeen.add(id)) {
-                    continue;
+        for (GenEntity link : SWEEP_LINK_ORDER) {
+            LinkEnds ends = LINK_ENDS.get(link);
+            Set<String> linkSeen = new LinkedHashSet<>();
+            for (String ownerId : runIds.getOrDefault(ends.owner(), Set.of())) {
+                for (AlmEntityPage.AlmEntity row : entities.pageAll(project, link.collection(),
+                        AlmQuery.none().filter(ends.ownerField(), ownerId)
+                                .fields("id", ends.ownerField(), ends.targetField()), MAX_ROWS)) {
+                    String id = row.id().orElse("");
+                    if (id.isBlank() || !linkSeen.add(id)) {
+                        continue;
+                    }
+                    Optional<String> why = notOurs(link.collection(), row, runPrefix, runIds);
+                    if (why.isPresent()) {
+                        refused.add(link.collection() + "/" + id + ": " + why.get());
+                        continue;
+                    }
+                    items.add(new CleanupPreview.Item(link.collection(), id,
+                            link == GenEntity.REQ_COVERAGE ? "coverage" : "trace", true));
                 }
-                Optional<String> why = notOurs(COVERAGE, row, runPrefix, reqIds, testIds);
-                if (why.isPresent()) {
-                    refused.add(COVERAGE + "/" + id + ": " + why.get());
-                    continue;
-                }
-                items.add(new CleanupPreview.Item(COVERAGE, id, "coverage", true));
             }
         }
 
-        // Reverse DAG: links, tests, test folders (deepest first), requirements (deepest first).
-        for (GenEntity e : List.of(GenEntity.TEST, GenEntity.TEST_FOLDER, GenEntity.REQUIREMENT)) {
+        // Reverse DAG: tests, test folders, requirements, then the release branch — each tree
+        // deepest first, so every child goes before its container.
+        for (GenEntity e : SWEEP_DELETE_ORDER) {
             for (AlmEntityPage.AlmEntity row : deepestFirst(named.get(e))) {
                 items.add(new CleanupPreview.Item(e.collection(), row.id().orElseThrow(),
                         row.first("name").orElse(""), true));
@@ -323,25 +362,31 @@ public class GeneratorCleaner {
      * Why a live row is not this run's to delete, or empty when it is.
      */
     private static Optional<String> notOurs(String collection, AlmEntityPage.AlmEntity row, String runPrefix,
-                                            Set<String> runReqs, Set<String> runTests) {
+                                            Map<GenEntity, Set<String>> runIds) {
         GenEntity entity = GenEntity.ofCollection(collection).orElseThrow();
         if (entity.named()) {
             return row.first("name").orElse("").startsWith(runPrefix)
                     ? Optional.empty()
                     : Optional.of("its name lacks the run prefix");
         }
-        String req = row.first(COV_REQUIREMENT).orElse("");
-        String test = row.first(COV_TEST).orElse("");
-        return runReqs.contains(req) && runTests.contains(test)
+        LinkEnds ends = LINK_ENDS.get(entity);
+        if (ends == null) {
+            return Optional.of("it is a link the cleanup does not know the endpoints of");
+        }
+        String owner = row.first(ends.ownerField()).orElse("");
+        String target = row.first(ends.targetField()).orElse("");
+        return runIds.getOrDefault(ends.owner(), Set.of()).contains(owner)
+                && runIds.getOrDefault(ends.target(), Set.of()).contains(target)
                 ? Optional.empty()
                 : Optional.of("it links a record this run did not create");
     }
 
     private List<AlmEntityPage.AlmEntity> readByIds(AlmProjectRef project, String collection, List<String> ids) {
         GenEntity entity = GenEntity.ofCollection(collection).orElseThrow();
-        String[] fields = entity.named()
+        LinkEnds ends = LINK_ENDS.get(entity);
+        String[] fields = entity.named() || ends == null
                 ? new String[] {"id", "name", "parent-id"}
-                : new String[] {"id", COV_REQUIREMENT, COV_TEST};
+                : new String[] {"id", ends.ownerField(), ends.targetField()};
         List<AlmEntityPage.AlmEntity> out = new ArrayList<>();
         for (List<String> chunk : chunks(ids)) {
             out.addAll(entities.pageAll(project, collection,
@@ -354,36 +399,42 @@ public class GeneratorCleaner {
      * Drops every container that holds a record this run did not create — and, since a kept row
      * keeps its parent too, every ancestor of one — reporting each as refused.
      *
-     * <p>⚠️ Whether deleting a test folder or a requirement takes its children with it is UNVERIFIED
-     * (probe 8 saw an OTA folder delete <em>orphan</em> tests; REST may differ). Either answer is bad
-     * for a child that is not ours: deleted with the parent, or orphaned under nothing. So a folder
-     * somebody filed a real test in, or a requirement somebody hung a real child under, is left in
-     * place with that child.
+     * <p>⚠️ Whether deleting a container takes its children with it is UNVERIFIED (probe 8 saw an OTA
+     * folder delete <em>orphan</em> tests; REST may differ). Either answer is bad for a child that is
+     * not ours: deleted with the parent, or orphaned under nothing. So a folder somebody filed a real
+     * test in, a requirement somebody hung a real child under, or a release somebody added a cycle
+     * to, is left in place with that child ({@link #CHILDREN_OF}).
      *
      * @param ours per entity, our live row ids → their parent-id
      */
     private List<CleanupPreview.Item> withoutHeldOpen(AlmProjectRef project, List<CleanupPreview.Item> items,
                                                       Map<GenEntity, Map<String, String>> ours,
                                                       List<String> refused) {
-        Map<String, String> folders = ours.getOrDefault(GenEntity.TEST_FOLDER, Map.of());
-        Map<String, String> reqs = ours.getOrDefault(GenEntity.REQUIREMENT, Map.of());
         Set<String> kept = new LinkedHashSet<>();
-        kept.addAll(parentsOfForeignChildren(project, GenEntity.TEST, folders.keySet(),
-                ours.getOrDefault(GenEntity.TEST, Map.of()).keySet(), GenEntity.TEST_FOLDER));
-        kept.addAll(parentsOfForeignChildren(project, GenEntity.TEST_FOLDER, folders.keySet(),
-                folders.keySet(), GenEntity.TEST_FOLDER));
-        kept.addAll(parentsOfForeignChildren(project, GenEntity.REQUIREMENT, reqs.keySet(),
-                reqs.keySet(), GenEntity.REQUIREMENT));
+        for (Map.Entry<GenEntity, List<GenEntity>> c : CHILDREN_OF.entrySet()) {
+            Set<String> containers = ours.getOrDefault(c.getKey(), Map.of()).keySet();
+            if (containers.isEmpty()) {
+                continue;
+            }
+            for (GenEntity child : c.getValue()) {
+                kept.addAll(parentsOfForeignChildren(project, child, containers,
+                        ours.getOrDefault(child, Map.of()).keySet(), c.getKey()));
+            }
+        }
         // A kept row keeps its parent, up the tree, within the run's own rows.
         boolean grew = true;
         while (grew) {
             grew = false;
             for (String ref : List.copyOf(kept)) {
-                String collection = ref.substring(0, ref.indexOf('/'));
+                GenEntity entity = GenEntity.ofCollection(ref.substring(0, ref.indexOf('/'))).orElseThrow();
                 String id = ref.substring(ref.indexOf('/') + 1);
-                Map<String, String> parents = collection.equals(GenEntity.REQUIREMENT.collection()) ? reqs : folders;
-                String parent = parents.get(id);
-                if (parent != null && parents.containsKey(parent) && kept.add(collection + "/" + parent)) {
+                GenEntity parentEntity = PARENT_OF.get(entity);
+                if (parentEntity == null) {
+                    continue;
+                }
+                String parent = ours.getOrDefault(entity, Map.of()).get(id);
+                if (parent != null && ours.getOrDefault(parentEntity, Map.of()).containsKey(parent)
+                        && kept.add(parentEntity.collection() + "/" + parent)) {
                     grew = true;
                 }
             }

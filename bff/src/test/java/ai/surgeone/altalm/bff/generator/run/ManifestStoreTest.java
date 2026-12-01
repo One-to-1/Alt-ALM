@@ -77,6 +77,39 @@ class ManifestStoreTest {
     }
 
     @Test
+    @DisplayName("S6: the header keeps every tree, release and trace count and the container subtype")
+    void s6HeaderRoundTrip() {
+        ManifestLine.Header h = new ManifestLine.Header(ManifestLine.VERSION, "000002", 5L, "digest-2",
+                PROJECT.pseudonym(), "ALTALM-GEN", new GenerationPlan.Counts(1, 2, 3, 3, 2, 1, 2, 3, 4),
+                new GenerationPlan.Density(0.5, 0.25), "MANUAL", "1", LocalDate.of(2026, 1, 1), 40, AT);
+        ManifestStore store = store();
+        store.create(h).close();
+        try (Manifest reopened = store.open("000002").orElseThrow()) {
+            assertThat(reopened.header()).isEqualTo(h);
+            GenerationPlan plan = reopened.header().planFor(PROJECT);
+            assertThat(plan.counts()).isEqualTo(h.counts());
+            assertThat(plan.density().tracesPerRequirement()).isEqualTo(0.25);
+            assertThat(plan.options().containerTypeId()).isEqualTo("1");
+        }
+    }
+
+    @Test
+    @DisplayName("a header written before S6 still reads, as the flat, release-free plan it was")
+    void preS6HeaderReads() throws Exception {
+        String old = "{\"type\":\"header\",\"v\":1,\"runId\":\"000003\",\"seed\":\"9\",\"digest\":\"d\","
+                + "\"project\":\"" + PROJECT.pseudonym() + "\",\"prefix\":\"ALTALM-GEN\",\"testFolders\":1,"
+                + "\"testsPerFolder\":2,\"requirements\":3,\"coveragePerRequirement\":0.5,"
+                + "\"testSubtypeId\":\"MANUAL\",\"dateAnchor\":null,\"totalRows\":9,"
+                + "\"startedAt\":\"2026-11-30T10:15:30Z\"}";
+        ManifestLine line = ManifestCodec.read(old);
+        assertThat(line).isInstanceOf(ManifestLine.Header.class);
+        ManifestLine.Header h = (ManifestLine.Header) line;
+        assertThat(h.counts()).isEqualTo(new GenerationPlan.Counts(1, 2, 3));
+        assertThat(h.density()).isEqualTo(new GenerationPlan.Density(0.5));
+        assertThat(h.containerTypeId()).isNull();
+    }
+
+    @Test
     @DisplayName("⚠️ the file holds the pseudonym and never the domain or project name")
     void pseudonymOnly() throws Exception {
         ManifestStore store = store();

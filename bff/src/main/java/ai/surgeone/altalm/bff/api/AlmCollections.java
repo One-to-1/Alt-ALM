@@ -181,4 +181,22 @@ public final class AlmCollections {
     public static boolean isLinkable(String collection) {
         return LINKABLE.contains(collection);
     }
+
+    /**
+     * Collections that may be <strong>written but not browsed</strong> — no grid, no tab, no module,
+     * no attachment route. Deliberately apart from {@link #ENTITY_OF}, which every read surface keys
+     * on: putting {@code milestones} there would make a Milestones module appear in the SPA, with a
+     * grid nobody designed.
+     *
+     * <p>{@code milestones} is here for the record generator (P4a S6). Probe 43 created milestones in
+     * {@code AlmEntityBody}'s own field order and read them back; probe 5 found they live under a
+     * release ({@code MS_RELEASE_ID}). ⚠️ It also makes {@code POST /api/records/milestones} work — a
+     * deliberate, probe-verified widening, with no read surface behind it.
+     */
+    private static final Map<String, String> WRITE_ONLY_ENTITY_OF = Map.of("milestones", "milestone");
+
+    /** The entity of a write-only collection, or empty for every other collection. */
+    public static java.util.Optional<String> writeOnlyEntityOf(String collection) {
+        return java.util.Optional.ofNullable(collection == null ? null : WRITE_ONLY_ENTITY_OF.get(collection));
+    }
 }

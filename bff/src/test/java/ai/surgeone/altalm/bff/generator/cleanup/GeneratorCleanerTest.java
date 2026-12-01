@@ -366,6 +366,61 @@ class GeneratorCleanerTest {
         assertThat(preview.refused()).filteredOn(r -> r.startsWith("requirements/")).hasSize(3);
     }
 
+    // ---------------------------------------------------------------------------------- S6
+
+    /** S6 rows on top of {@link #seedRun}: rfld 70 ⊃ release 71 ⊃ cycle 72 + milestone 73; trace 45 = 30→31. */
+    private void seedS6() {
+        seedRun();
+        put("release-folders", "70", "name", P + "RFLD-001", "parent-id", "1");
+        put("releases", "71", "name", P + "REL-001", "parent-id", "70");
+        put("release-cycles", "72", "name", P + "CYC-001", "parent-id", "71");
+        put("milestones", "73", "name", P + "MS-001", "parent-id", "71");
+        put("req-traces", "45", "from-req-id", "30", "to-req-id", "31");
+    }
+
+    @Test
+    @DisplayName("S6 sweep: links first (coverage, traces), then every tree child-first, the release branch last")
+    void sweepS6Order() {
+        seedS6();
+
+        CleanupPreview preview = cleaner.previewSweep(SANDBOX, RUN);
+
+        assertThat(refs(preview)).containsExactly("requirement-coverages/40", "req-traces/45",
+                "tests/21", "tests/20", "test-folders/10", "requirements/31", "requirements/30",
+                "milestones/73", "release-cycles/72", "releases/71", "release-folders/70");
+        assertThat(queries).filteredOn(q -> q.startsWith("req-traces"))
+                .allMatch(q -> q.contains("from-req-id[30]") || q.contains("from-req-id[31]"));
+        assertThat(run(preview).complete()).isTrue();
+        assertThat(alm.values()).allMatch(Map::isEmpty);
+    }
+
+    @Test
+    @DisplayName("S6: a trace into a requirement this run did not create is refused, never deleted")
+    void foreignTraceRefused() {
+        seedS6();
+        put("requirements", "50", "name", "Real requirement", "parent-id", "0");
+        put("req-traces", "46", "from-req-id", "31", "to-req-id", "50");
+
+        CleanupPreview preview = cleaner.previewSweep(SANDBOX, RUN);
+
+        assertThat(refs(preview)).contains("req-traces/45").doesNotContain("req-traces/46", "requirements/50");
+        assertThat(preview.refused()).anyMatch(r -> r.startsWith("req-traces/46"));
+    }
+
+    @Test
+    @DisplayName("S6: a release holding somebody else's cycle stays, and so does its folder")
+    void heldOpenRelease() {
+        seedS6();
+        put("release-cycles", "80", "name", "Real cycle", "parent-id", "71");
+
+        CleanupPreview preview = cleaner.previewSweep(SANDBOX, RUN);
+
+        assertThat(refs(preview)).contains("release-cycles/72", "milestones/73")
+                .doesNotContain("releases/71", "release-folders/70", "release-cycles/80");
+        assertThat(preview.refused()).anyMatch(r -> r.startsWith("releases/71"))
+                .anyMatch(r -> r.startsWith("release-folders/70"));
+    }
+
     // ---------------------------------------------------------------------------------- the gate
 
     @Test

@@ -39,13 +39,15 @@ public sealed interface ManifestLine
      * @param counts           the plan's counts
      * @param density          the plan's density
      * @param testSubtypeId    the plan's test subtype option
+     * @param containerTypeId  the plan's requirement container subtype option, or null
      * @param dateAnchor       the plan's stamped "today", or null
      * @param totalRows        rows in the resolved run
      * @param startedAt        when the run started
      */
     record Header(int version, String runId, long seed, String digest, String projectPseudonym,
                   String prefix, GenerationPlan.Counts counts, GenerationPlan.Density density,
-                  String testSubtypeId, LocalDate dateAnchor, int totalRows, Instant startedAt)
+                  String testSubtypeId, String containerTypeId, LocalDate dateAnchor, int totalRows,
+                  Instant startedAt)
             implements ManifestLine {
 
         public Header {
@@ -56,13 +58,21 @@ public sealed interface ManifestLine
             Objects.requireNonNull(density, "density");
         }
 
+        /** An S2-shaped header: no container subtype. */
+        public Header(int version, String runId, long seed, String digest, String projectPseudonym,
+                      String prefix, GenerationPlan.Counts counts, GenerationPlan.Density density,
+                      String testSubtypeId, LocalDate dateAnchor, int totalRows, Instant startedAt) {
+            this(version, runId, seed, digest, projectPseudonym, prefix, counts, density, testSubtypeId,
+                    null, dateAnchor, totalRows, startedAt);
+        }
+
         /**
          * The plan this run was resolved from, aimed at {@code project}. The caller supplies the
          * project because the manifest deliberately does not know it.
          */
         public GenerationPlan planFor(AlmProjectRef project) {
             return new GenerationPlan(project.domain(), project.project(), seed, counts, density,
-                    new GenerationPlan.Options(testSubtypeId, dateAnchor));
+                    new GenerationPlan.Options(testSubtypeId, dateAnchor, containerTypeId));
         }
     }
 

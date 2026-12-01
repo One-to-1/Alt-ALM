@@ -38,8 +38,16 @@ final class ManifestCodec {
                 m.put("testFolders", h.counts().testFolders());
                 m.put("testsPerFolder", h.counts().testsPerFolder());
                 m.put("requirements", h.counts().requirements());
+                m.put("requirementDepth", h.counts().requirementDepth());
+                m.put("requirementFanout", h.counts().requirementFanout());
+                m.put("releaseFolders", h.counts().releaseFolders());
+                m.put("releasesPerFolder", h.counts().releasesPerFolder());
+                m.put("cyclesPerRelease", h.counts().cyclesPerRelease());
+                m.put("milestonesPerRelease", h.counts().milestonesPerRelease());
                 m.put("coveragePerRequirement", h.density().coveragePerRequirement());
+                m.put("tracesPerRequirement", h.density().tracesPerRequirement());
                 m.put("testSubtypeId", h.testSubtypeId());
+                m.put("containerTypeId", h.containerTypeId());
                 m.put("dateAnchor", h.dateAnchor() == null ? null : h.dateAnchor().toString());
                 m.put("totalRows", h.totalRows());
                 m.put("startedAt", str(h.startedAt()));
@@ -120,10 +128,16 @@ final class ManifestCodec {
             case "header" -> new ManifestLine.Header(
                     integer(n, "v"), text(n, "runId"), Long.parseLong(required(n, "seed")),
                     text(n, "digest"), text(n, "project"), text(n, "prefix"),
+                    // S6 members default to what an S2 manifest meant: absent is flat, no releases,
+                    // no traces — so a run written before S6 re-resolves to the same digest.
                     new GenerationPlan.Counts(integer(n, "testFolders"), integer(n, "testsPerFolder"),
-                            integer(n, "requirements")),
-                    new GenerationPlan.Density(number(n, "coveragePerRequirement")),
-                    text(n, "testSubtypeId"),
+                            integer(n, "requirements"), integer(n, "requirementDepth", 1),
+                            integer(n, "requirementFanout", 0), integer(n, "releaseFolders", 0),
+                            integer(n, "releasesPerFolder", 0), integer(n, "cyclesPerRelease", 0),
+                            integer(n, "milestonesPerRelease", 0)),
+                    new GenerationPlan.Density(number(n, "coveragePerRequirement"),
+                            number(n, "tracesPerRequirement", 0)),
+                    text(n, "testSubtypeId"), text(n, "containerTypeId"),
                     text(n, "dateAnchor") == null ? null : LocalDate.parse(text(n, "dateAnchor")),
                     integer(n, "totalRows"), instant(n, "startedAt"));
             case "resumed" -> new ManifestLine.Resumed(instant(n, "at"));
@@ -168,6 +182,12 @@ final class ManifestCodec {
         return v.asInt();
     }
 
+    /** An optional integer member: absent or null is {@code fallback}; present and not a number is an error. */
+    private static int integer(JsonNode n, String field, int fallback) {
+        JsonNode v = n.get(field);
+        return v == null || v.isNull() || v.isMissingNode() ? fallback : integer(n, field);
+    }
+
     private static long longValue(JsonNode n, String field) {
         JsonNode v = n.get(field);
         if (v == null || !v.isNumber()) {
@@ -182,6 +202,12 @@ final class ManifestCodec {
             throw new IllegalArgumentException("a manifest line lacks numeric '" + field + "'");
         }
         return v.asDouble();
+    }
+
+    /** An optional number member: absent or null is {@code fallback}; present and not a number is an error. */
+    private static double number(JsonNode n, String field, double fallback) {
+        JsonNode v = n.get(field);
+        return v == null || v.isNull() || v.isMissingNode() ? fallback : number(n, field);
     }
 
     private static boolean bool(JsonNode n, String field) {

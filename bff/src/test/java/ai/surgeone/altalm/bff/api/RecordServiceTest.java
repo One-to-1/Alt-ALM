@@ -442,6 +442,35 @@ class RecordServiceTest {
         }
 
         @Test
+        @DisplayName("milestones are write-only: creatable (probe 43), validated as 'milestone', and no read surface")
+        void milestonesAreWriteOnly() {
+            when(metadata.fields(any(), eq("milestone"))).thenReturn(List.of(
+                    descriptor("id", AlmFieldType.NUMBER),
+                    descriptor("name", AlmFieldType.STRING),
+                    descriptor("parent-id", AlmFieldType.REFERENCE),
+                    descriptor("start-date", AlmFieldType.DATE),
+                    descriptor("end-date", AlmFieldType.DATE)));
+            Map<String, List<String>> fields = new java.util.LinkedHashMap<>();
+            fields.put("name", List.of("ALTALM-MS"));
+            fields.put("parent-id", List.of("71"));
+            fields.put("start-date", List.of("2027-02-01"));
+            fields.put("end-date", List.of("2027-02-15"));
+
+            assertThat(service.create(SANDBOX, "milestones", fields).outcome()).isEqualTo("COMMITTED");
+            verify(metadata).fields(any(), eq("milestone"));
+            verify(writes).create(eq(SANDBOX), eq("milestones"), any());
+
+            // ...and nothing that reads: no module, no tab, no grid.
+            assertThat(AlmCollections.isModule("milestones")).isFalse();
+            assertThat(AlmCollections.isKnown("milestones")).isFalse();
+            assertThat(AlmCollections.readCollectionOf("milestone")).isEmpty();
+            assertThatThrownBy(() -> AlmCollections.entityOf("milestones")).isInstanceOf(IllegalArgumentException.class);
+            assertThat(AlmCollections.writeOnlyEntityOf("milestones")).contains("milestone");
+            assertThat(AlmCollections.writeOnlyEntityOf("requirements")).isEmpty();
+            assertThat(AlmCollections.writeOnlyEntityOf(null)).isEmpty();
+        }
+
+        @Test
         @DisplayName("an unknown collection is refused rather than interpolated into an ALM URL")
         void unknownCollectionIsRefused() {
             assertThatThrownBy(() -> service.create(SANDBOX, "../../admin", body("name", "x")))

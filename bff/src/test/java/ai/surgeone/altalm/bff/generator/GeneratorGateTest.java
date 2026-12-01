@@ -203,6 +203,51 @@ class GeneratorGateTest {
                 .isEqualTo(Refusal.Code.PLAN_INVALID);
     }
 
+    private static GenerationPlan s6(int depth, int fanout, int rfld, int relPer, int cyc, int ms, double traces) {
+        return new GenerationPlan("DOM", "SANDBOX", 1L,
+                new GenerationPlan.Counts(0, 0, 2, depth, fanout, rfld, relPer, cyc, ms),
+                new GenerationPlan.Density(0, traces), GenerationPlan.Options.defaults());
+    }
+
+    @Test
+    @DisplayName("checkPlan S6: trees, release branches and traces that can be placed pass")
+    void checkPlanS6Accepts() {
+        GeneratorGate g = gate(List.of(), false, false);
+        g.checkPlan(s6(3, 2, 1, 2, 2, 1, 0.3));
+        g.checkPlan(s6(1, 0, 0, 0, 0, 0, 0.5));
+        g.checkPlan(s6(6, 1, 0, 0, 0, 0, 0));
+    }
+
+    @Test
+    @DisplayName("checkPlan S6: shapes that cannot be placed are PLAN_INVALID, each with its reason")
+    void checkPlanS6Refuses() {
+        GeneratorGate g = gate(List.of(), false, false);
+        java.util.Map<GenerationPlan, String> bad = new java.util.LinkedHashMap<>();
+        bad.put(s6(3, 0, 0, 0, 0, 0, 0), "requirementFanout of at least 1");
+        bad.put(s6(1, 2, 0, 0, 0, 0, 0), "no effect");
+        bad.put(s6(7, 1, 0, 0, 0, 0, 0), "requirementDepth must be between 1 and 6");
+        bad.put(s6(-1, 1, 0, 0, 0, 0, 0), "requirementDepth");
+        bad.put(s6(1, 0, 0, 2, 0, 0, 0), "needs at least one release folder");
+        bad.put(s6(1, 0, 1, 0, 2, 0, 0), "need at least one release");
+        bad.put(s6(1, 0, 1, 1, 13, 0, 0), "at most 12");
+        bad.put(s6(1, 0, 1, 1, 0, 0, 1.5), "tracesPerRequirement must be between 0 and 1");
+        bad.put(new GenerationPlan("DOM", "SANDBOX", 1L, new GenerationPlan.Counts(0, 0, 1),
+                new GenerationPlan.Density(0, 0.5), null), "at least two requirements");
+        bad.put(s6(1, 0, -1, 0, 0, 0, 0), "releaseFolders is negative");
+        bad.forEach((plan, reason) -> assertThatThrownBy(() -> g.checkPlan(plan))
+                .isInstanceOf(GeneratorRefusedException.class).hasMessageContaining(reason));
+    }
+
+    @Test
+    @DisplayName("worst case S6: every named row exactly, links at their maximum, saturating not wrapping")
+    void worstCaseS6() {
+        // 1 folder, 2 releases, 2×(2 cycles + 1 milestone) = 9 release-branch rows; 2 trees of
+        // depth 3 fanout 2 = 14 requirements; traces at most 14 × 2 = 28.
+        assertThat(GeneratorGate.worstCaseRows(s6(3, 2, 1, 2, 2, 1, 0.3).counts(), 0, 0.3)).isEqualTo(9 + 14 + 28);
+        assertThat(GeneratorGate.worstCaseRows(new GenerationPlan.Counts(0, 0, Integer.MAX_VALUE, 6,
+                Integer.MAX_VALUE, 0, 0, 0, 0), 0, 0)).isEqualTo(Long.MAX_VALUE);
+    }
+
     @Test
     @DisplayName("checkPlan: the row limit is checked against the worst case, never one seed's draw")
     void checkPlanRowLimit() {

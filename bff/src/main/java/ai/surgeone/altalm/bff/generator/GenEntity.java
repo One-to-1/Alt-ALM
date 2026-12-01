@@ -19,7 +19,13 @@ public enum GenEntity {
     TEST_FOLDER("test-folders", "test-folder", "TFLD", true),
     TEST("tests", "test", "TEST", true),
     REQUIREMENT("requirements", "requirement", "REQ", true),
-    REQ_COVERAGE("requirement-coverages", "requirement-coverage", null, false);
+    REQ_COVERAGE("requirement-coverages", "requirement-coverage", null, false),
+    // S6 (probe 43): the release branch, and requirement-to-requirement traceability.
+    RELEASE_FOLDER("release-folders", "release-folder", "RFLD", true),
+    RELEASE("releases", "release", "REL", true),
+    RELEASE_CYCLE("release-cycles", "release-cycle", "CYC", true),
+    MILESTONE("milestones", "milestone", "MS", true),
+    REQ_TRACE("req-traces", "req-trace", null, false);
 
     private final String collection;
     private final String entity;
