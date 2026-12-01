@@ -5,6 +5,7 @@ import { Close, FilterIcon } from '../shell/icons.tsx'
 import type { GridView } from './viewState.ts'
 import { forbiddenCharIn, parseView, serializeView } from './viewState.ts'
 import './FilterPanel.css'
+import { InfoTip } from '../shell/InfoTip.tsx'
 
 interface Props {
   collection: string
@@ -196,6 +197,14 @@ export function FilterPanel({ collection, columns, view, onChange, project }: Pr
 
       {open && (
         <div className="filterpanel-panel" role="dialog" aria-label="Filter this grid">
+          <div className="filterpanel-head">
+            <span className="filterpanel-title">Filters</span>
+            <InfoTip label="filters" align="end">
+              A record must match every condition. A value is matched exactly, or use * as a wildcard (Log*) or a
+              comparison such as &gt;5. A value with spaces is matched as a whole phrase. “Related” fields filter by
+              a linked record — for example, requirements by the name of a test that covers them.
+            </InfoTip>
+          </div>
           {active.length === 0 ? (
             <p className="filterpanel-empty">No field filters. Every condition you add must hold (AND).</p>
           ) : (
@@ -318,6 +327,10 @@ export function FilterPanel({ collection, columns, view, onChange, project }: Pr
             >
               Paste settings…
             </button>
+            <InfoTip label="copying filter settings" align="end">
+              Copy puts these filters and the sort on the clipboard as text. Paste them into the same module in
+              another project or browser; any field that project does not have is left out, and named.
+            </InfoTip>
             {active.length > 0 && (
               <button type="button" className="btn" onClick={() => onChange({ ...view, filters: {} })}>
                 Clear all

@@ -3,6 +3,7 @@ import type { GridRow, RelatedTab, RelatedTable, WriteResult } from '../api/clie
 import { ApiError, createLink, fetchGrid } from '../api/client.ts'
 import { outcomeMessage } from './writeOutcome.ts'
 import './LinkPicker.css'
+import { InfoTip } from '../shell/InfoTip.tsx'
 
 interface Props {
   project: string
@@ -119,7 +120,13 @@ export function LinkPicker({
   return (
     <div className="linkpicker" role="dialog" aria-label={`Link to ${table.label}`}>
       <div className="linkpicker-head">
-        <h4 className="linkpicker-title">Link a {targetNoun(table)}</h4>
+        <h4 className="linkpicker-title">
+          Link a {targetNoun(table)}{' '}
+          <InfoTip label="linking">
+            Creates a link in ALM between this record and the one you pick. Records that are already linked are
+            marked. Removing a link later deletes only the link, never either record.
+          </InfoTip>
+        </h4>
         <button type="button" className="linkpicker-close" onClick={onClose} title="Close">
           ✕
         </button>

@@ -7,6 +7,7 @@ import { PreviewView } from './PreviewView.tsx'
 import { RunProgressView } from './RunProgress.tsx'
 import { useRunPolling } from './useRunPolling.ts'
 import './GeneratorPanel.css'
+import { InfoTip } from '../shell/InfoTip.tsx'
 
 /**
  * The record generator: author a plan, preview it, run exactly what was previewed, watch it, and
@@ -102,7 +103,14 @@ export function GeneratorPanel({ project }: { project: Project }) {
   return (
     <div className="gen-panel">
       <header className="gen-header">
-        <h2>Record Generator</h2>
+        <h2>
+          Record Generator{' '}
+          <InfoTip label="the Record Generator">
+            Fills a project with realistic dummy records for testing: requirements, tests, defects, releases and the
+            links between them. Preview shows exactly what would be created and writes nothing. Every record it
+            creates is named with the run’s prefix, so Cleanup can find and remove that run’s records later.
+          </InfoTip>
+        </h2>
         {config && (
           <p className="gen-target">
             Target: <strong>{config.target.project}</strong> <span className="gen-dim">({config.target.domain})</span>

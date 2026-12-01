@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { GridColumn, GroupBucket } from '../api/client.ts'
 import { ApiError, fetchGroups } from '../api/client.ts'
 import './GroupBar.css'
+import { InfoTip } from '../shell/InfoTip.tsx'
 
 interface Props {
   project: string
@@ -101,6 +102,10 @@ export function GroupBar({
           ))}
         </select>
       </label>
+      <InfoTip label="grouping">
+        Splits the records into groups by one field and counts each group on the ALM server, so the counts cover
+        every record, not just this page. Click a group to show only its records.
+      </InfoTip>
 
       {status === 'loading' && <span className="groupbar-note">Counting…</span>}
 

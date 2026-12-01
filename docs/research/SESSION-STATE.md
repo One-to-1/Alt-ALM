@@ -119,6 +119,11 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   project, loads the list on first open, shows "Related <entity> (alias)" option groups, and an Exclude checkbox
   that sets `<alias>.inclusive-filter:false` (dropped with the alias's last condition). Live in Firefox: 1 covered
   + 169 excluded = 170. 1345 BFF + 228 SPA tests. **P2 left: RBT #17-19, multi-level group #157.**
+  ✅ **Infotips (2026-12-01, user request)**: `spa/src/shell/InfoTip.tsx`, a click toggletip (aria-live bubble,
+  Escape/outside closes, safe inside labels). Placed on: filter panel (how values match, related fields; copy/paste),
+  group-by, columns, bulk update, link picker, comment box, Record Generator header, densities, seed. 232 SPA tests.
+  From now on changes go through a PR (branch -> `gh pr create` -> CI -> `gh pr merge`); CI's BFF job works again
+  (bff/mvnw had no exec bit since the scaffold - every BFF CI run before PR #1 failed with exit 126).
   BFF launch for live checks: `./mvnw -q spring-boot:run "-Dspring-boot.run.arguments=--spring.config.additional-location=file:../Secrets/local.properties"`.
   Live generator tests: `./mvnw test -Pcontract -Dtest=GeneratorRunContractTest
   -Daltalm.generator.manifestDir=<dir off OneDrive>`, BFF stopped.

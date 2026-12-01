@@ -4,6 +4,7 @@ import { fetchChoices, updateRecord } from '../api/client.ts'
 import { FieldInput } from '../detail/FieldInput.tsx'
 import { editableColumns } from '../detail/fieldRules.ts'
 import './BulkUpdate.css'
+import { InfoTip } from '../shell/InfoTip.tsx'
 
 interface Props {
   project: string
@@ -106,7 +107,13 @@ export function BulkUpdate({ project, collection, columns, rows, onFinished, onC
     <section className="bulk-update" aria-label="Update selected records">
       <div className="bulk-update-head">
         <h3>
-          Update {rows.length} selected {rows.length === 1 ? 'record' : 'records'}
+          Update {rows.length} selected {rows.length === 1 ? 'record' : 'records'}{' '}
+          <InfoTip label="bulk update">
+            Sets one field to the same value on every selected record. Each record is saved on its own, so some
+            can succeed while others fail, and each row shows its result. A record someone else changed since you
+            loaded it is not overwritten. “Unknown” means ALM did not confirm the save; it may have gone through, so check
+            that record before trying again.
+          </InfoTip>
         </h3>
         {!running && (
           <button type="button" className="btn" onClick={onClose}>
