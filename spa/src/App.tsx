@@ -149,8 +149,8 @@ interface NavPoint {
   rowId: string | null
   search: string
   /** Group drill-in. Restored too, or Back out of a bucket leaves its filter silently applied. */
-  groupField: string | null
-  groupValue: string | null
+  groupFields: string[]
+  groupValues: string[]
   /** Restored for the same reason: Back out of a scope must not leave its filter applied. */
   scope: RecordScope | null
 }
@@ -222,9 +222,9 @@ function App() {
   const [searchDraft, setSearchDraft] = useState(initialUrl.search ?? '')
   const [search, setSearch] = useState(initialUrl.search ?? '')
   const [columns, setColumns] = useState<string[] | null>(null)
-  /** Group-by: the field, and the bucket drilled into. Grid view only — see the render. */
-  const [groupField, setGroupField] = useState<string | null>(null)
-  const [groupValue, setGroupValue] = useState<string | null>(null)
+  /** Group-by: the fields (outermost first, #157), and the groups drilled into per level. Grid view only. */
+  const [groupFields, setGroupFields] = useState<string[]>([])
+  const [groupValues, setGroupValues] = useState<string[]>([])
   /** Columns of the current grid, lifted so the group control can offer the groupable ones. */
   const [availableColumns, setAvailableColumns] = useState<GridColumn[]>([])
   /** The grid narrowed to one record's related rows — Test Lab's drill-down. */
@@ -239,12 +239,12 @@ function App() {
 
   const pushHistory = useCallback(() => {
     historyRef.current.push({
-      view, collection, folder, rowId: selectedRowId, search, groupField, groupValue, scope,
+      view, collection, folder, rowId: selectedRowId, search, groupFields, groupValues, scope,
     })
     // 50 steps is far more than anyone walks back through, and bounds the memory.
     if (historyRef.current.length > 50) historyRef.current.shift()
     setCanGoBack(true)
-  }, [view, collection, folder, selectedRowId, search, groupField, groupValue, scope])
+  }, [view, collection, folder, selectedRowId, search, groupFields, groupValues, scope])
 
   const goBack = useCallback(() => {
     const previous = historyRef.current.pop()
@@ -255,8 +255,8 @@ function App() {
     setSelectedRowId(previous.rowId)
     setSearch(previous.search)
     setSearchDraft(previous.search)
-    setGroupField(previous.groupField)
-    setGroupValue(previous.groupValue)
+    setGroupFields(previous.groupFields)
+    setGroupValues(previous.groupValues)
     // Parked rather than set: the collection change above will clear it on the next tick, and the
     // pending effect is the one place that survives that.
     pendingScope.current = previous.scope
@@ -325,8 +325,8 @@ function App() {
     setSearch('')
     setSearchDraft('')
     setColumns(null)
-    setGroupField(null)
-    setGroupValue(null)
+    setGroupFields([])
+    setGroupValues([])
     historyRef.current = []
     setCanGoBack(false)
   }, [selectedProjectKey])
@@ -404,8 +404,8 @@ function App() {
     setSearch('')
     setSearchDraft('')
     setColumns(null)
-    setGroupField(null)
-    setGroupValue(null)
+    setGroupFields([])
+    setGroupValues([])
 
     // ⚠️ The scope is restored here rather than in an effect of its own, and the ordering is the
     // whole reason. A separate effect declared above this one applied the parked scope and then
@@ -464,7 +464,10 @@ function App() {
     // Drilling into a group re-queries rather than filtering the loaded page: the grid holds one
     // page, so filtering locally would show only the part of a 117-row bucket that happened to be
     // loaded, beside a count that says 117.
-    if (groupField && groupValue !== null) f[groupField] = groupValue
+    groupValues.forEach((value, level) => {
+      // `drill` values: the group's own value, or "" for an empty group (probe 47)
+      if (groupFields[level]) f[groupFields[level]] = value
+    })
     // A drill-in scope is not a folder and not a search: it is the defining clause of what this
     // grid IS. Applied last so nothing above can quietly widen it.
     if (scope) {
@@ -472,7 +475,7 @@ function App() {
       f[scope.field] = scope.parentId
     }
     return f
-  }, [gridView.filters, folder, search, groupField, groupValue, scope])
+  }, [gridView.filters, folder, search, groupFields, groupValues, scope])
 
   const resolveColumns = useCallback(
     (available: GridColumn[]) => {
@@ -865,12 +868,12 @@ function App() {
               project={selectedProjectKey}
               collection={collection}
               columns={availableColumns}
-              field={groupField}
-              onField={setGroupField}
-              value={groupValue}
-              onValue={(v) => {
+              fields={groupFields}
+              onFields={setGroupFields}
+              values={groupValues}
+              onValues={(v) => {
                 pushHistory()
-                setGroupValue(v)
+                setGroupValues(v)
                 setSelectedRowId(null)
               }}
             />

@@ -2771,3 +2771,28 @@ After keeping only plain-word aliases whose far end is a module entity, every re
 - Correctness against ground truth is still only probe 45's (test/requirement/defect). The other aliases are
   "accepted", not "proven to mean what their name says".
 
+## Probe 47 - multi-level group-by (#157), read-only (2026-12-01)
+
+`scripts/probe/probe-multi-group.py`. **GETs only**, sandbox, masked. Ground truth = one full `requirements` read
+(170 rows) counted per value tuple.
+
+| # | request | answer |
+|---|---|---|
+| a | `groups/status` | 3 groups, sum 170 = truth |
+| b | `groups/status,req-priority` | **nested, depth 2**, every leaf size = truth |
+| c | `groups/status;req-priority` | ⚠️ HTTP 200 but **depth 1** - a semicolon groups by the FIRST field only, silently |
+| d | `groups/status,req-priority,type-id` | depth 3, 9 leaf groups, every size = truth |
+| e | `groups/status?query={id[>300]}` | 158 = truth for the filter: `query=` narrows group counts |
+| f | nested group keys | `Name Value ReferenceValue Expression size subLevel`; a nested EMPTY group's `Expression` is **blank** |
+| g | drill-in `{status[<expr>]; type-id[<expr>]}` | every tried group returns exactly `size` rows |
+
+- ALM labels an empty value **`N/A`** at the top level (Value and Expression `N/A`), and `{status[N/A]}` selects
+  those 48 rows. Truth reads them as empty; every "difference" in a/b/d/e was only this.
+- ⚠️ `Expression` is **already quoted** for a multi-word value (`"No Run"`); routing it through `AlmQuery.filter`
+  would quote it twice. The BFF drills with the group's plain **value** instead.
+- **An empty nested value drills with `""`.** `{req-priority[""]}` -> 170 (all empty) while `{type-id[""]}` -> 0
+  (none empty): a real "is empty" test, not a wildcard. `[NULL]` and `[N/A]` match nothing on `req-priority`.
+  A memo field answers `[""]` with 404 (memos are not groupable anyway).
+- Through the BFF afterwards: all **21** groups of `status,type-id,req-priority` drilled to exactly their size;
+  four levels and a repeated field are refused with 400 before ALM is asked.
+

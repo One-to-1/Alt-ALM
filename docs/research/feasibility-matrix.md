@@ -306,7 +306,7 @@ Evidence citation shorthand: `[probeN]` = `live-probe-log.md` Probe *N*; `[api-r
 | 154 | Filter tab | FULL | Core query grammar | [api-ref §4.1] | Cross-field OR impossible server-side (documented grammar limit, not a gap) |
 | 155 | Cross Filter tab | PARTIAL | Relation-alias cross-filters | [api-ref §4.2] FULL for unambiguous pairs | Ambiguous relations need disambiguating alias; `>1` alias per type silently wrong |
 | 156 | View Order tab | FULL | `order-by={f1,f2,…}` | [api-ref §4.3] multi-field supported | |
-| 157 | Group tab (≤3 levels) | PARTIAL | Client-side aggregation | `groups/{field}` alm-web dialect exists, body shape UNVERIFIED | |
+| 157 | Group tab (≤3 levels) | FULL | `groups/a,b,c` nested, plain JSON | Probe 47: three levels, counts = ground truth; built 2026-12-01 | |
 | 158 | Copy/Paste Filter Settings | FULL | none — Alt-ALM's own filter-state serialization | | |
 | 159 | Filtered trees marker behavior | FULL | client-side tree filtering | | |
 
@@ -323,7 +323,7 @@ Evidence citation shorthand: `[probeN]` = `live-probe-log.md` Probe *N*; `[api-r
 | 161 | Select Columns | FULL | client-side | | |
 | 162 | Drag reorder/resize | FULL | client-side | | |
 | 163 | Multi-key sort | FULL | `order-by` supports multi-field server-side | [api-ref §4.3] | |
-| 164 | ≤3-level grouping | PARTIAL | client-side aggregation | Same as #157 | |
+| 164 | ≤3-level grouping | FULL | server-side, `groups/a,b,c` | Same as #157 (probe 47) | |
 | 165 | Update Selected bulk-edit | PARTIAL | Bulk `PUT ;type=collection` | Documented mechanism [api-ref §4.5], not independently probed this session | Same downgrade rationale as #106 |
 | 166 | Alerts row indicators | OTA | `TDConnection.AlertManager.AlertList(<filter>)` | [probe12 §12.2] Works, count 0 (sandbox has no alerts); `GetFilterText()` returns a real filter over `TableName:ALERT, ColumnName:AT_ALERT_TYPE`; `DeleteAlert`/`DeleteAlertsByFilter`/`CleanAllAlerts` present | **UPDATED 2026-08-13 (Probe 12)**: ~~Depends on Alerts data, absent from REST~~ retracted — now aligned with sibling rows #109/#196/#197 (same underlying Alerts data; this row had been scored independently and inconsistently). Read-reachable only; write UNVERIFIED. Alt-ALM can still substitute its own notification model if preferred |
 | 167 | Web Runner grid ceiling (25.1) | N/A | none | Documents OpenText's *own* web client's limitation | Not an Alt-ALM constraint — Alt-ALM builds its own grid against the same REST data desktop parity uses |

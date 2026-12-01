@@ -153,8 +153,12 @@ export interface GroupBucket {
   value: string
   label: string
   size: number
-  /** The ALM filter expression selecting exactly this group — drill in without rebuilding a filter. */
+  /** ALM's own filter expression. ⚠️ Already quoted, and blank on a nested empty group — drill with `drill`. */
   expression: string
+  /** The filter value selecting exactly this group at its level: the value, or `""` for an empty one (probe 47). */
+  drill: string
+  /** The next level's groups, when grouped by more than one field (#157). Empty at the last level. */
+  children: GroupBucket[]
 }
 
 type ErrorKind =
@@ -784,16 +788,16 @@ export function fetchCrossFilters(project: string, collection: string): Promise<
   return apiGet<CrossFilter[]>(`/api/cross-filters/${encodeURIComponent(collection)}?${params.toString()}`)
 }
 
-/** Server-side group-by counts for one field. */
+/** Server-side group-by counts, nested over one to three fields (#157). */
 export function fetchGroups(
   project: string,
   collection: string,
-  field: string,
+  fields: string[],
 ): Promise<GroupBucket[]> {
   const params = new URLSearchParams({ project })
-  return apiGet<GroupBucket[]>(
-    `/api/groups/${encodeURIComponent(collection)}/${encodeURIComponent(field)}?${params.toString()}`,
-  )
+  // Each name encoded on its own; the commas are structure (a semicolon would group by the first only).
+  const spec = fields.map(encodeURIComponent).join(',')
+  return apiGet<GroupBucket[]>(`/api/groups/${encodeURIComponent(collection)}/${spec}?${params.toString()}`)
 }
 
 // ============================================================================================

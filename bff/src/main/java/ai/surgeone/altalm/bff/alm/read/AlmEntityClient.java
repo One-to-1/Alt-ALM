@@ -139,11 +139,24 @@ public final class AlmEntityClient {
      * adopting it on operations that do not advertise it is R15.
      */
     public List<AlmGroup> groups(AlmProjectRef project, String collection, String field) {
+        return groups(project, collection, List.of(field));
+    }
+
+    /**
+     * Nested group-by over up to three fields: {@code groups/a,b,c} (probe 47).
+     *
+     * <p>⚠️ The separator is a <strong>comma</strong>. A semicolon answers HTTP 200 grouped by the
+     * first field only — a silently shallower answer, not an error. Each name is encoded on its own
+     * and the commas are left literal, because the comma is structure here, not data.
+     */
+    public List<AlmGroup> groups(AlmProjectRef project, String collection, List<String> fields) {
         policy.checkMethod("GET", project);
 
         String url = project.restBase(credentials.baseUrl())
                 + "/" + URLEncoder.encode(collection, StandardCharsets.UTF_8)
-                + "/groups/" + URLEncoder.encode(field, StandardCharsets.UTF_8);
+                + "/groups/" + fields.stream()
+                        .map(f -> URLEncoder.encode(f, StandardCharsets.UTF_8))
+                        .collect(java.util.stream.Collectors.joining(","));
 
         return retry.call(() -> AlmGroupParser.parseGroups(getBody(url)));
     }

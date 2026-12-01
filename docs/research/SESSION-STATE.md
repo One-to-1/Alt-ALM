@@ -124,6 +124,11 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   group-by, columns, bulk update, link picker, comment box, Record Generator header, densities, seed. 232 SPA tests.
   From now on changes go through a PR (branch -> `gh pr create` -> CI -> `gh pr merge`); CI's BFF job works again
   (bff/mvnw had no exec bit since the scaffold - every BFF CI run before PR #1 failed with exit 126).
+  ✅ **#157 multi-level group (2026-12-01)**: probe 47 (GET-only) - `groups/a,b,c` nests with exact counts, `;`
+  silently groups by the first field only, nested empty `Expression` is blank, `""` is a verified is-empty
+  filter. `/api/groups/{c}/a,b,c` (<=3, distinct, known) returns nested buckets with `drill` (value, or `""`);
+  `GroupBar` has "then by" selects and a chip row per level from ONE request; App holds `groupFields`/`groupValues`.
+  Live via the BFF: 21/21 groups drill to exactly their size. **P2 left: RBT #17-19 only.**
   BFF launch for live checks: `./mvnw -q spring-boot:run "-Dspring-boot.run.arguments=--spring.config.additional-location=file:../Secrets/local.properties"`.
   Live generator tests: `./mvnw test -Pcontract -Dtest=GeneratorRunContractTest
   -Daltalm.generator.manifestDir=<dir off OneDrive>`, BFF stopped.
