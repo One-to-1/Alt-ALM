@@ -174,7 +174,7 @@ finding in the project surfaced by product code under test rather than a hand-wr
   **bounded retry on 5xx reads** — separate from the 5xx-on-*write* verify-by-query rule (**Q46**).
 
 🟡 **P2 IN PROGRESS — the write core, the CRUD endpoints and the validation layer are in and
-verified live (2026-08-19). **884 BFF tests + 176 SPA tests green** as of 2026-11-30 (P4a S5) (`-Pcontract` not re-run since 2026-08-21, when it was 438). **CRUD is
+verified live (2026-08-19). **1100 BFF tests + 176 SPA tests green** as of 2026-12-01 (P4a S6) (`-Pcontract` not re-run since 2026-08-21, when it was 438). **CRUD is
 complete in the SPA (2026-08-20)** — read, create, edit, comment, delete — and the whole path is
 verified end to end against the live sandbox (probe 32), in the SPA's own request shapes.**
 `AlmWriteClient` is the single write path; `ApiIsReadOnlyTest` asserts writes *route through it*

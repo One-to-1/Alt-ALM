@@ -2583,3 +2583,38 @@ writer (verify-by-query finds nothing → the run halts and resume re-creates it
   internal level and the leaves are coverage types (never Folder), so the only check needed is that the
   plan's `containerTypeId` and `leafTypeId` are not a Folder leaf; the rule is ALM's prose, so the resolver
   matches the type's **name** `Folder` and says so.
+
+## Generator S6 through the running BFF - trees, traces, the release branch (2026-12-01)
+
+Through `localhost:8080`, generator allowlisting `@sandbox` only, execute on. Sandbox writes only;
+attributed by an ALM-direct `probe_state.snapshot` diff (milestones and req-traces have no grid). Plan:
+1 test folder × 2 tests; 2 top requirements, depth 3, fanout 2; 1 release folder × 2 releases × 2 cycles
+× 1 milestone; coverage 0.7, traces 0.3; `dateAnchor` left null (the server stamped 2026-12-01).
+
+| Step | Run `05766c` (seed 20261201) | Run `6757b4` (seed 20261202) |
+|---|---|---|
+| two previews of the plan | 200/200, identical apart from the run id; 0 problems | same |
+| planned rows | 38 (9 coverage, 3 traces) | 39 (7 coverage, 6 traces) |
+| run | 202, RUNNING → FINISHED 38/38, 20 s, 115 rows/min, no halt | FINISHED 39/39, 16 s, 154 rows/min |
+| every write | **201 COMMITTED** — coverage and traces included, none unverified | same |
+| delta vs baseline = preview counts | ⚠️ link collections not seen (below); manifest shows all 12 links COMMITTED | **yes, exactly**, every collection |
+| named rows carry `ALTALM-GEN-<run>-*` | yes | yes |
+| requirement tree | 2 / 4 / 8 by depth under root `0`; containers type `1` (Folder), leaves coverage types | same; leaves `3`, `5`, `6` |
+| cycles + milestones strictly inside their release, cycles consecutive | 6 / 6 | 6 / 6 |
+| traces | (not read) | 6: no self, no reverse pair, both ends generated, ≤ 2 per requirement |
+| coverage on leaves only | (not read) | 7 / 7 |
+| REPLAY cleanup | 38 / 38 deleted, 0 refused, complete | 39 / 39, complete |
+| delta vs baseline after cleanup | added none, removed none | added none, removed none |
+
+⚠️ **The only `modified` row is the requirement root (`0`)**: creating a child moves its parent's
+ver-stamp (probe 34), and deleting the child does not move it back. Expected; it is not a generated row.
+
+⚠️ **`probe_state.snapshot` could not read link collections, and that hid run 05766c's links.** It asks
+for `fields=id,name,ver-stamp`; `req-trace` and `requirement-coverage` have **neither** field, and ALM
+refuses the whole read with **400 `qccore.unknown-field-name`** for one unknown field. The snapshot
+correctly recorded `_unreadable`, but the live script counted that marker as one row and the diff skipped
+the collection. Fixed: on that 400 the snapshot retries with `fields=id` (added/removed visible, modified
+not). The live script now asserts that nothing is unreadable. Run 6757b4 is the clean evidence.
+
+Read-only facts from the investigation: an unfiltered `GET req-traces` / `requirement-coverages` (with or
+without `fields=id`) returns the full collection; `TotalResults` matched the entities returned.

@@ -56,6 +56,11 @@ def snapshot(call, proj, collections):
     state = {}
     for collection in collections:
         status, text = call('GET', f'{proj}/{collection}?fields={_FIELDS}&page-size={_PAGE}')
+        if status == 400 and 'unknown-field-name' in (text or ''):
+            # Link entities (req-traces, requirement-coverages, ...) have neither `name` nor
+            # `ver-stamp` and ALM refuses the whole read for one unknown field (S6 live check,
+            # 2026-12-01). Ids alone still attribute added/removed; `modified` cannot be seen.
+            status, text = call('GET', f'{proj}/{collection}?fields=id&page-size={_PAGE}')
         if status != 200:
             # Recorded rather than skipped: a collection that could not be read is not a collection
             # with nothing in it, and treating the two alike would report every row as new later.

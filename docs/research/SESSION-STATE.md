@@ -61,11 +61,13 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   `Secrets/local.properties` allowlists `@sandbox` only, execute on, manifests in the scratchpad.
   `ApiIsReadOnlyTest` verified both ways (writer field retyped → red). Live: run `01bde0` 11/11, cleaned
   11/11, delta vs baseline NONE. 884 BFF tests.
-  🟡 **S6 in progress (2026-12-01)**: probe 43/43b done and logged (4ee47a2); code + tests in b3a79e6
+  ✅ **S6 done (2026-12-01)**: probe 43/43b done and logged (4ee47a2); code + tests in b3a79e6
   (requirement trees, req-traces lower→higher key only — ALM itself stores self-traces and reverse pairs —
   release folders → releases → consecutive cycles + milestones inside the window, milestones write-only,
-  cleaner generalised). 1100 BFF tests. `REQ_TARGET` deferred. **NEXT: the S6 live run + replay cleanup
-  through the BFF, then docs, then S7.** Still UNVERIFIED: does deleting a test leave a `test-config-coverage` residue.
+  cleaner generalised). 1100 BFF tests. `REQ_TARGET` deferred. Live: run 6757b4 39/39, every write 201, delta =
+  preview counts, REPLAY cleanup 39/39 back to baseline (probe log, 2026-12-01; `probe_state.snapshot` now
+  falls back to `fields=id` for link collections). **NEXT: S7 (design-steps, test/step parameters, defects,
+  defect-links), probe 44 first.** Still UNVERIFIED: does deleting a test leave a `test-config-coverage` residue.
   Live generator tests: `./mvnw test -Pcontract -Dtest=GeneratorRunContractTest
   -Daltalm.generator.manifestDir=<dir off OneDrive>`, BFF stopped.
   **User decisions (2026-11-30), binding for S5+:** (1) execute is **ON** on the office server — dev/test
