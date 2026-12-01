@@ -50,8 +50,10 @@ public final class AlmEntityTypeParser {
             // An entry with no id cannot be stored in a type-id field, so offering it would produce
             // a choice that fails on save.
             if (!id.isBlank()) {
+                JsonNode risk = t.path("risk-analysis-type");
                 out.add(new AlmEntityType(id, t.path("name").asString(""),
-                        yesNo(t.path("has-direct-coverage"))));
+                        yesNo(t.path("has-direct-coverage")),
+                        risk.isString() || risk.isNumber() ? risk.asString("") : ""));
             }
         }
         return List.copyOf(out);

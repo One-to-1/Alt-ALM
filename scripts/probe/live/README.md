@@ -13,6 +13,7 @@ Maven process at a time.
 | `gen_live_s7.py` | Generator S7 plan (test chain, defects, defect links) end to end | `python scripts/probe/live/gen_live_s7.py . [seed]` |
 | `gen_cleanup.py` | Cleans up one generator run by id (preview, then execute) | `python scripts/probe/live/gen_cleanup.py . <runId>` |
 | `param_edit_live.py` | P2 test-parameter edit route: rename, clear, duplicate, stale, wrong owner | `python scripts/probe/live/param_edit_live.py` |
+| `rbt_analysis_live.py` | #18 risk analysis through the BFF: builds a small analysis tree, previews, applies, reads results back (BFF needs `--alt-alm.rbt.policy-dir`) | `python scripts/probe/live/rbt_analysis_live.py` |
 
 Set `PYTHONIOENCODING=utf-8` on Windows. They write to the sandbox (records are kept, per the probe
 policy in CLAUDE.md); never point them anywhere else.

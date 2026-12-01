@@ -79,6 +79,9 @@ class RecordControllerTest {
     @MockitoBean
     private ParameterService parameters;
 
+    @MockitoBean
+    private RbtService rbt;
+
     @Nested
     @DisplayName("test parameters")
     class Parameters {

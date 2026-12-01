@@ -133,6 +133,13 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   invalid! Please re-authenticate."**, and reads released it, so the grid failed on alternate requests.
   `AlmDeadSession` (401, or 403 with that title) -> drop, re-read on a fresh session; writes drop, never retry.
   See the live-probe-log observation of the same date.
+  🟡 **RBT #17-19, BFF half (2026-12-01)**: probe 48 - every rbt-* field takes a REST write (incl. "read-only"
+  results), ALM recomputes risk itself, testing level/hours only by Analyze, hours are Integer. Axis order from the
+  OTA typelib. `RbtPolicy` (file per project, `alt-alm.rbt.policy-dir`, written by `rbt-policy-export.ps1`),
+  `RbtAnalysis` (pure), `RbtService` (refuses non-analysis types and own setup data), GET
+  `/api/rbt/requirements/{id}/analysis`, POST `/api/records/requirements/{id}/rbt-analysis`. Live: 517-521 correct.
+  ⚠️ OTA client 19.00 vs server 20.00 - export blocked until TDConnect 26.1 is installed; sandbox policy transcribed
+  from probe 12 meanwhile. **Left: the SPA Risk panel.**
   BFF launch for live checks: `./mvnw -q spring-boot:run "-Dspring-boot.run.arguments=--spring.config.additional-location=file:../Secrets/local.properties"`.
   Live generator tests: `./mvnw test -Pcontract -Dtest=GeneratorRunContractTest
   -Daltalm.generator.manifestDir=<dir off OneDrive>`, BFF stopped.

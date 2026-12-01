@@ -69,15 +69,29 @@ public class RecordController {
     private final LinkService links;
     private final AttachmentService attachments;
     private final ParameterService parameters;
+    private final RbtService rbt;
     private final AlmCredentials credentials;
 
     public RecordController(RecordService records, LinkService links, AttachmentService attachments,
-                            ParameterService parameters, AlmCredentials credentials) {
+                            ParameterService parameters, RbtService rbt, AlmCredentials credentials) {
         this.records = records;
         this.links = links;
         this.attachments = attachments;
         this.parameters = parameters;
+        this.rbt = rbt;
         this.credentials = credentials;
+    }
+
+    /**
+     * Risk-based testing's "Analyze and Apply to Children" (#18) on one analysis requirement: computes
+     * afresh — never from a preview the caller sends back — and writes each analyzed requirement's testing
+     * level, time, date and "based on". 200 with one outcome per write; when the analysis is unavailable
+     * (not an analysis type, own settings, no exported policy) nothing is written and the reason is in the body.
+     */
+    @PostMapping("/requirements/{id}/rbt-analysis")
+    public ResponseEntity<RbtService.ApplyResult> applyRiskAnalysis(@PathVariable String id,
+                                                                    @RequestParam(required = false) String project) {
+        return ResponseEntity.ok(rbt.apply(resolve(project), id));
     }
 
     /** Creates one record. 201 on a committed write. */

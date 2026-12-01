@@ -2813,3 +2813,40 @@ answered, so the dead one went straight back to the next caller. The keepalive s
   keepalive), and whether the keepalive's `GET site-session` would have reported it. Reproducing it on demand
   would mean waiting the idle period out.
 
+## Probe 48 - risk-based testing fields over REST, and the policy's axis order (#17-19, 2026-12-01)
+
+`scripts/probe/probe-rbt-fields.py` (SANDBOX WRITES, one requirement `ALTALM-PROBE-...-RBT`, id 511, kept) - one PUT
+per field, judged on the read-back. Lists: business criticality / risk `A B C` (345 / 251), failure probability /
+functional complexity `1 2 3` (349 / 220), testing level `1-Full 2-Partial 3-Basic 4-None` (204). None of the
+sandbox's 170 requirements carried any RBT value before this.
+
+- **Every rbt-* field stores what is sent** - the overrides (`rbt-custom-*`, `rbt-use-custom-*`,
+  `rbt-rnd-estim-effort-hours`, `rbt-ignore-in-analysis`) AND the computed results metadata marks read-only
+  (`rbt-bsns-impact`, `rbt-fail-prob`, `rbt-func-cmplx`, `rbt-risk`, `rbt-effective-risk`, `rbt-testing-level`,
+  `rbt-testing-hours`, `rbt-last-analysis-date`, `rbt-analysis-parent-req-id`). Metadata's `editable` lies again.
+- ⚠️ **ALM recomputes risk on the server** (H3 refuted): setting a custom business criticality moved
+  `rbt-effective-bsns-impact`; once BC and FP were both known `rbt-risk` and `rbt-effective-risk` appeared, and
+  turning a custom value off recomputed them, overwriting what had been written. **Testing level and hours are
+  never recomputed on write** - only Analyze sets them.
+- ⚠️ **The hours fields are Integer**: `rbt-testing-hours`, `rbt-custom-testing-hours` and
+  `rbt-rnd-estim-effort-hours` refuse `4.5` / `9.9` / `2.5` with a clean **400** `qccore.invalid-value-type-for-field`
+  "cannot be converted to type Integer"; whole numbers store. (First evidence on Number integer-ness; other Number
+  fields stay UNVERIFIED.)
+- **Requirement types carry `risk-analysis-type`**: Folder, Group = `2` (analysis); Functional, Business, Testing,
+  Performance, Business Model = `1` (assessment); Undefined `0`.
+- **Axis order, from the OTA type library itself** (`scripts/probe/rbt-policy-export.ps1` part 1 - the RBQM page of
+  the OTA reference is a diagram image): `RiskCalculationMatrix(BILevel, FPLevel)`,
+  `TestingPolicyMatrix(RiskLevel, FCLevel)`, `TestingEffortForFCLevel(FCLevel)` = "Hours needed to test a requirement
+  with the given Functional Complexity". Behaviour could not have settled it: the sandbox's risk matrix is symmetric.
+- **Formula** (26.1 user guide): testing time = full time for the complexity x the level's percentage (example: 20 h,
+  Partial 75 % -> 15 h); estimated development time "does not affect the risk analysis".
+- ⚠️ **OTA could not re-read the policy today**: the deployed client is OTA **19.00** and the server is now **20.00** -
+  "The OTA version is not compatible with the current version of the ... server". The per-user COM registration
+  had also gone with the old Windows user (`scripts/probe/ota-register-user.ps1` restores it; the typelib needs
+  `RegisterTypeLibForUser`). The sandbox's policy file is therefore transcribed from probe 12 until a matching
+  client (`TDConnect/TDConnect_26.1CE_SAAS.exe`) is installed.
+- **Live through the BFF** (`scripts/probe/live/rbt_analysis_live.py`, requirements 517-521, kept): Folder 517 with
+  Functional A (custom B/2/2) -> risk B, 2-Partial, 9.9 -> **10** h; nested Folder -> Functional B with custom results
+  3-Basic / 4 h -> kept; Functional C unassessed -> reported, not written. Every result read back from ALM, with
+  `rbt-last-analysis-date` and `rbt-analysis-parent-req-id` = 517; the folder got its own date.
+
