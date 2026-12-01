@@ -182,6 +182,11 @@ function CleanupView({
           deleted, {result.alreadyAbsent} already gone
           {result.stoppedAt ? ` — stopped at ${result.stoppedAt}` : ''}.
         </p>
+      ) : cleanup.toDelete === 0 ? (
+        <p role="status">
+          Nothing of run <code>{cleanup.runId}</code> is left to delete
+          {cleanup.items.length > 0 ? ` (${cleanup.items.length} already gone)` : ''}.
+        </p>
       ) : (
         <>
           <p>

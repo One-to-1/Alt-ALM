@@ -71,7 +71,12 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   test-parameters, step-parameters (one per pair — ALM stores duplicates), defects (real user, list lookups),
   defect links (unordered defect pairs, no self). GenEntity has a third kind, VALUE. Duplicate-link 500s are
   REJECTED now (re-read evidence). Live: run 475524 33/33, cleanup back to baseline; the first cleanup found the
-  cleaner asking a defect for `parent-id` (400) — fixed. 1335 BFF tests. **NEXT: S8, the SPA Generator panel.** Still UNVERIFIED: does deleting a test leave a `test-config-coverage` residue.
+  cleaner asking a defect for `parent-id` (400) — fixed. 1335 BFF tests.
+  ✅ **S8 done (2026-12-01) — P4a COMPLETE**: the SPA Record Generator panel (rail group Tools, `?module=generator`),
+  c601b15. Run shows only for an executable project with a problem-free preview of the current form, never on
+  `Project.writable`; stopped runs offer Resume/Clean up, never Retry. Live in Firefox: 56/56 at 149 rows/min,
+  REPLAY cleanup to baseline. 1336 BFF + 193 SPA tests. **NEXT (replan order): P2 remainder → P3 → P4b → P5 → P6;
+  REQ_TARGET still deferred; deployment D2–D4 open.** Still UNVERIFIED: does deleting a test leave a `test-config-coverage` residue.
   Live generator tests: `./mvnw test -Pcontract -Dtest=GeneratorRunContractTest
   -Daltalm.generator.manifestDir=<dir off OneDrive>`, BFF stopped.
   **User decisions (2026-11-30), binding for S5+:** (1) execute is **ON** on the office server — dev/test

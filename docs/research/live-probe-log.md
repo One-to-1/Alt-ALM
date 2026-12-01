@@ -2687,3 +2687,24 @@ ignored the field list, so only the live run could see it. Fixed (`GeneratorClea
 asserting no defect read names `parent-id`.
 
 The only `modified` row in either diff is the requirement root (`0`), as in S6.
+
+## Generator S8 from the SPA panel, in Firefox - the whole P4a cycle (2026-12-01)
+
+BFF on :8080 (generator allowlisting `@sandbox`, execute on), Vite dev on :5173, Firefox agents profile over
+Marionette, in a new tab. Attributed by an ALM-direct `probe_state.snapshot` taken before the run.
+
+| Step | Result |
+|---|---|
+| `?module=generator` on a non-sandbox enrolled project | refusal shown (`NOT_ALLOWLISTED`), "not the sandbox" badge, **no form, no Run** — although that project is writable |
+| switch to the sandbox; Preview the default plan | 56 rows over every P4a entity (1 test folder, 4 tests, 8 steps, 8 parameters, 9 step-parameters, 6 requirements, 7 coverage, 4 traces, 1 release folder, 1 release, 2 cycles, 1 milestone, 3 defects, 1 defect link), 0 problems; the requirement sample reads `name, parent-id, type-id` |
+| Run | RUNNING → FINISHED, **56/56, 149 rows/min**, p50 379 ms, p95 501 ms, no halt, **no UNKNOWN rows** |
+| delta vs baseline | exactly the preview's counts in all 14 collections |
+| Requirements module, filtered to the run | 6 rows; a leaf's Test Coverage tab lists its 2 generated tests |
+| Defects module | 3 defects; DEF-003's Defect Links tab lists its generated test |
+| Clean up this run (REPLAY) | preview 56 rows, 0 already gone → Delete → "Cleaned up. 56 deleted, 0 already gone." |
+| Sweep, preview only | 0 rows of the run left |
+| delta vs baseline after cleanup | added none, removed none (only the requirement root's ver-stamp, as in S6/S7) |
+| light and dark themes | both render; tone carries words, not colour alone |
+
+Fixed during the check: a sweep with nothing left still offered "Delete 0 rows"; it now says there is
+nothing left to delete.
