@@ -349,6 +349,70 @@ public class GridService {
      *       means anything (probe 45 d: it returns exactly the rows the alias's other clauses exclude).
      * </ul>
      */
+    /**
+     * The relation aliases this collection's grid can be filtered through, with the fields of the
+     * record at the other end (#155) — what the filter panel's "Related" picker offers.
+     *
+     * <p>Built from the same rule {@link #checkCrossFilter} applies, so everything listed here is
+     * accepted there. An alias whose far end's metadata cannot be read is left out rather than
+     * failing the list: the panel's own field filters must not depend on another entity's metadata.
+     * Ordered by alias, so the picker does not reshuffle between loads.
+     *
+     * <p>⚠️ Curated, because metadata alone offers far too much: the sandbox's requirement lists
+     * <strong>33</strong> unique aliases, including one spelled {@code -}, attachments, comments and
+     * the link tables themselves (2026-12-01, live). Kept: an alias that is a plain word, whose far end
+     * is a record a user browses (a module entity). And {@code connected-to-X} is dropped when an alias
+     * {@code X} reaches the same entity — probe 45 a1/a2 found the two return identical rows.
+     *
+     * <p>⚠️ And a record type's <strong>containment of itself</strong> is dropped: on the sandbox
+     * {@code contains-requirement} and {@code contained-in-requirement} (the requirement tree) answer
+     * HTTP 5xx, while every other offered alias across eight modules was accepted, including
+     * {@code test-folder} containment from a test (2026-12-01, live, GET-only through the BFF).
+     */
+    public List<GridDto.CrossFilter> crossFilters(AlmProjectRef project, String collection) {
+        String entity = entityOf(collection);
+        Map<String, java.util.Set<String>> targets = new java.util.TreeMap<>();
+        Map<String, String> labels = new java.util.HashMap<>();
+        java.util.Set<String> selfContained = new java.util.HashSet<>();
+        for (AlmRelation r : metadata.relations(project, entity)) {
+            boolean selfContainment = AlmRelation.TYPE_CONTAINMENT.equals(r.type())
+                    && r.sourceEntity().equals(r.targetEntity());
+            for (String alias : r.uniqueAliases()) {
+                if (selfContainment) {
+                    selfContained.add(alias);
+                }
+                targets.computeIfAbsent(alias, a -> new java.util.LinkedHashSet<>()).add(r.targetEntity());
+                if (!r.label().isBlank()) {
+                    labels.putIfAbsent(alias, r.label());
+                }
+            }
+        }
+        List<GridDto.CrossFilter> out = new ArrayList<>();
+        for (var e : targets.entrySet()) {
+            if (e.getValue().size() != 1 || !e.getKey().matches("[a-z][a-z0-9-]*")
+                    || selfContained.contains(e.getKey())) {
+                continue;
+            }
+            String target = e.getValue().iterator().next();
+            if (AlmCollections.moduleOf(target).isEmpty()) {
+                continue;
+            }
+            if (e.getKey().equals("connected-to-" + target) && targets.containsKey(target)
+                    && targets.get(target).equals(e.getValue())) {
+                continue;
+            }
+            List<FieldDescriptor> far;
+            try {
+                far = metadata.fields(project, target);
+            } catch (RuntimeException unreadable) {
+                continue;
+            }
+            out.add(new GridDto.CrossFilter(e.getKey(), labels.getOrDefault(e.getKey(), ""), target,
+                    far.stream().map(GridDto.Column::of).toList()));
+        }
+        return out;
+    }
+
     private void checkCrossFilter(AlmProjectRef project, String collection, String alias, String field,
                                   String value) {
         String entity = entityOf(collection);

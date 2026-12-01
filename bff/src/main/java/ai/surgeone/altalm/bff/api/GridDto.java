@@ -115,4 +115,21 @@ public final class GridDto {
     public record Grid(String collection, boolean writable, List<Column> columns, List<Row> rows,
                        Page page) {
     }
+
+    /**
+     * One relation alias a grid may be filtered through (#155): {@code <alias>.<field>[value]} on this
+     * collection, matched against the related record's {@code field}.
+     *
+     * <p>Only aliases the relation metadata marks {@code Unique} reach this list, and only those naming
+     * a single far-end entity — the same rule {@link GridService} enforces on the filter itself, so the
+     * picker cannot offer what the grid would then refuse. ALM answers an ambiguous alias with HTTP 500
+     * (probe 45 f).
+     *
+     * @param alias        the prefix to put before the far-end field
+     * @param label        the relation's own label, possibly blank (probe 22: some carry none)
+     * @param targetEntity the far end's entity name
+     * @param columns      the far end's fields, from THIS project's metadata
+     */
+    public record CrossFilter(String alias, String label, String targetEntity, List<Column> columns) {
+    }
 }

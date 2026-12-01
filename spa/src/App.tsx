@@ -944,6 +944,7 @@ function App() {
                   </span>
                   <div className="grid-toolbar-right">
                     <FilterPanel
+                      project={selectedProjectKey}
                       collection={collection}
                       columns={available}
                       view={gridView}

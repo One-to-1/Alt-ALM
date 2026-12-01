@@ -150,3 +150,10 @@
 .filterpanel-note-error {
   color: var(--danger);
 }
+
+.filterpanel-exclude {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  font-size: var(--text-xs);
+}

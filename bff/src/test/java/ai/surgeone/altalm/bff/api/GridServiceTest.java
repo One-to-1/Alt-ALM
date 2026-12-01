@@ -241,6 +241,42 @@ class GridServiceTest {
     }
 
     @Test
+    @DisplayName("the Related picker lists unique single-target aliases with the far end's fields, and nothing the grid would refuse")
+    void crossFiltersListWhatTheGridAccepts() {
+        when(metadata.fields(any(), eq("test"))).thenReturn(List.of(field("id", AlmFieldType.NUMBER),
+                field("name", AlmFieldType.STRING)));
+        when(metadata.fields(any(), eq("requirement"))).thenReturn(List.of(field("id", AlmFieldType.NUMBER)));
+        when(metadata.fields(any(), eq("release"))).thenThrow(new IllegalStateException("unreadable"));
+        when(metadata.relations(any(), eq("requirement"))).thenReturn(List.of(
+                relation("test", List.of("test", "connected-to-test")),
+                relation("requirement", List.of("contains-requirement")),
+                // the same alias reaching two entities is ambiguous: the grid refuses it, so it is not offered
+                relation("defect", List.of("linked")),
+                relation("run", List.of("linked")),
+                // a far end whose metadata cannot be read is left out, not a failed list
+                relation("release", List.of("release")),
+                // noise the live sandbox really offers: a non-word alias, and far ends nobody browses
+                relation("comment", List.of("-", "comment")),
+                relation("attachment", List.of("attachment")),
+                // the requirement tree: ALM answers 5xx through it (live), so it is not offered
+                new ai.surgeone.altalm.bff.alm.metadata.AlmRelation("requirementToRequirementContainment", "",
+                        "requirement", "requirement", "containment", "", false, "parent-id", "", "", "",
+                        List.of("contains-requirement")),
+                // …while a requirement-to-requirement TRACE is accepted (live: 9 rows), and is kept
+                relation("requirement", List.of("depends-on-requirement"))));
+
+        var list = service.crossFilters(READONLY, "requirements");
+
+        // connected-to-test is dropped: `test` reaches the same entity with the same rows (probe 45)
+        assertThat(list).extracting(GridDto.CrossFilter::alias)
+                .containsExactly("depends-on-requirement", "test");
+        var test = list.stream().filter(c -> c.alias().equals("test")).findFirst().orElseThrow();
+        assertThat(test.targetEntity()).isEqualTo("test");
+        assertThat(test.columns()).extracting(GridDto.Column::name).containsExactly("id", "name");
+        verify(entities, never()).page(any(), any(), any());
+    }
+
+    @Test
     @DisplayName("⚠️ a non-unique or unknown alias, or an unknown far-end field, is refused before ALM can 500")
     void badCrossFiltersAreRefused() {
         crossFilterRig();

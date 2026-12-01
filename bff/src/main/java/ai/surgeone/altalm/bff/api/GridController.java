@@ -78,6 +78,16 @@ public class GridController {
         return grids.grid(resolve(project), collection, pageSize, start, sort, desc, parseFilters(filter));
     }
 
+    /**
+     * The related records this collection's grid can be filtered by (#155), each with the far end's
+     * fields. Metadata only — reads no records.
+     */
+    @GetMapping("/cross-filters/{collection}")
+    public List<GridDto.CrossFilter> crossFilters(@PathVariable String collection,
+                                                  @RequestParam(required = false) String project) {
+        return grids.crossFilters(resolve(project), collection);
+    }
+
     /** One entity by id — the detail pane. 404 when the id does not exist in this project. */
     @GetMapping("/detail/{collection}/{id}")
     public ResponseEntity<GridDto.Grid> detail(@PathVariable String collection,
