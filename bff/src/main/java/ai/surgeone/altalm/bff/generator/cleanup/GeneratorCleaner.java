@@ -48,15 +48,19 @@ import java.util.regex.Pattern;
  * stale or edited one unable to aim a delete at somebody else's record.
  *
  * <p>⚠️ The link endpoint fields — coverage {@code requirement-id}/{@code test-id} (api-ref 6.2,
- * probes 38/39), traces {@code from-req-id}/{@code to-req-id} (api-ref 6.3, probe 43) — are named here
- * rather than derived because a cleanup must work when the metadata it would derive from is the thing
- * that changed.
+ * probes 38/39), traces {@code from-req-id}/{@code to-req-id} (api-ref 6.3, probe 43), defect links
+ * {@code first-endpoint-id}/{@code second-endpoint-id} with {@code second-endpoint-type}, and
+ * step-parameters {@code parent-id}/{@code used-by-owner-id} with {@code used-by-owner-type} (probe 44)
+ * — are named here rather than derived because a cleanup must work when the metadata it would derive
+ * from is the thing that changed.
  *
  * <p>⚠️ <strong>Known gap:</strong> a link somebody else made <em>into</em> a generated record (a real
- * requirement covered by a generated test, say) is not looked for. It is not deleted directly, but
- * deleting the generated record may take it with it — whether ALM cascades a link on deleting an
- * endpoint is UNVERIFIED. Finding them would cost one read per generated record per endpoint field,
- * because an OR-list over a foreign key is a 500 (S4).
+ * requirement covered by a generated test, a real defect linked to a generated one), or a value
+ * somebody recorded against a generated step, is not looked for — and probe 44 showed ALM
+ * <strong>cascades</strong>: deleting a test takes its coverage, a defect its defect-links, a design
+ * step its step-parameters. So such a foreign row goes with the generated record. Finding them would
+ * cost one read per generated record per endpoint field, because an OR-list over a link's foreign key
+ * is a 500 (S4; {@code first-endpoint-id} too, S7).
  */
 @Component
 public class GeneratorCleaner {
@@ -71,20 +75,51 @@ public class GeneratorCleaner {
      * The two endpoints of each link entity the generator writes: the field holding each end, and
      * which entity it points into.
      */
-    record LinkEnds(String ownerField, GenEntity owner, String targetField, GenEntity target) {
+    record LinkEnds(String ownerField, GenEntity owner, String targetField, GenEntity target,
+                    String typeField, Map<String, GenEntity> targetByType, String label) {
+
+        LinkEnds(String ownerField, GenEntity owner, String targetField, GenEntity target, String label) {
+            this(ownerField, owner, targetField, target, null, Map.of(), label);
+        }
+
+        /** The entity the target end points into for this row, or null when its type is not one of ours. */
+        GenEntity targetOf(AlmEntityPage.AlmEntity row) {
+            return typeField == null ? target : targetByType.get(row.first(typeField).orElse(""));
+        }
+
+        String[] readFields() {
+            return typeField == null
+                    ? new String[] {"id", ownerField, targetField}
+                    : new String[] {"id", ownerField, targetField, typeField};
+        }
     }
 
+    /**
+     * Every nameless entity: its two ends. A polymorphic end — a defect link's far end, a
+     * step-parameter's owner — names its entity in a type field, and only the types the generator
+     * writes are recognised; any other is "not ours".
+     */
     static final Map<GenEntity, LinkEnds> LINK_ENDS = Map.of(
-            GenEntity.REQ_COVERAGE, new LinkEnds("requirement-id", GenEntity.REQUIREMENT, "test-id", GenEntity.TEST),
-            GenEntity.REQ_TRACE, new LinkEnds("from-req-id", GenEntity.REQUIREMENT, "to-req-id", GenEntity.REQUIREMENT));
+            GenEntity.REQ_COVERAGE, new LinkEnds("requirement-id", GenEntity.REQUIREMENT, "test-id", GenEntity.TEST,
+                    "coverage"),
+            GenEntity.REQ_TRACE, new LinkEnds("from-req-id", GenEntity.REQUIREMENT, "to-req-id", GenEntity.REQUIREMENT,
+                    "trace"),
+            GenEntity.DEFECT_LINK, new LinkEnds("first-endpoint-id", GenEntity.DEFECT, "second-endpoint-id", null,
+                    "second-endpoint-type", Map.of("defect", GenEntity.DEFECT, "requirement", GenEntity.REQUIREMENT,
+                    "test", GenEntity.TEST), "defect-link"),
+            GenEntity.STEP_PARAMETER, new LinkEnds("parent-id", GenEntity.TEST_PARAMETER, "used-by-owner-id", null,
+                    "used-by-owner-type", Map.of("design-step", GenEntity.DESIGN_STEP, "test", GenEntity.TEST),
+                    "step-parameter"));
 
     /** Named entities, in the order the sweep deletes them: every child before its container. */
     static final List<GenEntity> SWEEP_DELETE_ORDER = List.of(
-            GenEntity.TEST, GenEntity.TEST_FOLDER, GenEntity.REQUIREMENT,
-            GenEntity.MILESTONE, GenEntity.RELEASE_CYCLE, GenEntity.RELEASE, GenEntity.RELEASE_FOLDER);
+            GenEntity.DESIGN_STEP, GenEntity.TEST_PARAMETER, GenEntity.TEST, GenEntity.TEST_FOLDER,
+            GenEntity.REQUIREMENT, GenEntity.MILESTONE, GenEntity.RELEASE_CYCLE, GenEntity.RELEASE,
+            GenEntity.RELEASE_FOLDER, GenEntity.DEFECT);
 
-    /** Link entities, in the order the sweep deletes them — before any named row. */
-    static final List<GenEntity> SWEEP_LINK_ORDER = List.of(GenEntity.REQ_COVERAGE, GenEntity.REQ_TRACE);
+    /** Nameless entities, in the order the sweep deletes them — before any named row. */
+    static final List<GenEntity> SWEEP_LINK_ORDER = List.of(
+            GenEntity.STEP_PARAMETER, GenEntity.DEFECT_LINK, GenEntity.REQ_COVERAGE, GenEntity.REQ_TRACE);
 
     /**
      * Container → the entities that sit in it by {@code parent-id}. A container holding a child this
@@ -92,6 +127,9 @@ public class GeneratorCleaner {
      */
     static final Map<GenEntity, List<GenEntity>> CHILDREN_OF = Map.of(
             GenEntity.TEST_FOLDER, List.of(GenEntity.TEST, GenEntity.TEST_FOLDER),
+            // A test is a container too since S7: a design step or parameter somebody added to a
+            // generated test would be deleted with it.
+            GenEntity.TEST, List.of(GenEntity.DESIGN_STEP, GenEntity.TEST_PARAMETER),
             GenEntity.REQUIREMENT, List.of(GenEntity.REQUIREMENT),
             GenEntity.RELEASE_FOLDER, List.of(GenEntity.RELEASE, GenEntity.RELEASE_FOLDER),
             GenEntity.RELEASE, List.of(GenEntity.RELEASE_CYCLE, GenEntity.MILESTONE));
@@ -99,6 +137,7 @@ public class GeneratorCleaner {
     /** A generated container's own parent entity, when that parent may also be the run's. */
     static final Map<GenEntity, GenEntity> PARENT_OF = Map.of(
             GenEntity.TEST_FOLDER, GenEntity.TEST_FOLDER,
+            GenEntity.TEST, GenEntity.TEST_FOLDER,
             GenEntity.REQUIREMENT, GenEntity.REQUIREMENT,
             GenEntity.RELEASE_FOLDER, GenEntity.RELEASE_FOLDER,
             GenEntity.RELEASE, GenEntity.RELEASE_FOLDER);
@@ -248,8 +287,7 @@ public class GeneratorCleaner {
             Set<String> linkSeen = new LinkedHashSet<>();
             for (String ownerId : runIds.getOrDefault(ends.owner(), Set.of())) {
                 for (AlmEntityPage.AlmEntity row : entities.pageAll(project, link.collection(),
-                        AlmQuery.none().filter(ends.ownerField(), ownerId)
-                                .fields("id", ends.ownerField(), ends.targetField()), MAX_ROWS)) {
+                        AlmQuery.none().filter(ends.ownerField(), ownerId).fields(ends.readFields()), MAX_ROWS)) {
                     String id = row.id().orElse("");
                     if (id.isBlank() || !linkSeen.add(id)) {
                         continue;
@@ -259,8 +297,7 @@ public class GeneratorCleaner {
                         refused.add(link.collection() + "/" + id + ": " + why.get());
                         continue;
                     }
-                    items.add(new CleanupPreview.Item(link.collection(), id,
-                            link == GenEntity.REQ_COVERAGE ? "coverage" : "trace", true));
+                    items.add(new CleanupPreview.Item(link.collection(), id, ends.label(), true));
                 }
             }
         }
@@ -375,8 +412,12 @@ public class GeneratorCleaner {
         }
         String owner = row.first(ends.ownerField()).orElse("");
         String target = row.first(ends.targetField()).orElse("");
+        GenEntity targetEntity = ends.targetOf(row);
+        if (targetEntity == null) {
+            return Optional.of("its far end is of a type the generator does not create");
+        }
         return runIds.getOrDefault(ends.owner(), Set.of()).contains(owner)
-                && runIds.getOrDefault(ends.target(), Set.of()).contains(target)
+                && runIds.getOrDefault(targetEntity, Set.of()).contains(target)
                 ? Optional.empty()
                 : Optional.of("it links a record this run did not create");
     }
@@ -386,7 +427,7 @@ public class GeneratorCleaner {
         LinkEnds ends = LINK_ENDS.get(entity);
         String[] fields = entity.named() || ends == null
                 ? new String[] {"id", "name", "parent-id"}
-                : new String[] {"id", ends.ownerField(), ends.targetField()};
+                : ends.readFields();
         List<AlmEntityPage.AlmEntity> out = new ArrayList<>();
         for (List<String> chunk : chunks(ids)) {
             out.addAll(entities.pageAll(project, collection,

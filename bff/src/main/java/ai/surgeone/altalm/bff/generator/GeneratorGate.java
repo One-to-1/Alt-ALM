@@ -254,6 +254,12 @@ public class GeneratorGate {
         nonNegative(problems, "releasesPerFolder", c.releasesPerFolder());
         nonNegative(problems, "cyclesPerRelease", c.cyclesPerRelease());
         nonNegative(problems, "milestonesPerRelease", c.milestonesPerRelease());
+        nonNegative(problems, "designStepsPerTest", c.designStepsPerTest());
+        nonNegative(problems, "parametersPerTest", c.parametersPerTest());
+        nonNegative(problems, "defects", c.defects());
+        if ((c.designStepsPerTest() > 0 || c.parametersPerTest() > 0) && Math.max(0, c.tests()) == 0) {
+            problems.add("designStepsPerTest and parametersPerTest need at least one test");
+        }
         if (c.testsPerFolder() > 0 && c.testFolders() == 0) {
             // Not silently zero tests: ALM refuses a test in the root subject folder (probe 38), so
             // the operator asked for something that cannot be placed, and should be told.
@@ -289,8 +295,22 @@ public class GeneratorGate {
         } else if (t > 0 && c.requirementsTotal() < 2) {
             problems.add("tracesPerRequirement needs at least two requirements to trace between");
         }
+        double sp = plan.density().stepParameterDensity();
+        if (Double.isNaN(sp) || sp < 0 || sp > 1) {
+            problems.add("stepParameterDensity must be between 0 and 1");
+        } else if (sp > 0 && (c.designStepsPerTest() <= 0 || c.parametersPerTest() <= 0)) {
+            problems.add("stepParameterDensity needs design steps and parameters on each test");
+        }
+        double dl = plan.density().defectLinkDensity();
+        if (Double.isNaN(dl) || dl < 0 || dl > 1) {
+            problems.add("defectLinkDensity must be between 0 and 1");
+        } else if (dl > 0 && c.defects() <= 0) {
+            problems.add("defectLinkDensity needs at least one defect");
+        } else if (dl > 0 && c.defects() == 1 && c.requirementsTotal() == 0 && Math.max(0, c.tests()) == 0) {
+            problems.add("defectLinkDensity needs something to link a defect to: another defect, a requirement or a test");
+        }
         if (problems.isEmpty()) {
-            long worst = worstCaseRows(c, d, t);
+            long worst = worstCaseRows(c, d, t, sp, dl);
             if (worst == 0) {
                 problems.add("the plan creates nothing");
             } else if (worst > props.getMaxRowsPerRun()) {
@@ -319,6 +339,16 @@ public class GeneratorGate {
      * {@link Long#MAX_VALUE} instead of wrapping.
      */
     public static long worstCaseRows(GenerationPlan.Counts c, double coverage, double traces) {
+        return worstCaseRows(c, coverage, traces, 0, 0);
+    }
+
+    /**
+     * {@link #worstCaseRows(GenerationPlan.Counts, double, double)} plus S7: every test's steps and
+     * parameters, a step-parameter on every (parameter, step) pair, every defect, and every defect
+     * linked {@link PlanResolver#MAX_LINKS_PER_DEFECT} times.
+     */
+    public static long worstCaseRows(GenerationPlan.Counts c, double coverage, double traces,
+                                     double stepParameters, double defectLinks) {
         long tests = Math.max(0, c.tests());
         long reqs = c.requirementsTotal();
         long releases = Math.max(0, c.releases());
@@ -331,6 +361,16 @@ public class GeneratorGate {
         sum = add(sum, Math.max(0, c.releaseFolders()));
         sum = add(sum, releases);
         sum = add(sum, mul(releases, (long) Math.max(0, c.cyclesPerRelease()) + Math.max(0, c.milestonesPerRelease())));
+        long steps = mul(tests, Math.max(0, c.designStepsPerTest()));
+        long params = mul(tests, Math.max(0, c.parametersPerTest()));
+        sum = add(sum, steps);
+        sum = add(sum, params);
+        sum = add(sum, stepParameters > 0
+                ? mul(tests, mul(Math.max(0, c.designStepsPerTest()), Math.max(0, c.parametersPerTest())))
+                : 0);
+        long defects = Math.max(0, c.defects());
+        sum = add(sum, defects);
+        sum = add(sum, defectLinks > 0 ? mul(defects, PlanResolver.MAX_LINKS_PER_DEFECT) : 0);
         return sum;
     }
 

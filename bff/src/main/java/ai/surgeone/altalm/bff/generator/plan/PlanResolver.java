@@ -1,6 +1,7 @@
 package ai.surgeone.altalm.bff.generator.plan;
 
 import ai.surgeone.altalm.bff.alm.metadata.AlmEntityType;
+import ai.surgeone.altalm.bff.alm.metadata.AlmList;
 import ai.surgeone.altalm.bff.api.TabDto;
 import ai.surgeone.altalm.bff.generator.GenEntity;
 import ai.surgeone.altalm.bff.generator.ProjectContext;
@@ -35,7 +36,9 @@ import java.util.TreeSet;
  *   <li>tests in their folder; releases in their folder (level 1);</li>
  *   <li>the deeper levels of each requirement tree, breadth first (level = depth − 1);</li>
  *   <li>per release, its cycles then its milestones (level 2);</li>
- *   <li>requirement-coverage, then req-traces (one level past everything they join).</li>
+ *   <li>requirement-coverage, then req-traces (one level past everything they join);</li>
+ *   <li>S7: per test, its design steps then its test-parameters (level 2); step-parameters (level 3);
+ *       defects (level 0); defect links (one level past both ends).</li>
  * </ol>
  * Each body is the probe-verified minimal field set (spec §4) and nothing more.
  *
@@ -57,6 +60,12 @@ import java.util.TreeSet;
  *       self-trace and a reverse pair with 201s — so this is the only guard there is;</li>
  *   <li>link pairs are sets: ALM answers a duplicate with a 500 that commits nothing, and
  *       verification would then "find" the pre-existing row and overclaim (probes 38, 39, 43);</li>
+ *   <li>a step-parameter joins a test-parameter and a design step <em>of the same test</em>, at most
+ *       once per pair — ALM stores a duplicate (probe 44);</li>
+ *   <li>a defect's {@code detected-by} is one of the project's users and its lookups come from their
+ *       own lists; nothing is invented (an unusable field is a problem, not a guess);</li>
+ *   <li>a defect-to-defect link is stored once per unordered pair, owned by the lower key, never to
+ *       itself — ALM refuses B-to-A after A-to-B and a self-link (probe 44);</li>
  *   <li>nodes are in topological order: every {@code dependsOn} key appears earlier.</li>
  * </ul>
  *
@@ -72,9 +81,17 @@ public final class PlanResolver {
     /** A tracing requirement traces to between one and this many later requirements. */
     public static final int MAX_TRACES_PER_REQUIREMENT = 2;
 
-    /** Node-key tags for link rows, which have no provenance code of their own. */
+    /** A linked defect is linked to between one and this many records of the run. */
+    public static final int MAX_LINKS_PER_DEFECT = 2;
+
+    /** How far before the date anchor a generated defect's {@code creation-time} may fall. */
+    static final int DEFECT_BACK_DAYS = 30;
+
+    /** Node-key tags for nameless rows, which have no provenance code of their own. */
     static final String COVERAGE_TAG = "COV";
     static final String TRACE_TAG = "TRC";
+    static final String STEP_PARAMETER_TAG = "SPAR";
+    static final String DEFECT_LINK_TAG = "DLNK";
 
     /** The subtype name ALM's one nesting rule is phrased in (probe 43b). */
     static final String FOLDER_TYPE_NAME = "Folder";
@@ -293,12 +310,258 @@ public final class PlanResolver {
             }
         }
 
+        planTestChain(plan, runId, rng, testKeys, nodes);
+        planDefects(plan, context, runId, rng, requirementKeys, testKeys, nodes, problems, unverified);
+
         SortedCounts sorted = new SortedCounts();
         nodes.forEach(node -> sorted.add(node.entity()));
 
         String digest = CanonicalJson.digest(nodes, context.fingerprint(), plan.options().dateAnchor());
         return new ResolvedRun(runId, seed, plan.options().dateAnchor(), digest, nodes,
                 sorted.counts, unverified, problems);
+    }
+
+    /**
+     * S7: per test, its design steps and test-parameters (level 2), then the step-parameters joining
+     * them (level 3). Steps carry HTML memo text with no {@code <<<token>>>} ({@link HtmlText}); the
+     * parameters are created directly (Route A) with the {@code ref-count=0} probe 9 requires.
+     */
+    private void planTestChain(GenerationPlan plan, String runId, SplitMix64 rng, List<String> testKeys,
+                               List<GenNode> nodes) {
+        GenerationPlan.Counts counts = plan.counts();
+        int steps = Math.max(0, counts.designStepsPerTest());
+        int params = Math.max(0, counts.parametersPerTest());
+        if (testKeys.isEmpty() || (steps == 0 && params == 0)) {
+            return;
+        }
+        SplitMix64 stepRng = rng.stream(GenEntity.DESIGN_STEP.code());
+        Map<String, List<String>> stepsOf = new LinkedHashMap<>();
+        Map<String, List<String>> paramsOf = new LinkedHashMap<>();
+        int stepOrdinal = 0;
+        int paramOrdinal = 0;
+        for (String test : testKeys) {
+            List<String> mine = new ArrayList<>();
+            for (int i = 0; i < steps; i++) {
+                String key = key(GenEntity.DESIGN_STEP.code(), ++stepOrdinal);
+                SequencedMap<String, FieldValue> extra = new LinkedHashMap<>();
+                extra.put("description", FieldValue.literal(HtmlText.paragraphs(
+                        TextCorpus.sentences(stepRng, 1, 2, TextCorpus::action))));
+                extra.put("expected", FieldValue.literal(HtmlText.paragraph(TextCorpus.expectation(stepRng))));
+                nodes.add(named(key, GenEntity.DESIGN_STEP, 2, runId, stepOrdinal, FieldValue.ref(test),
+                        List.of(test), extra));
+                mine.add(key);
+            }
+            stepsOf.put(test, mine);
+        }
+        for (String test : testKeys) {
+            List<String> mine = new ArrayList<>();
+            for (int i = 0; i < params; i++) {
+                String key = key(GenEntity.TEST_PARAMETER.code(), ++paramOrdinal);
+                SequencedMap<String, FieldValue> extra = new LinkedHashMap<>();
+                // Probe 9: omitting ref-count is an opaque 500 naming TP_REF_COUNT, although metadata
+                // calls it read-only and optional. ParameterService sends the same body.
+                extra.put("ref-count", FieldValue.literal("0"));
+                extra.put("description", FieldValue.literal(HtmlText.paragraph(
+                        "Input " + (i + 1) + " of the generated test.")));
+                nodes.add(named(key, GenEntity.TEST_PARAMETER, 2, runId, paramOrdinal, FieldValue.ref(test),
+                        List.of(test), extra));
+                mine.add(key);
+            }
+            paramsOf.put(test, mine);
+        }
+
+        double density = plan.density().stepParameterDensity();
+        if (density <= 0) {
+            return;
+        }
+        SplitMix64 spRng = rng.stream(STEP_PARAMETER_TAG);
+        int n = 0;
+        for (String test : testKeys) {
+            // Pairs within one test only, each at most once: ALM would store a second (probe 44).
+            for (String param : paramsOf.get(test)) {
+                for (String step : stepsOf.get(test)) {
+                    if (!spRng.chance(density)) {
+                        continue;
+                    }
+                    String key = key(STEP_PARAMETER_TAG, ++n);
+                    // Canonical order, as probe 44 committed it: used-by-owner-id, parent-id, then
+                    // used-by-owner-type, actual-value.
+                    SequencedMap<String, List<FieldValue>> fields = new LinkedHashMap<>();
+                    fields.put("used-by-owner-id", List.of(FieldValue.ref(step)));
+                    fields.put("parent-id", List.of(FieldValue.ref(param)));
+                    fields.put("used-by-owner-type", List.of(FieldValue.literal("design-step")));
+                    fields.put("actual-value", List.of(FieldValue.literal(
+                            HtmlText.paragraph("value-" + (1 + spRng.nextInt(999))))));
+                    SequencedMap<String, FieldValue> identity = new LinkedHashMap<>();
+                    identity.put("parent-id", FieldValue.ref(param));
+                    identity.put("used-by-owner-id", FieldValue.ref(step));
+                    identity.put("used-by-owner-type", FieldValue.literal("design-step"));
+                    nodes.add(new GenNode(key, GenEntity.STEP_PARAMETER, 3, fields, identity, List.of(step, param)));
+                }
+            }
+        }
+    }
+
+    /**
+     * S7: defects (level 0, no parent) and their links. Every value is the project's own: a user from
+     * its user list, lookups from their lists, the date relative to the stamped anchor.
+     */
+    private void planDefects(GenerationPlan plan, ProjectContext context, String runId, SplitMix64 rng,
+                             List<String> requirementKeys, List<String> testKeys, List<GenNode> nodes,
+                             List<RowProblem> problems, List<String> unverified) {
+        int count = Math.max(0, plan.counts().defects());
+        if (count == 0) {
+            return;
+        }
+        if (context.users().isEmpty()) {
+            problems.add(new RowProblem(RowProblem.PLAN, "counts.defects", "no-users",
+                    "this project lists no active user, and a defect's detected-by must be a real one"));
+            return;
+        }
+        LocalDate anchor = plan.options().dateAnchor();
+        if (anchor == null) {
+            throw new IllegalArgumentException("a plan with defects needs its date anchor stamped; "
+                    + "the preview stamps it");
+        }
+        List<String> lookupFields = defectLookupFields(plan, context, problems, unverified);
+
+        SplitMix64 defRng = rng.stream(GenEntity.DEFECT.code());
+        List<String> defectKeys = new ArrayList<>();
+        for (int i = 1; i <= count; i++) {
+            String key = key(GenEntity.DEFECT.code(), i);
+            SequencedMap<String, FieldValue> extra = new LinkedHashMap<>();
+            // The order probes 38 and 44 committed: name, detected-by, creation-time, severity.
+            extra.put("detected-by", FieldValue.literal(FieldStrategies.user(context.users(), defRng)));
+            extra.put("creation-time", FieldValue.literal(
+                    DateWindows.wire(FieldStrategies.date(anchor, defRng, DEFECT_BACK_DAYS))));
+            for (String field : lookupFields) {
+                ProjectContext.LookupField lf = context.defectLookups().get(field);
+                FieldStrategies.lookup(lf.listId(), context.lists(), defRng)
+                        .ifPresent(v -> extra.put(field, FieldValue.literal(v)));
+            }
+            extra.put("description", FieldValue.literal(HtmlText.paragraphs(
+                    TextCorpus.sentences(defRng, 1, 3, TextCorpus::symptom))));
+            nodes.add(named(key, GenEntity.DEFECT, 0, runId, i, null, List.of(), extra));
+            defectKeys.add(key);
+        }
+
+        double density = plan.density().defectLinkDensity();
+        if (density <= 0) {
+            return;
+        }
+        // The far ends a defect may link to, in a fixed order, kept only where a shape exists.
+        record Candidate(String key, String collection) {
+        }
+        Map<String, TabDto.Link> shapeOf = new LinkedHashMap<>();
+        for (String target : List.of(GenEntity.DEFECT.collection(), GenEntity.REQUIREMENT.collection(),
+                GenEntity.TEST.collection())) {
+            TabDto.Link shape = context.linkShapes().get(ProjectContext.defectLinkKey(target));
+            if (shape != null) {
+                shapeOf.put(target, shape);
+            }
+        }
+        if (shapeOf.isEmpty()) {
+            problems.add(new RowProblem(RowProblem.PLAN, "density.defectLinkDensity", "no-defect-link-shape",
+                    "this project's relation metadata offers no defect-link shape from a defect, so no "
+                            + "defect link can be planned"));
+            return;
+        }
+        Map<String, Integer> levelOf = new java.util.HashMap<>();
+        nodes.forEach(nd -> levelOf.put(nd.key(), nd.level()));
+        SplitMix64 linkRng = rng.stream(DEFECT_LINK_TAG);
+        Set<List<String>> edges = new LinkedHashSet<>();
+        List<Candidate> edgeEnds = new ArrayList<>();
+        for (int d = 0; d < defectKeys.size(); d++) {
+            String defect = defectKeys.get(d);
+            List<Candidate> pool = new ArrayList<>();
+            if (shapeOf.containsKey(GenEntity.DEFECT.collection())) {
+                for (String other : defectKeys) {
+                    if (!other.equals(defect)) {
+                        pool.add(new Candidate(other, GenEntity.DEFECT.collection()));
+                    }
+                }
+            }
+            if (shapeOf.containsKey(GenEntity.REQUIREMENT.collection())) {
+                requirementKeys.forEach(k -> pool.add(new Candidate(k, GenEntity.REQUIREMENT.collection())));
+            }
+            if (shapeOf.containsKey(GenEntity.TEST.collection())) {
+                testKeys.forEach(k -> pool.add(new Candidate(k, GenEntity.TEST.collection())));
+            }
+            if (pool.isEmpty() || !linkRng.chance(density)) {
+                continue;
+            }
+            int k = 1 + linkRng.nextInt(Math.min(MAX_LINKS_PER_DEFECT, pool.size()));
+            TreeSet<Integer> picked = new TreeSet<>();
+            while (picked.size() < k) {
+                picked.add(linkRng.nextInt(pool.size()));
+            }
+            for (int idx : picked) {
+                Candidate c = pool.get(idx);
+                String owner = defect;
+                String target = c.key();
+                if (c.collection().equals(GenEntity.DEFECT.collection())
+                        && defectKeys.indexOf(target) < defectKeys.indexOf(defect)) {
+                    // An unordered pair, stored once and owned by the lower key (probe 44).
+                    owner = target;
+                    target = defect;
+                }
+                if (edges.add(List.of(owner, target))) {
+                    edgeEnds.add(new Candidate(owner + " " + target, c.collection()));
+                }
+            }
+        }
+        int n = 0;
+        for (Candidate e : edgeEnds) {
+            String[] ends = e.key().split(" ");
+            int level = Math.max(levelOf.get(ends[0]), levelOf.get(ends[1])) + 1;
+            nodes.add(link(key(DEFECT_LINK_TAG, ++n), GenEntity.DEFECT_LINK, level, shapeOf.get(e.collection()),
+                    ends[0], ends[1]));
+        }
+    }
+
+    /**
+     * The defect lookup fields a run fills: the plan's, then any other field the project marks
+     * required. A plan field that is not a LookupList of this project, or a required one with nothing
+     * in its list, is a problem; an optional one with an empty list is left out and said so.
+     */
+    private static List<String> defectLookupFields(GenerationPlan plan, ProjectContext context,
+                                                   List<RowProblem> problems, List<String> unverified) {
+        List<String> out = new ArrayList<>();
+        // The default list is a convenience, not an operator's request: a project without one of
+        // its fields is told so, not refused.
+        boolean defaults = GenerationPlan.Options.DEFAULT_DEFECT_LOOKUPS.equals(plan.options().defectLookupFields());
+        for (String f : plan.options().defectLookupFields()) {
+            if (!context.defectLookups().containsKey(f) && defaults) {
+                unverified.add("default defect field '" + f + "' is not a LookupList of this project's "
+                        + "defects, so it is left empty");
+                continue;
+            }
+            if (!context.defectLookups().containsKey(f)) {
+                problems.add(new RowProblem(RowProblem.PLAN, "options.defectLookupFields", "not-a-lookup",
+                        "'" + f + "' is not a LookupList field of this project's defects"));
+                continue;
+            }
+            out.add(f);
+        }
+        context.defectLookups().forEach((f, lf) -> {
+            if (lf.required() && !out.contains(f)) {
+                out.add(f);
+            }
+        });
+        List<String> usable = new ArrayList<>();
+        for (String f : out) {
+            ProjectContext.LookupField lf = context.defectLookups().get(f);
+            AlmList list = lf.listId() > 0 ? context.lists().get(lf.listId()) : null;
+            if (list != null && !list.values().isEmpty()) {
+                usable.add(f);
+            } else if (lf.required()) {
+                problems.add(new RowProblem(RowProblem.PLAN, "options.defectLookupFields", "empty-lookup",
+                        "the required defect field '" + f + "' has no list values to choose from"));
+            } else {
+                unverified.add("defect field '" + f + "' is left empty: its list has no values to choose from");
+            }
+        }
+        return usable;
     }
 
     /**
@@ -396,11 +659,16 @@ public final class PlanResolver {
         FieldValue name = FieldValue.literal(ProvenanceNames.name(prefix, runId, entity, ordinal));
         SequencedMap<String, List<FieldValue>> fields = new LinkedHashMap<>();
         fields.put("name", List.of(name));
-        fields.put("parent-id", List.of(parent));
+        // A null parent is a parentless entity (a defect): identity is the name alone.
+        if (parent != null) {
+            fields.put("parent-id", List.of(parent));
+        }
         extra.forEach((f, v) -> fields.put(f, List.of(v)));
         SequencedMap<String, FieldValue> identity = new LinkedHashMap<>();
         identity.put("name", name);
-        identity.put("parent-id", parent);
+        if (parent != null) {
+            identity.put("parent-id", parent);
+        }
         return new GenNode(key, entity, level, fields, identity, dependsOn);
     }
 

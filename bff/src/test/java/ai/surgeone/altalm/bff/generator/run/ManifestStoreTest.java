@@ -94,6 +94,24 @@ class ManifestStoreTest {
     }
 
     @Test
+    @DisplayName("an S7 header round-trips: test chain, defects, densities and the lookup option")
+    void s7HeaderRoundTrip() {
+        ManifestLine.Header h = new ManifestLine.Header(ManifestLine.VERSION, "000004", 6L, "digest-4",
+                PROJECT.pseudonym(), "ALTALM-GEN", new GenerationPlan.Counts(1, 2, 3, 1, 0, 0, 0, 0, 0, 3, 2, 4),
+                new GenerationPlan.Density(0.5, 0, 0.25, 0.75), "MANUAL", null, List.of("severity"),
+                LocalDate.of(2026, 1, 1), 40, AT);
+        ManifestStore store = store();
+        store.create(h).close();
+        try (Manifest reopened = store.open("000004").orElseThrow()) {
+            assertThat(reopened.header()).isEqualTo(h);
+            GenerationPlan plan = reopened.header().planFor(PROJECT);
+            assertThat(plan.counts().defects()).isEqualTo(4);
+            assertThat(plan.density().defectLinkDensity()).isEqualTo(0.75);
+            assertThat(plan.options().defectLookupFields()).containsExactly("severity");
+        }
+    }
+
+    @Test
     @DisplayName("a header written before S6 still reads, as the flat, release-free plan it was")
     void preS6HeaderReads() throws Exception {
         String old = "{\"type\":\"header\",\"v\":1,\"runId\":\"000003\",\"seed\":\"9\",\"digest\":\"d\","

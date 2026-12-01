@@ -31,7 +31,14 @@ public final class AlmKnownRefusals {
      * afterwards, three cases out of three.
      */
     private static final List<Pattern> NOTHING_COMMITTED = List.of(
-            Pattern.compile("^Duplicate Test Parameter: "));
+            Pattern.compile("^Duplicate Test Parameter: "),
+            // Probe 44 (and probe 38 before it): an identical req-trace, coverage or defect-link sent
+            // a second time answers these 500s, and a re-read filtered on the link's own tuple finds
+            // exactly the ONE row that was there before — nothing committed. The defect-link title also
+            // answers B->A after A->B between two defects, again with one row after (probe 44 §3).
+            Pattern.compile("^These requirements are already traced"),
+            Pattern.compile("^Duplicate coverage"),
+            Pattern.compile("^These entities are already linked"));
 
     private AlmKnownRefusals() {
     }

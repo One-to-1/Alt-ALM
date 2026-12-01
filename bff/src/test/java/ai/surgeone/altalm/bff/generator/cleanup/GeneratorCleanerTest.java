@@ -421,6 +421,70 @@ class GeneratorCleanerTest {
                 .anyMatch(r -> r.startsWith("release-folders/70"));
     }
 
+    /** S6 plus the S7 chain: step 90 and parameter 91 on test 20, their step-parameter 92, defects 93/94. */
+    private void seedS7() {
+        seedS6();
+        put("design-steps", "90", "name", P + "STEP-001", "parent-id", "20");
+        put("test-parameters", "91", "name", P + "PARAM-001", "parent-id", "20");
+        put("step-parameters", "92", "parent-id", "91", "used-by-owner-id", "90", "used-by-owner-type", "design-step");
+        put("defects", "93", "name", P + "DEF-001");
+        put("defects", "94", "name", P + "DEF-002");
+        put("defect-links", "95", "first-endpoint-id", "93", "second-endpoint-id", "94", "second-endpoint-type", "defect");
+        put("defect-links", "96", "first-endpoint-id", "93", "second-endpoint-id", "31",
+                "second-endpoint-type", "requirement");
+    }
+
+    @Test
+    @DisplayName("S7 sweep: step-parameters and defect links first, then steps and parameters before their test, defects last")
+    void sweepS7Order() {
+        seedS7();
+
+        CleanupPreview preview = cleaner.previewSweep(SANDBOX, RUN);
+
+        assertThat(refs(preview)).containsExactly("step-parameters/92", "defect-links/95", "defect-links/96",
+                "requirement-coverages/40", "req-traces/45",
+                "design-steps/90", "test-parameters/91", "tests/21", "tests/20", "test-folders/10",
+                "requirements/31", "requirements/30",
+                "milestones/73", "release-cycles/72", "releases/71", "release-folders/70",
+                "defects/94", "defects/93");
+        // S7: an OR-list on first-endpoint-id is a 500, so one query per defect.
+        assertThat(queries).filteredOn(q -> q.startsWith("defect-links"))
+                .allMatch(q -> q.contains("first-endpoint-id[93]") || q.contains("first-endpoint-id[94]"));
+        assertThat(run(preview).complete()).isTrue();
+        assertThat(alm.values()).allMatch(Map::isEmpty);
+    }
+
+    @Test
+    @DisplayName("S7: a defect link to somebody else's record, or to a type the generator never links, is refused")
+    void foreignDefectLinkRefused() {
+        seedS7();
+        put("requirements", "50", "name", "Real requirement", "parent-id", "0");
+        put("defect-links", "97", "first-endpoint-id", "93", "second-endpoint-id", "50",
+                "second-endpoint-type", "requirement");
+        put("defect-links", "98", "first-endpoint-id", "94", "second-endpoint-id", "20",
+                "second-endpoint-type", "run");
+
+        CleanupPreview preview = cleaner.previewSweep(SANDBOX, RUN);
+
+        assertThat(refs(preview)).contains("defect-links/95").doesNotContain("defect-links/97", "defect-links/98");
+        assertThat(preview.refused()).anyMatch(r -> r.startsWith("defect-links/97") && r.contains("did not create"))
+                .anyMatch(r -> r.startsWith("defect-links/98") && r.contains("type"));
+    }
+
+    @Test
+    @DisplayName("S7: a test holding somebody else's design step stays, and so does its folder")
+    void heldOpenTest() {
+        seedS7();
+        put("design-steps", "99", "name", "Real step", "parent-id", "20");
+
+        CleanupPreview preview = cleaner.previewSweep(SANDBOX, RUN);
+
+        assertThat(refs(preview)).contains("design-steps/90", "tests/21")
+                .doesNotContain("tests/20", "test-folders/10", "design-steps/99");
+        assertThat(preview.refused()).anyMatch(r -> r.startsWith("tests/20"))
+                .anyMatch(r -> r.startsWith("test-folders/10"));
+    }
+
     // ---------------------------------------------------------------------------------- the gate
 
     @Test

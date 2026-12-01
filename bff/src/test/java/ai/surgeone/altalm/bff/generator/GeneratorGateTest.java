@@ -203,6 +203,48 @@ class GeneratorGateTest {
                 .isEqualTo(Refusal.Code.PLAN_INVALID);
     }
 
+    private static GenerationPlan s7(int folders, int tests, int reqs, int steps, int params, int defects,
+                                     double stepParams, double defectLinks) {
+        return new GenerationPlan("DOM", "SANDBOX", 1L,
+                new GenerationPlan.Counts(folders, tests, reqs, 1, 0, 0, 0, 0, 0, steps, params, defects),
+                new GenerationPlan.Density(0, 0, stepParams, defectLinks), GenerationPlan.Options.defaults());
+    }
+
+    @Test
+    @DisplayName("S7: the test chain and defects are accepted when each has what it hangs on")
+    void checkPlanS7Accepts() {
+        GeneratorGate g = gate(List.of(), false, false);
+        g.checkPlan(s7(1, 2, 0, 3, 2, 4, 0.5, 0.5));
+        g.checkPlan(s7(0, 0, 0, 0, 0, 2, 0, 1));
+        g.checkPlan(s7(0, 0, 1, 0, 0, 1, 0, 1));
+    }
+
+    @Test
+    @DisplayName("S7: steps/params need tests, step-parameters need both, defect links need a defect and a far end")
+    void checkPlanS7Refuses() {
+        GeneratorGate g = gate(List.of(), false, false);
+        java.util.Map<GenerationPlan, String> bad = new java.util.LinkedHashMap<>();
+        bad.put(s7(0, 0, 1, 2, 0, 0, 0, 0), "need at least one test");
+        bad.put(s7(1, 1, 0, 2, 0, 0, 0.5, 0), "stepParameterDensity needs design steps and parameters");
+        bad.put(s7(1, 1, 0, 2, 2, 0, 1.5, 0), "stepParameterDensity must be between 0 and 1");
+        bad.put(s7(0, 0, 1, 0, 0, 0, 0, 0.5), "defectLinkDensity needs at least one defect");
+        bad.put(s7(0, 0, 0, 0, 0, 1, 0, 0.5), "something to link a defect to");
+        bad.put(s7(0, 0, 0, 0, 0, -1, 0, 0), "defects is negative");
+        bad.forEach((plan, reason) -> assertThatThrownBy(() -> g.checkPlan(plan))
+                .isInstanceOf(GeneratorRefusedException.class).hasMessageContaining(reason));
+    }
+
+    @Test
+    @DisplayName("S7 worst case: steps, params, every pair a step-parameter, every defect linked twice")
+    void worstCaseS7() {
+        // 2 tests: 6 steps, 4 params, 2×3×2 = 12 step-parameters; 4 defects, 8 links; plus 1 folder
+        // and the 2 tests themselves.
+        assertThat(GeneratorGate.worstCaseRows(s7(1, 2, 0, 3, 2, 4, 0.5, 0.5).counts(), 0, 0, 0.5, 0.5))
+                .isEqualTo(1 + 2 + 6 + 4 + 12 + 4 + 8);
+        assertThat(GeneratorGate.worstCaseRows(s7(1, 2, 0, 3, 2, 4, 0, 0).counts(), 0, 0, 0, 0))
+                .isEqualTo(1 + 2 + 6 + 4 + 4);
+    }
+
     private static GenerationPlan s6(int depth, int fanout, int rfld, int relPer, int cyc, int ms, double traces) {
         return new GenerationPlan("DOM", "SANDBOX", 1L,
                 new GenerationPlan.Counts(0, 0, 2, depth, fanout, rfld, relPer, cyc, ms),

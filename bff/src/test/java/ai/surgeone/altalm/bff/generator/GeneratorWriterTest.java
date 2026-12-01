@@ -102,6 +102,40 @@ class GeneratorWriterTest {
         }
 
         @Test
+        @DisplayName("S7: createValue takes only a value row, and a value row cannot go through create or as a link")
+        void valueRowPath() {
+            Map<String, String> spIdentity = Map.of("parent-id", "5", "used-by-owner-id", "6",
+                    "used-by-owner-type", "design-step");
+            assertThatThrownBy(() -> writer.createValue(permit, GenEntity.REQUIREMENT, body(), spIdentity))
+                    .isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(() -> writer.createValue(permit, GenEntity.STEP_PARAMETER, body(), Map.of()))
+                    .isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(() -> writer.create(permit, GenEntity.STEP_PARAMETER, body(), identity()))
+                    .isInstanceOf(IllegalStateException.class).hasMessageContaining("createValue");
+            TabDto.Link forged = new TabDto.Link("step-parameters", "parent-id", "used-by-owner-id", Map.of());
+            assertThatThrownBy(() -> writer.link(permit, forged, GenEntity.TEST_PARAMETER, "5",
+                    GenEntity.DESIGN_STEP, "6")).isInstanceOf(IllegalStateException.class);
+            verifyNoInteractions(records, links);
+        }
+
+        @Test
+        @DisplayName("S7: a value row is created through the record path with its identity, and settles")
+        void valueRowCreates() {
+            Map<String, List<String>> sp = new java.util.LinkedHashMap<>();
+            sp.put("used-by-owner-id", List.of("6"));
+            sp.put("parent-id", List.of("5"));
+            sp.put("used-by-owner-type", List.of("design-step"));
+            sp.put("actual-value", List.of("<html><body><p>v</p></body></html>"));
+            Map<String, String> spIdentity = Map.of("parent-id", "5", "used-by-owner-id", "6",
+                    "used-by-owner-type", "design-step");
+            when(records.create(any(), anyString(), anyMap(), anyMap())).thenReturn(response("COMMITTED", "77", false));
+            RowOutcome out = writer.createValue(permit, GenEntity.STEP_PARAMETER, sp, spIdentity);
+            assertThat(out.kind()).isEqualTo(RowOutcome.Kind.COMMITTED);
+            assertThat(out.id()).isEqualTo("77");
+            org.mockito.Mockito.verify(records).create(SANDBOX, "step-parameters", sp, spIdentity);
+        }
+
+        @Test
         @DisplayName("execution switched off since: NOT_SENT, nothing called")
         void executeSwitchedOff() {
             GeneratorProperties off = GeneratorFixtures.executingProperties(Path.of("unused"));

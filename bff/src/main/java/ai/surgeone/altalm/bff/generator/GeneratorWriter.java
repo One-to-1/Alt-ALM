@@ -72,14 +72,47 @@ public class GeneratorWriter {
         Objects.requireNonNull(permit, "permit");
         Objects.requireNonNull(entity, "entity");
         if (!entity.named()) {
-            throw new IllegalStateException(entity + " is a link row; write it through link(), "
-                    + "whose shape comes from relation metadata");
+            throw new IllegalStateException(entity + " is not a named row; write it through "
+                    + (entity.link() ? "link(), whose shape comes from relation metadata" : "createValue()"));
         }
         if (identity == null || identity.isEmpty()) {
             throw new IllegalStateException("a generator row needs an identity — without one a 5xx "
                     + "cannot be verified and resume cannot find the row");
         }
         requireProvenance(permit, fields);
+        try {
+            gate.requireExecutable(permit);
+            WriteDto.WriteResponse response = records.create(permit.project(), entity.collection(),
+                    fields, identity);
+            return classify(response, permit.project());
+        } catch (RuntimeException e) {
+            return fromException(e, permit.project());
+        }
+    }
+
+    /**
+     * Creates one nameless <em>value</em> row — a step-parameter (probe 44: the canonical field order
+     * commits against a token-free Route-A parameter). It has no name to carry the provenance prefix,
+     * so its provenance is transitive: the resolver only ever points it at a design step and a
+     * test-parameter of the same run, and cleanup re-checks both ends before deleting one.
+     *
+     * @param identity the fields that find the row again: {@code parent-id}, {@code used-by-owner-id}
+     *                 and {@code used-by-owner-type}. ⚠️ ALM stores a duplicate of this tuple (probe
+     *                 44), so uniqueness is the resolver's job and a find that sees two is AMBIGUOUS
+     * @throws IllegalStateException before any call, for a caller's bug: an entity that is not a value
+     *                               row, or an empty identity
+     */
+    public RowOutcome createValue(WritePermit permit, GenEntity entity, Map<String, List<String>> fields,
+                                  Map<String, String> identity) {
+        Objects.requireNonNull(permit, "permit");
+        Objects.requireNonNull(entity, "entity");
+        if (entity.kind() != GenEntity.Kind.VALUE) {
+            throw new IllegalStateException(entity + " is not a value row");
+        }
+        if (identity == null || identity.isEmpty()) {
+            throw new IllegalStateException("a generator row needs an identity — without one a 5xx "
+                    + "cannot be verified and resume cannot find the row");
+        }
         try {
             gate.requireExecutable(permit);
             WriteDto.WriteResponse response = records.create(permit.project(), entity.collection(),
@@ -103,7 +136,7 @@ public class GeneratorWriter {
                            GenEntity target, String targetId) {
         Objects.requireNonNull(permit, "permit");
         Objects.requireNonNull(shape, "shape");
-        if (GenEntity.ofCollection(shape.collection()).filter(e -> !e.named()).isEmpty()) {
+        if (GenEntity.ofCollection(shape.collection()).filter(GenEntity::link).isEmpty()) {
             throw new IllegalStateException("'" + shape.collection()
                     + "' is not a link collection the generator writes");
         }

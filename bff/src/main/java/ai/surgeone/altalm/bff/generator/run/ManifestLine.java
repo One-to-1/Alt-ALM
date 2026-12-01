@@ -40,14 +40,15 @@ public sealed interface ManifestLine
      * @param density          the plan's density
      * @param testSubtypeId    the plan's test subtype option
      * @param containerTypeId  the plan's requirement container subtype option, or null
+     * @param defectLookupFields the plan's defect lookup fields option, or null for the default
      * @param dateAnchor       the plan's stamped "today", or null
      * @param totalRows        rows in the resolved run
      * @param startedAt        when the run started
      */
     record Header(int version, String runId, long seed, String digest, String projectPseudonym,
                   String prefix, GenerationPlan.Counts counts, GenerationPlan.Density density,
-                  String testSubtypeId, String containerTypeId, LocalDate dateAnchor, int totalRows,
-                  Instant startedAt)
+                  String testSubtypeId, String containerTypeId, java.util.List<String> defectLookupFields,
+                  LocalDate dateAnchor, int totalRows, Instant startedAt)
             implements ManifestLine {
 
         public Header {
@@ -58,12 +59,21 @@ public sealed interface ManifestLine
             Objects.requireNonNull(density, "density");
         }
 
+        /** An S6-shaped header: the default defect lookups. */
+        public Header(int version, String runId, long seed, String digest, String projectPseudonym,
+                      String prefix, GenerationPlan.Counts counts, GenerationPlan.Density density,
+                      String testSubtypeId, String containerTypeId, LocalDate dateAnchor, int totalRows,
+                      Instant startedAt) {
+            this(version, runId, seed, digest, projectPseudonym, prefix, counts, density, testSubtypeId,
+                    containerTypeId, null, dateAnchor, totalRows, startedAt);
+        }
+
         /** An S2-shaped header: no container subtype. */
         public Header(int version, String runId, long seed, String digest, String projectPseudonym,
                       String prefix, GenerationPlan.Counts counts, GenerationPlan.Density density,
                       String testSubtypeId, LocalDate dateAnchor, int totalRows, Instant startedAt) {
             this(version, runId, seed, digest, projectPseudonym, prefix, counts, density, testSubtypeId,
-                    null, dateAnchor, totalRows, startedAt);
+                    null, null, dateAnchor, totalRows, startedAt);
         }
 
         /**
@@ -72,7 +82,7 @@ public sealed interface ManifestLine
          */
         public GenerationPlan planFor(AlmProjectRef project) {
             return new GenerationPlan(project.domain(), project.project(), seed, counts, density,
-                    new GenerationPlan.Options(testSubtypeId, dateAnchor, containerTypeId));
+                    new GenerationPlan.Options(testSubtypeId, dateAnchor, containerTypeId, defectLookupFields));
         }
     }
 

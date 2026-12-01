@@ -113,6 +113,14 @@ public final class AlmMetadataClient {
                 project.restBase(credentials.baseUrl()) + "/customization/used-lists"));
     }
 
+    /**
+     * The project's users, {@code customization/users} — one request, JSON (probe 42(d)). Users are
+     * personal data: the result is never logged (see {@link AlmUser#toString}).
+     */
+    public List<AlmUser> fetchUsers(AlmProjectRef project) {
+        return AlmUserParser.parse(getPath(project.restBase(credentials.baseUrl()) + "/customization/users"));
+    }
+
     private String getCustomization(AlmProjectRef project, String entity, String sub) {
         return getPath(project.restBase(credentials.baseUrl()) + "/customization/entities/"
                 + URLEncoder.encode(entity, StandardCharsets.UTF_8) + "/" + sub);

@@ -1,6 +1,9 @@
 package ai.surgeone.altalm.bff.generator;
 
 import ai.surgeone.altalm.bff.alm.metadata.AlmEntityType;
+import ai.surgeone.altalm.bff.alm.metadata.AlmFieldType;
+import ai.surgeone.altalm.bff.alm.metadata.AlmUser;
+import ai.surgeone.altalm.bff.alm.metadata.FieldDescriptor;
 import ai.surgeone.altalm.bff.alm.metadata.AlmList;
 import ai.surgeone.altalm.bff.alm.metadata.AlmMetadataCatalog;
 import ai.surgeone.altalm.bff.alm.metadata.MetadataUnavailableException;
@@ -49,6 +52,15 @@ public class ProjectContextLoader {
     static final String TRACES = GenEntity.REQ_TRACE.collection();
     /** The owner end of a forward trace: ALM's traceability offers both directions (LinkServiceTest). */
     static final String TRACE_OWNER_FIELD = "from-req-id";
+    static final String DEFECTS = GenEntity.DEFECT.collection();
+    static final String DEFECT_LINKS = GenEntity.DEFECT_LINK.collection();
+    /**
+     * A defect link written from the defect: the defect at the FIRST endpoint, and the discriminator
+     * describing the far end (TabServiceTest, probe 38) — the spelling probe 44 created rows with.
+     */
+    static final String DEFECT_LINK_OWNER_FIELD = "first-endpoint-id";
+    /** The far ends a generated defect may link to: records P4a creates (no test-set, no test-config). */
+    static final List<String> DEFECT_LINK_TARGETS = List.of(DEFECTS, REQUIREMENTS, TESTS);
 
     private final AlmMetadataCatalog catalog;
     private final AlmEntityClient entities;
@@ -137,7 +149,51 @@ public class ProjectContextLoader {
                     + "for " + who + ", so this project's runs plan no req-traces");
         }
 
-        return ProjectContext.of(project, rootIds, requirementTypes, testTypes, lists, shapes, unverified);
+        for (String target : DEFECT_LINK_TARGETS) {
+            try {
+                TabDto.Link shape = links.shapeFor(project, DEFECTS, DEFECT_LINKS, target, DEFECT_LINK_OWNER_FIELD);
+                if (shape == null) {
+                    throw new IllegalArgumentException("no shape");
+                }
+                shapes.put(ProjectContext.defectLinkKey(target), shape);
+            } catch (RuntimeException e) {
+                // Like traces: a run without defect links is still a run.
+                unverified.add("no single defect-link shape towards " + target + " could be derived for "
+                        + who + ", so this project's runs link no defect to " + target);
+            }
+        }
+
+        List<String> users;
+        try {
+            users = catalog.usersStrict(project).stream()
+                    .filter(AlmUser::active)
+                    .map(AlmUser::name)
+                    .toList();
+        } catch (MetadataUnavailableException e) {
+            throw new GeneratorRefusedException(Refusal.Code.METADATA_UNAVAILABLE,
+                    "could not read the users of " + who, e);
+        }
+        if (users.isEmpty()) {
+            // Not a refusal here: a run without defects needs no user. A plan WITH defects gets a
+            // problem in its preview, because detected-by is required and must never be invented.
+            unverified.add(who + " lists no active user, so no defect can be planned (detected-by "
+                    + "must be a real user)");
+        }
+
+        Map<String, ProjectContext.LookupField> defectLookups = new TreeMap<>();
+        try {
+            for (FieldDescriptor f : catalog.fields(project, GenEntity.DEFECT.entity())) {
+                if (f.type() == AlmFieldType.LOOKUP_LIST) {
+                    defectLookups.put(f.name(), new ProjectContext.LookupField(f.listId(), f.required()));
+                }
+            }
+        } catch (RuntimeException e) {
+            throw new GeneratorRefusedException(Refusal.Code.METADATA_UNAVAILABLE,
+                    "could not read the defect fields of " + who, e);
+        }
+
+        return ProjectContext.of(project, rootIds, requirementTypes, testTypes, lists, shapes, unverified,
+                users, defectLookups);
     }
 
     private List<AlmEntityType> types(AlmProjectRef project, String entity, String who) {

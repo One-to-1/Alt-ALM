@@ -101,6 +101,37 @@ class GeneratorExecutorTest {
     }
 
     @Test
+    @DisplayName("S7: step-parameters go through createValue; each defect link through the ONE shape its far end matches")
+    void s7Paths() {
+        ExecutorRig rig = new ExecutorRig(dir);
+        GenerationPlan plan = new GenerationPlan("DOM", "SANDBOX", 42L,
+                new GenerationPlan.Counts(1, 2, 2, 1, 0, 0, 0, 0, 0, 3, 2, 4),
+                new GenerationPlan.Density(0.5, 0, 0.5, 1.0),
+                new GenerationPlan.Options("MANUAL", ExecutorRig.ANCHOR));
+        ResolvedRun run = rig.resolve(plan);
+        RunProgress done = rig.executor.execute(rig.permit(run), plan, run, rig.context, null);
+
+        assertThat(done.state()).isEqualTo(RunProgress.State.FINISHED);
+        long values = run.nodes().stream().filter(n -> n.entity() == GenEntity.STEP_PARAMETER).count();
+        long defectLinks = run.nodes().stream().filter(n -> n.entity() == GenEntity.DEFECT_LINK).count();
+        assertThat(values).isPositive();
+        assertThat(defectLinks).isPositive();
+        verify(rig.writer, times((int) values)).createValue(any(), org.mockito.ArgumentMatchers.eq(GenEntity.STEP_PARAMETER),
+                anyMap(), anyMap());
+        org.mockito.ArgumentCaptor<ai.surgeone.altalm.bff.api.TabDto.Link> shapes =
+                org.mockito.ArgumentCaptor.forClass(ai.surgeone.altalm.bff.api.TabDto.Link.class);
+        org.mockito.ArgumentCaptor<GenEntity> targets = org.mockito.ArgumentCaptor.forClass(GenEntity.class);
+        verify(rig.writer, org.mockito.Mockito.atLeast(1)).link(any(), shapes.capture(), any(), anyString(),
+                targets.capture(), anyString());
+        for (int i = 0; i < shapes.getAllValues().size(); i++) {
+            var shape = shapes.getAllValues().get(i);
+            if (shape.collection().equals("defect-links")) {
+                assertThat(shape.fixed().get("second-endpoint-type")).isEqualTo(targets.getAllValues().get(i).entity());
+            }
+        }
+    }
+
+    @Test
     @DisplayName("Refs become settled ids and Roots the context's root ids")
     @SuppressWarnings("unchecked")
     void substitution() {

@@ -141,7 +141,8 @@ public class GeneratorExecutor {
             ManifestLine.Header header = new ManifestLine.Header(ManifestLine.VERSION, run.runId(),
                     run.seed(), run.digest(), permit.project().pseudonym(), props.getPrefix(),
                     plan.counts(), plan.density(), plan.options().testSubtypeId(),
-                    plan.options().containerTypeId(), run.dateAnchor(), run.nodes().size(), clock.instant());
+                    plan.options().containerTypeId(), plan.options().defectLookupFields(), run.dateAnchor(),
+                    run.nodes().size(), clock.instant());
             try (Manifest manifest = store.create(header)) {
                 return loop(permit, run, context, manifest, Map.of(), Set.of(), listener);
             }
@@ -325,8 +326,17 @@ public class GeneratorExecutor {
         if (node.entity().named()) {
             return writer.create(permit, node.entity(), body.fields(), body.identity());
         }
-        TabDto.Link shape = context.linkShapes().get(node.entity().collection());
-        if (shape == null || !matchesShape(body.fields(), shape)) {
+        if (node.entity().kind() == GenEntity.Kind.VALUE) {
+            return writer.createValue(permit, node.entity(), body.fields(), body.identity());
+        }
+        // A link collection may have several shapes — defect-links has one per far-end kind (S7) —
+        // so the shape is the one, and only one, the row's own fields match.
+        List<TabDto.Link> fitting = context.linkShapes().values().stream()
+                .filter(l -> l.collection().equals(node.entity().collection()))
+                .filter(l -> matchesShape(body.fields(), l))
+                .toList();
+        TabDto.Link shape = fitting.size() == 1 ? fitting.getFirst() : null;
+        if (shape == null) {
             return new RowOutcome(RowOutcome.Kind.NOT_SENT, null, null, false, false,
                     "altalm.no-link-shape", "the planned row does not match a link shape this "
                     + "project's metadata offers for " + node.entity().collection(), 0);

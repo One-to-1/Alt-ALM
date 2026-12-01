@@ -192,8 +192,14 @@ public final class AlmCollections {
      * {@code AlmEntityBody}'s own field order and read them back; probe 5 found they live under a
      * release ({@code MS_RELEASE_ID}). ⚠️ It also makes {@code POST /api/records/milestones} work — a
      * deliberate, probe-verified widening, with no read surface behind it.
+     *
+     * <p>{@code step-parameters} likewise (P4a S7): probe 44 created one in the canonical order
+     * against a token-free test-parameter and read it back. A step-parameter records a value for one
+     * (parameter, design step) pair; ALM stores a duplicate pair, so a caller owns uniqueness.
      */
-    private static final Map<String, String> WRITE_ONLY_ENTITY_OF = Map.of("milestones", "milestone");
+    private static final Map<String, String> WRITE_ONLY_ENTITY_OF = Map.of(
+            "milestones", "milestone",
+            "step-parameters", "step-parameter");
 
     /** The entity of a write-only collection, or empty for every other collection. */
     public static java.util.Optional<String> writeOnlyEntityOf(String collection) {

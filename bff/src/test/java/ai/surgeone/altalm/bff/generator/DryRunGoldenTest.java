@@ -33,6 +33,7 @@ class DryRunGoldenTest {
 
     private static final Path GOLDEN = Path.of("src", "test", "resources", "generator", "golden-s2.json");
     private static final Path GOLDEN_S6 = Path.of("src", "test", "resources", "generator", "golden-s6.json");
+    private static final Path GOLDEN_S7 = Path.of("src", "test", "resources", "generator", "golden-s7.json");
     private static final LocalDate ANCHOR = LocalDate.of(2026, 1, 1);
 
     private static GenerationPlan plan(long seed, String subtype) {
@@ -137,5 +138,44 @@ class DryRunGoldenTest {
                 .containsEntry("release-cycles", 4).containsEntry("milestones", 2)
                 .containsEntry("requirements", 14);
         assertThat(run.counts().get("req-traces")).isPositive();
+    }
+
+    /**
+     * S7's contract-run shape: 1 folder × 2 tests × 3 steps × 2 parameters, step-parameter density
+     * 0.5, 2 requirements, 4 defects, defect-link density 0.5.
+     */
+    private static GenerationPlan s7Plan() {
+        return new GenerationPlan("DOM", "SANDBOX", 42L,
+                new GenerationPlan.Counts(1, 2, 2, 1, 0, 0, 0, 0, 0, 3, 2, 4),
+                new GenerationPlan.Density(0.5, 0, 0.5, 0.5),
+                new GenerationPlan.Options("MANUAL", ANCHOR));
+    }
+
+    @Test
+    @DisplayName("S7 seed 42, run 000000: byte-equal to golden-s7.json, and clean")
+    void goldenS7() throws IOException {
+        ProjectContext ctx = GeneratorFixtures.sandboxContext();
+        ResolvedRun run = new PlanResolver("ALTALM-GEN").resolve(s7Plan(), ctx, "000000", 42);
+        DryRunPreview preview = new PreviewRenderer().render(run, ctx, GeneratorFixtures.validator(ctx));
+        Map<String, Object> both = new LinkedHashMap<>();
+        both.put("preview", preview.toCanonical());
+        both.put("run", CanonicalJson.run(run));
+        String actual = CanonicalJson.write(both);
+        if (Boolean.getBoolean("generator.golden.update")) {
+            Files.writeString(GOLDEN_S7, actual, StandardCharsets.UTF_8);
+        }
+        assertThat(actual).isEqualTo(Files.readString(GOLDEN_S7, StandardCharsets.UTF_8).replace(String.valueOf((char) 13), ""));
+        assertThat(preview.problems()).isEmpty();
+        // Probe 44's committed orders.
+        assertThat(preview.samples().get("step-parameters")).extracting(DryRunPreview.SampleField::field)
+                .containsExactly("used-by-owner-id", "parent-id", "used-by-owner-type", "actual-value");
+        assertThat(preview.samples().get("defects")).extracting(DryRunPreview.SampleField::field)
+                .startsWith("name", "detected-by", "creation-time", "severity");
+        assertThat(preview.samples().get("defect-links")).extracting(DryRunPreview.SampleField::field)
+                .containsExactly("first-endpoint-id", "second-endpoint-id", "second-endpoint-type");
+        assertThat(run.counts()).containsEntry("design-steps", 6).containsEntry("test-parameters", 4)
+                .containsEntry("defects", 4);
+        assertThat(run.counts().get("step-parameters")).isPositive();
+        assertThat(run.counts().get("defect-links")).isPositive();
     }
 }

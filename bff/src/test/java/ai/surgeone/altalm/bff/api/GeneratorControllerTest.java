@@ -136,6 +136,28 @@ class GeneratorControllerTest {
     }
 
     @Test
+    @DisplayName("S7 counts, densities and the defect lookup option reach the service; absent ones default")
+    void s7FieldsOnTheWire() throws Exception {
+        ArgumentCaptor<GenerationPlan> sent = ArgumentCaptor.forClass(GenerationPlan.class);
+        when(service.preview(sent.capture())).thenThrow(refusal(Refusal.Code.PLAN_INVALID));
+        postJson("/api/generator/preview", """
+                {"domain":"DOM","project":"SANDBOX","seed":"1",
+                 "counts":{"testFolders":1,"testsPerFolder":2,"designStepsPerTest":3,"parametersPerTest":2,
+                           "defects":4},
+                 "density":{"stepParameterDensity":0.5,"defectLinkDensity":0.25},
+                 "options":{"defectLookupFields":["severity"]}}""");
+        GenerationPlan p = sent.getValue();
+        assertThat(p.counts()).isEqualTo(new GenerationPlan.Counts(1, 2, 0, 1, 0, 0, 0, 0, 0, 3, 2, 4));
+        assertThat(p.density()).isEqualTo(new GenerationPlan.Density(0, 0, 0.5, 0.25));
+        assertThat(p.options().defectLookupFields()).containsExactly("severity");
+
+        postJson("/api/generator/preview", """
+                {"domain":"DOM","project":"SANDBOX","seed":"1","counts":{"defects":1}}""");
+        assertThat(sent.getValue().options().defectLookupFields())
+                .isEqualTo(GenerationPlan.Options.DEFAULT_DEFECT_LOOKUPS);
+    }
+
+    @Test
     @DisplayName("start answers 202 with the run id")
     void startAccepted() throws Exception {
         when(service.start(any(), eq("abc123"), eq("d"))).thenReturn("abc123");

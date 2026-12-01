@@ -59,8 +59,8 @@ public class RecordService {
             // Created through ParameterService, which owns the body ALM needs; edited and deleted
             // here like any row with an id (probe 41).
             "test-parameters",
-            // Write-only: no read surface (AlmCollections.writeOnlyEntityOf). Probe 43.
-            "milestones");
+            // Write-only: no read surface (AlmCollections.writeOnlyEntityOf). Probes 43, 44.
+            "milestones", "step-parameters");
 
     private final AlmWriteClient writes;
     private final AlmEntityClient reads;

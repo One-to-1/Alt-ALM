@@ -338,6 +338,23 @@ class LinkServiceTest {
         }
 
         @Test
+        @DisplayName("S7: from a DEFECT with owner first-endpoint-id, one shape per far end the generator links")
+        void defectShapesForTheGenerator() throws IOException {
+            Path path = Path.of("..", "tests", "fixtures", "customization-relations-defect.json");
+            assumeThat(Files.exists(path)).isTrue();
+            when(metadata.relations(eq(PROJECT), eq("defect")))
+                    .thenReturn(AlmRelationParser.parseRelations(Files.readString(path)));
+
+            // Exactly what ProjectContextLoader asks, and what project-context-sandbox.json records.
+            for (String[] t : new String[][] {{"defects", "defect"}, {"requirements", "requirement"}, {"tests", "test"}}) {
+                TabDto.Link link = real.shapeFor(PROJECT, "defects", "defect-links", t[0], "first-endpoint-id");
+                assertThat(link.ownerField()).isEqualTo("first-endpoint-id");
+                assertThat(link.targetField()).isEqualTo("second-endpoint-id");
+                assertThat(link.fixed()).containsExactly(entry("second-endpoint-type", t[1]));
+            }
+        }
+
+        @Test
         @DisplayName("a link nobody offers is refused with a count of zero")
         void unofferedIsRefused() throws IOException {
             requirementRelations();

@@ -79,6 +79,10 @@ final class ExecutorRig {
             noteLastLine();
             return committed();
         });
+        when(writer.createValue(any(), any(), anyMap(), anyMap())).thenAnswer(inv -> {
+            noteLastLine();
+            return committed();
+        });
         when(writer.link(any(), any(TabDto.Link.class), any(), anyString(), any(), anyString()))
                 .thenAnswer(inv -> {
                     noteLastLine();

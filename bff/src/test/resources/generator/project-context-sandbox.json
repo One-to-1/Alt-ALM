@@ -1,48 +1,255 @@
 {
-  "_about": "MASKED project context for DryRunGoldenTest. No real domain, project, host or user appears here. requirementTypes are transcribed from tests/fixtures/customization-requirement-types.txt (stock ALM subtypes). testTypes are an EXCERPT of the 18 probe 42 listed on the sandbox; display names were not captured except DB-TEST's, so the others repeat their id. lists are three stock ALM lists copied from tests/fixtures/customization-used-lists.json. rootIds are the sandbox's per probe 15/42/43. The coverage and forward-trace link shapes are the ones LinkServiceTest derives from the relation fixtures (api-ref 6.2, 6.3).",
-  "project": { "domain": "DOM", "project": "SANDBOX" },
-  "rootIds": { "release-folders": "1", "requirements": "0", "test-folders": "2" },
+  "_about": "MASKED project context for DryRunGoldenTest. No real domain, project, host or user appears here. requirementTypes are transcribed from tests/fixtures/customization-requirement-types.txt (stock ALM subtypes). testTypes are an EXCERPT of the 18 probe 42 listed on the sandbox; display names were not captured except DB-TEST's, so the others repeat their id. lists are three stock ALM lists copied from tests/fixtures/customization-used-lists.json. rootIds are the sandbox's per probe 15/42/43. The coverage and forward-trace link shapes are the ones LinkServiceTest derives from the relation fixtures (api-ref 6.2, 6.3). S7: lists 279 Severity and 298 Priority copied from customization-used-lists.json; defectLookups are every LookupList field of customization-fields-defect.json; users are PSEUDONYMS (the sandbox has one real user, never recorded); the defect-link shapes are the ones LinkServiceTest derives from customization-relations-defect.json with owner first-endpoint-id.",
+  "project": {
+    "domain": "DOM",
+    "project": "SANDBOX"
+  },
+  "rootIds": {
+    "release-folders": "1",
+    "requirements": "0",
+    "test-folders": "2"
+  },
   "requirementTypes": [
-    { "id": "0", "name": "Undefined", "hasDirectCoverage": true },
-    { "id": "1", "name": "Folder", "hasDirectCoverage": false },
-    { "id": "2", "name": "Group", "hasDirectCoverage": false },
-    { "id": "3", "name": "Functional", "hasDirectCoverage": true },
-    { "id": "4", "name": "Business", "hasDirectCoverage": false },
-    { "id": "5", "name": "Testing", "hasDirectCoverage": true },
-    { "id": "6", "name": "Performance", "hasDirectCoverage": true },
-    { "id": "66", "name": "Business Model", "hasDirectCoverage": true }
+    {
+      "id": "0",
+      "name": "Undefined",
+      "hasDirectCoverage": true
+    },
+    {
+      "id": "1",
+      "name": "Folder",
+      "hasDirectCoverage": false
+    },
+    {
+      "id": "2",
+      "name": "Group",
+      "hasDirectCoverage": false
+    },
+    {
+      "id": "3",
+      "name": "Functional",
+      "hasDirectCoverage": true
+    },
+    {
+      "id": "4",
+      "name": "Business",
+      "hasDirectCoverage": false
+    },
+    {
+      "id": "5",
+      "name": "Testing",
+      "hasDirectCoverage": true
+    },
+    {
+      "id": "6",
+      "name": "Performance",
+      "hasDirectCoverage": true
+    },
+    {
+      "id": "66",
+      "name": "Business Model",
+      "hasDirectCoverage": true
+    }
   ],
   "testTypes": [
-    { "id": "MANUAL", "name": "MANUAL" },
-    { "id": "QUICKTEST_TEST", "name": "QUICKTEST_TEST" },
-    { "id": "BUSINESS-PROCESS", "name": "BUSINESS-PROCESS" },
-    { "id": "FLOW", "name": "FLOW" },
-    { "id": "DB-TEST", "name": "VuGen-Script" }
+    {
+      "id": "MANUAL",
+      "name": "MANUAL"
+    },
+    {
+      "id": "QUICKTEST_TEST",
+      "name": "QUICKTEST_TEST"
+    },
+    {
+      "id": "BUSINESS-PROCESS",
+      "name": "BUSINESS-PROCESS"
+    },
+    {
+      "id": "FLOW",
+      "name": "FLOW"
+    },
+    {
+      "id": "DB-TEST",
+      "name": "VuGen-Script"
+    }
   ],
   "lists": [
-    { "id": 1, "name": "YesNo", "items": [
-      { "value": "N", "logicalName": "hp.platform.yes-no.no" },
-      { "value": "Y", "logicalName": "hp.platform.yes-no.yes" } ] },
-    { "id": 194, "name": "Requirement Status", "items": [
-      { "value": "1-Requirements Setup Completed", "logicalName": "hp.qc.requirement-status.requirements-setup-completed" },
-      { "value": "New", "logicalName": "hp.qc.requirement-status.new" } ] },
-    { "id": 214, "name": "Coverage Mode", "items": [
-      { "value": "All Configurations", "logicalName": "hp.qc.coverage-mode.all-configurations" },
-      { "value": "Selected Configurations", "logicalName": "hp.qc.coverage-mode.selected-configurations" } ] }
+    {
+      "id": 1,
+      "name": "YesNo",
+      "items": [
+        {
+          "value": "N",
+          "logicalName": "hp.platform.yes-no.no"
+        },
+        {
+          "value": "Y",
+          "logicalName": "hp.platform.yes-no.yes"
+        }
+      ]
+    },
+    {
+      "id": 194,
+      "name": "Requirement Status",
+      "items": [
+        {
+          "value": "1-Requirements Setup Completed",
+          "logicalName": "hp.qc.requirement-status.requirements-setup-completed"
+        },
+        {
+          "value": "New",
+          "logicalName": "hp.qc.requirement-status.new"
+        }
+      ]
+    },
+    {
+      "id": 214,
+      "name": "Coverage Mode",
+      "items": [
+        {
+          "value": "All Configurations",
+          "logicalName": "hp.qc.coverage-mode.all-configurations"
+        },
+        {
+          "value": "Selected Configurations",
+          "logicalName": "hp.qc.coverage-mode.selected-configurations"
+        }
+      ]
+    },
+    {
+      "id": 279,
+      "name": "Severity",
+      "items": [
+        {
+          "value": "1-Low",
+          "logicalName": "hp.qc.severity.low"
+        },
+        {
+          "value": "2-Medium",
+          "logicalName": "hp.qc.severity.medium"
+        },
+        {
+          "value": "3-High",
+          "logicalName": "hp.qc.severity.high"
+        },
+        {
+          "value": "4-Very High",
+          "logicalName": "hp.qc.severity.very-high"
+        },
+        {
+          "value": "5-Urgent",
+          "logicalName": "hp.qc.severity.urgent"
+        }
+      ]
+    },
+    {
+      "id": 298,
+      "name": "Priority",
+      "items": [
+        {
+          "value": "1-Low",
+          "logicalName": "hp.qc.priority.low"
+        },
+        {
+          "value": "2-Medium",
+          "logicalName": "hp.qc.priority.medium"
+        },
+        {
+          "value": "3-High",
+          "logicalName": "hp.qc.priority.high"
+        },
+        {
+          "value": "4-Very High",
+          "logicalName": "hp.qc.priority.very-high"
+        },
+        {
+          "value": "5-Urgent",
+          "logicalName": "hp.qc.priority.urgent"
+        }
+      ]
+    }
   ],
   "linkShapes": {
     "requirement-coverages": {
       "collection": "requirement-coverages",
       "ownerField": "requirement-id",
       "targetField": "test-id",
-      "fixed": { "entity-type": "test" }
+      "fixed": {
+        "entity-type": "test"
+      }
     },
     "req-traces": {
       "collection": "req-traces",
       "ownerField": "from-req-id",
       "targetField": "to-req-id",
       "fixed": {}
+    },
+    "defect-links>defects": {
+      "collection": "defect-links",
+      "ownerField": "first-endpoint-id",
+      "targetField": "second-endpoint-id",
+      "fixed": {
+        "second-endpoint-type": "defect"
+      }
+    },
+    "defect-links>requirements": {
+      "collection": "defect-links",
+      "ownerField": "first-endpoint-id",
+      "targetField": "second-endpoint-id",
+      "fixed": {
+        "second-endpoint-type": "requirement"
+      }
+    },
+    "defect-links>tests": {
+      "collection": "defect-links",
+      "ownerField": "first-endpoint-id",
+      "targetField": "second-endpoint-id",
+      "fixed": {
+        "second-endpoint-type": "test"
+      }
     }
   },
-  "unverified": []
+  "unverified": [],
+  "defectLookups": {
+    "closing-version": {
+      "listId": 35,
+      "required": false
+    },
+    "detection-version": {
+      "listId": 35,
+      "required": false
+    },
+    "planned-closing-ver": {
+      "listId": 35,
+      "required": false
+    },
+    "priority": {
+      "listId": 298,
+      "required": false
+    },
+    "project": {
+      "listId": 259,
+      "required": false
+    },
+    "reproducible": {
+      "listId": 1,
+      "required": false
+    },
+    "severity": {
+      "listId": 279,
+      "required": true
+    },
+    "status": {
+      "listId": 237,
+      "required": false
+    },
+    "to-mail": {
+      "listId": 1,
+      "required": false
+    }
+  },
+  "users": [
+    "gen-user-a",
+    "gen-user-b"
+  ]
 }

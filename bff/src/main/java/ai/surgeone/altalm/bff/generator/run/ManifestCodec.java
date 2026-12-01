@@ -44,10 +44,16 @@ final class ManifestCodec {
                 m.put("releasesPerFolder", h.counts().releasesPerFolder());
                 m.put("cyclesPerRelease", h.counts().cyclesPerRelease());
                 m.put("milestonesPerRelease", h.counts().milestonesPerRelease());
+                m.put("designStepsPerTest", h.counts().designStepsPerTest());
+                m.put("parametersPerTest", h.counts().parametersPerTest());
+                m.put("defects", h.counts().defects());
                 m.put("coveragePerRequirement", h.density().coveragePerRequirement());
                 m.put("tracesPerRequirement", h.density().tracesPerRequirement());
+                m.put("stepParameterDensity", h.density().stepParameterDensity());
+                m.put("defectLinkDensity", h.density().defectLinkDensity());
                 m.put("testSubtypeId", h.testSubtypeId());
                 m.put("containerTypeId", h.containerTypeId());
+                m.put("defectLookupFields", h.defectLookupFields());
                 m.put("dateAnchor", h.dateAnchor() == null ? null : h.dateAnchor().toString());
                 m.put("totalRows", h.totalRows());
                 m.put("startedAt", str(h.startedAt()));
@@ -134,10 +140,12 @@ final class ManifestCodec {
                             integer(n, "requirements"), integer(n, "requirementDepth", 1),
                             integer(n, "requirementFanout", 0), integer(n, "releaseFolders", 0),
                             integer(n, "releasesPerFolder", 0), integer(n, "cyclesPerRelease", 0),
-                            integer(n, "milestonesPerRelease", 0)),
+                            integer(n, "milestonesPerRelease", 0), integer(n, "designStepsPerTest", 0),
+                            integer(n, "parametersPerTest", 0), integer(n, "defects", 0)),
                     new GenerationPlan.Density(number(n, "coveragePerRequirement"),
-                            number(n, "tracesPerRequirement", 0)),
-                    text(n, "testSubtypeId"), text(n, "containerTypeId"),
+                            number(n, "tracesPerRequirement", 0), number(n, "stepParameterDensity", 0),
+                            number(n, "defectLinkDensity", 0)),
+                    text(n, "testSubtypeId"), text(n, "containerTypeId"), texts(n, "defectLookupFields"),
                     text(n, "dateAnchor") == null ? null : LocalDate.parse(text(n, "dateAnchor")),
                     integer(n, "totalRows"), instant(n, "startedAt"));
             case "resumed" -> new ManifestLine.Resumed(instant(n, "at"));
@@ -164,6 +172,20 @@ final class ManifestCodec {
     private static String text(JsonNode n, String field) {
         JsonNode v = n.get(field);
         return v == null || v.isNull() || v.isMissingNode() ? null : v.asString();
+    }
+
+    /** An optional array of strings: absent or null is null (the plan's default); anything else must be an array. */
+    private static java.util.List<String> texts(JsonNode n, String field) {
+        JsonNode v = n.get(field);
+        if (v == null || v.isNull() || v.isMissingNode()) {
+            return null;
+        }
+        if (!v.isArray()) {
+            throw new IllegalArgumentException("'" + field + "' is not an array");
+        }
+        java.util.List<String> out = new java.util.ArrayList<>();
+        v.forEach(e -> out.add(e.asString()));
+        return out;
     }
 
     private static String required(JsonNode n, String field) {

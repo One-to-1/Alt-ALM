@@ -1,6 +1,9 @@
 {
   "preview": {
     "counts": {
+      "defect-links": 0,
+      "defects": 0,
+      "design-steps": 0,
       "milestones": 2,
       "release-cycles": 4,
       "release-folders": 1,
@@ -8,11 +11,13 @@
       "req-traces": 5,
       "requirement-coverages": 9,
       "requirements": 14,
+      "step-parameters": 0,
       "test-folders": 1,
+      "test-parameters": 0,
       "tests": 2
     },
     "dateAnchor": "2026-01-01",
-    "digest": "0740b3f12a7116ee4fcf6287e5ef86e372f76352948469bbfa4e57a1990dfc28",
+    "digest": "6dfe9473b05c3ebea58ae7e9b4f8012e6273e6600bd9855465db31648b46bbd6",
     "estimatedRequests": 49,
     "levels": [
       [
@@ -226,6 +231,9 @@
   },
   "run": {
     "counts": {
+      "defect-links": 0,
+      "defects": 0,
+      "design-steps": 0,
       "milestones": 2,
       "release-cycles": 4,
       "release-folders": 1,
@@ -233,11 +241,13 @@
       "req-traces": 5,
       "requirement-coverages": 9,
       "requirements": 14,
+      "step-parameters": 0,
       "test-folders": 1,
+      "test-parameters": 0,
       "tests": 2
     },
     "dateAnchor": "2026-01-01",
-    "digest": "0740b3f12a7116ee4fcf6287e5ef86e372f76352948469bbfa4e57a1990dfc28",
+    "digest": "6dfe9473b05c3ebea58ae7e9b4f8012e6273e6600bd9855465db31648b46bbd6",
     "nodes": [
       {
         "collection": "test-folders",

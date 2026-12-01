@@ -6,37 +6,51 @@ package ai.surgeone.altalm.bff.generator;
  *
  * <p>Grows slice by slice (P4a build plan), each entry only once a probe has verified its write.
  *
+ * <p>Three kinds of row ({@link Kind}): a <strong>named</strong> row carries the provenance prefix in
+ * its {@code name}; a <strong>link</strong> row joins two records through a shape derived from
+ * relation metadata; a <strong>value</strong> row is nameless and is not a link either — a
+ * step-parameter records a value against a test-parameter for one design step (probe 9, probe 44). A
+ * nameless row's provenance is transitive: every record it references must itself be a record
+ * created in the same run (data-generator-spec §2.5).
+ *
  * @param collection the REST collection
  * @param entity     the Core entity type (the body's {@code Type})
  * @param code       the short tag in generated names, e.g. {@code REQ} in {@code ALTALM-GEN-8f3a1c-REQ-014};
- *                   null for nameless link entities
- * @param named      whether the entity has a user-facing {@code name} to carry the provenance prefix.
- *                   A nameless entity's provenance is transitive: every endpoint it references must
- *                   itself be a record created in the same run (data-generator-spec §2.5)
+ *                   null for nameless entities
+ * @param kind       named, link or value
  */
 public enum GenEntity {
 
-    TEST_FOLDER("test-folders", "test-folder", "TFLD", true),
-    TEST("tests", "test", "TEST", true),
-    REQUIREMENT("requirements", "requirement", "REQ", true),
-    REQ_COVERAGE("requirement-coverages", "requirement-coverage", null, false),
+    TEST_FOLDER("test-folders", "test-folder", "TFLD", Kind.NAMED),
+    TEST("tests", "test", "TEST", Kind.NAMED),
+    REQUIREMENT("requirements", "requirement", "REQ", Kind.NAMED),
+    REQ_COVERAGE("requirement-coverages", "requirement-coverage", null, Kind.LINK),
     // S6 (probe 43): the release branch, and requirement-to-requirement traceability.
-    RELEASE_FOLDER("release-folders", "release-folder", "RFLD", true),
-    RELEASE("releases", "release", "REL", true),
-    RELEASE_CYCLE("release-cycles", "release-cycle", "CYC", true),
-    MILESTONE("milestones", "milestone", "MS", true),
-    REQ_TRACE("req-traces", "req-trace", null, false);
+    RELEASE_FOLDER("release-folders", "release-folder", "RFLD", Kind.NAMED),
+    RELEASE("releases", "release", "REL", Kind.NAMED),
+    RELEASE_CYCLE("release-cycles", "release-cycle", "CYC", Kind.NAMED),
+    MILESTONE("milestones", "milestone", "MS", Kind.NAMED),
+    REQ_TRACE("req-traces", "req-trace", null, Kind.LINK),
+    // S7 (probe 44): the test chain and defects.
+    DESIGN_STEP("design-steps", "design-step", "STEP", Kind.NAMED),
+    TEST_PARAMETER("test-parameters", "test-parameter", "PARAM", Kind.NAMED),
+    STEP_PARAMETER("step-parameters", "step-parameter", null, Kind.VALUE),
+    DEFECT("defects", "defect", "DEF", Kind.NAMED),
+    DEFECT_LINK("defect-links", "defect-link", null, Kind.LINK);
+
+    /** What sort of row an entity is, which decides how it is written and how cleanup recognises it. */
+    public enum Kind { NAMED, LINK, VALUE }
 
     private final String collection;
     private final String entity;
     private final String code;
-    private final boolean named;
+    private final Kind kind;
 
-    GenEntity(String collection, String entity, String code, boolean named) {
+    GenEntity(String collection, String entity, String code, Kind kind) {
         this.collection = collection;
         this.entity = entity;
         this.code = code;
-        this.named = named;
+        this.kind = kind;
     }
 
     public String collection() {
@@ -51,8 +65,18 @@ public enum GenEntity {
         return code;
     }
 
+    public Kind kind() {
+        return kind;
+    }
+
+    /** Whether the row has a user-facing {@code name} carrying the provenance prefix. */
     public boolean named() {
-        return named;
+        return kind == Kind.NAMED;
+    }
+
+    /** Whether the row is written through a metadata-derived link shape. */
+    public boolean link() {
+        return kind == Kind.LINK;
     }
 
     /** The entry for a REST collection, or empty when the generator may not write there. */

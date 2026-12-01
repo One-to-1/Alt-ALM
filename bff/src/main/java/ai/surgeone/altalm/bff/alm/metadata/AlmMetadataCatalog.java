@@ -44,6 +44,9 @@ public final class AlmMetadataCatalog {
     private final Map<AlmProjectRef, CompletableFuture<Map<Integer, AlmList>>> lists =
             new ConcurrentHashMap<>();
 
+    /** Users per project: the generator's detected-by choices (P4a S7). Never logged. */
+    private final Map<AlmProjectRef, CompletableFuture<List<AlmUser>>> users = new ConcurrentHashMap<>();
+
     /** Subtypes, keyed by project+entity — the one metadata read that is scoped to both. */
     private final Map<String, CompletableFuture<List<AlmEntityType>>> typeCache =
             new ConcurrentHashMap<>();
@@ -211,6 +214,27 @@ public final class AlmMetadataCatalog {
     }
 
     /**
+     * The project's users, or an exception — never a silent empty list on failure. Cached and
+     * single-flight like {@link #listsStrict}; a failure is never cached, and {@link #invalidate}
+     * clears it. An <em>empty</em> successful answer is returned as empty: whether that is
+     * acceptable is the caller's call.
+     *
+     * @throws MetadataUnavailableException when the read fails
+     */
+    public List<AlmUser> usersStrict(AlmProjectRef project) {
+        policy.checkRead(project);
+        CompletableFuture<List<AlmUser>> pending = users.computeIfAbsent(project,
+                p -> CompletableFuture.supplyAsync(() -> List.copyOf(client.fetchUsers(p)), Runnable::run));
+        try {
+            return pending.join();
+        } catch (RuntimeException e) {
+            users.remove(project, pending);
+            throw new MetadataUnavailableException(
+                    "could not read the users of " + project.pseudonym(), unwrap(e));
+        }
+    }
+
+    /**
      * The failure itself rather than the {@link java.util.concurrent.CompletionException} that
      * {@link CompletableFuture#join} wraps it in, so a caller's diagnostics name the real cause.
      */
@@ -255,6 +279,7 @@ public final class AlmMetadataCatalog {
         // list-of-values expects the new items — leaving them cached would make the lever look
         // broken for the one change most likely to prompt pulling it.
         lists.remove(project);
+        users.remove(project);
         typeCache.keySet().removeIf(
                 k -> k.startsWith(project.domain() + "/" + project.project() + "#"));
     }

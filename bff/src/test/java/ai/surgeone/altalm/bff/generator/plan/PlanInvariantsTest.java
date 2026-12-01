@@ -168,6 +168,100 @@ class PlanInvariantsTest {
         assertThat(run.counts().get("requirements")).isEqualTo((int) counts.requirementsTotal());
     }
 
+    @ParameterizedTest(name = "seed #{index}")
+    @MethodSource("seeds")
+    @DisplayName("S7: the test chain, defects and their links keep every invariant")
+    void s7Invariants(long seed) {
+        SplitMix64 shape = new SplitMix64(seed).stream("TEST-SHAPE-S7");
+        GenerationPlan.Counts counts = new GenerationPlan.Counts(1 + shape.nextInt(2), shape.nextInt(3),
+                shape.nextInt(3), 1, 0, 0, 0, 0, 0, shape.nextInt(4), shape.nextInt(4), shape.nextInt(5));
+        GenerationPlan.Density density = new GenerationPlan.Density(shape.nextInt(101) / 100.0, 0,
+                shape.nextInt(101) / 100.0, shape.nextInt(101) / 100.0);
+        GenerationPlan plan = new GenerationPlan("DOM", "SANDBOX", seed, counts, density,
+                new GenerationPlan.Options("MANUAL", java.time.LocalDate.of(2026, 1, 1)));
+        ResolvedRun run = RESOLVER.resolve(plan, CTX, "000000", seed);
+        assertThat(run.problems()).isEmpty();
+
+        Map<String, GenNode> byKey = new HashMap<>();
+        Map<String, Integer> index = new HashMap<>();
+        Set<List<String>> defectPairs = new HashSet<>();
+        Set<List<String>> stepParamPairs = new HashSet<>();
+        Map<String, Set<String>> paramNamesByTest = new HashMap<>();
+        for (int i = 0; i < run.nodes().size(); i++) {
+            GenNode n = run.nodes().get(i);
+            byKey.put(n.key(), n);
+            index.put(n.key(), i);
+            for (String dep : n.dependsOn()) {
+                assertThat(byKey).as("%s depends on an earlier node", n.key()).containsKey(dep);
+                assertThat(byKey.get(dep).level()).isLessThan(n.level());
+            }
+            // Every link endpoint and reference is a node of this run (transitive provenance).
+            n.fields().values().forEach(vs -> vs.forEach(v -> {
+                if (v instanceof FieldValue.Ref r) {
+                    assertThat(byKey).containsKey(r.nodeKey());
+                }
+                if (v instanceof FieldValue.Literal l) {
+                    assertThat(l.value()).as("no raw parameter token").doesNotContain("<<<");
+                }
+            }));
+            switch (n.entity()) {
+                case DESIGN_STEP -> assertThat(parentEntity(n.single("parent-id"), byKey)).isEqualTo(GenEntity.TEST);
+                case TEST_PARAMETER -> {
+                    assertThat(parentEntity(n.single("parent-id"), byKey)).isEqualTo(GenEntity.TEST);
+                    String test = ((FieldValue.Ref) n.single("parent-id")).nodeKey();
+                    String name = ((FieldValue.Literal) n.single("name")).value().toLowerCase(java.util.Locale.ROOT);
+                    assertThat(paramNamesByTest.computeIfAbsent(test, k -> new HashSet<>()).add(name))
+                            .as("parameter names unique per test, ignoring case (probe 41)").isTrue();
+                    assertThat(((FieldValue.Literal) n.single("ref-count")).value()).isEqualTo("0");
+                }
+                case STEP_PARAMETER -> {
+                    GenNode step = byKey.get(((FieldValue.Ref) n.single("used-by-owner-id")).nodeKey());
+                    GenNode param = byKey.get(((FieldValue.Ref) n.single("parent-id")).nodeKey());
+                    assertThat(step.entity()).isEqualTo(GenEntity.DESIGN_STEP);
+                    assertThat(param.entity()).isEqualTo(GenEntity.TEST_PARAMETER);
+                    assertThat(step.single("parent-id")).as("same test").isEqualTo(param.single("parent-id"));
+                    assertThat(stepParamPairs.add(List.of(param.key(), step.key())))
+                            .as("at most one per pair: ALM stores duplicates (probe 44)").isTrue();
+                }
+                case DEFECT -> {
+                    assertThat(n.fields()).doesNotContainKey("parent-id").containsKeys("detected-by", "creation-time", "severity");
+                    assertThat(CTX.users()).contains(((FieldValue.Literal) n.single("detected-by")).value());
+                    for (String f : List.of("severity", "priority")) {
+                        int listId = CTX.defectLookups().get(f).listId();
+                        assertThat(CTX.lists().get(listId).values())
+                                .contains(((FieldValue.Literal) n.single(f)).value());
+                    }
+                }
+                case DEFECT_LINK -> {
+                    String a = ((FieldValue.Ref) n.single("first-endpoint-id")).nodeKey();
+                    String b = ((FieldValue.Ref) n.single("second-endpoint-id")).nodeKey();
+                    assertThat(byKey.get(a).entity()).isEqualTo(GenEntity.DEFECT);
+                    assertThat(a).as("never a self-link (probe 44)").isNotEqualTo(b);
+                    String type = ((FieldValue.Literal) n.single("second-endpoint-type")).value();
+                    assertThat(byKey.get(b).entity().entity()).isEqualTo(type);
+                    List<String> pair = byKey.get(b).entity() == GenEntity.DEFECT
+                            ? List.of(index.get(a) < index.get(b) ? a : b, index.get(a) < index.get(b) ? b : a)
+                            : List.of(a, b);
+                    if (byKey.get(b).entity() == GenEntity.DEFECT) {
+                        assertThat(index.get(a)).as("a defect pair is owned by its lower key").isLessThan(index.get(b));
+                    }
+                    assertThat(defectPairs.add(pair)).as("no pair twice, in either direction").isTrue();
+                }
+                default -> { }
+            }
+        }
+        if (density.stepParameterDensity() == 0) {
+            assertThat(run.counts().get("step-parameters")).isZero();
+        }
+        assertThat(run.counts().get("design-steps")).isEqualTo((int) (counts.tests() * counts.designStepsPerTest()));
+        assertThat(run.counts().get("test-parameters")).isEqualTo((int) (counts.tests() * counts.parametersPerTest()));
+        assertThat(run.counts().get("defects")).isEqualTo(counts.defects());
+        assertThat(ai.surgeone.altalm.bff.generator.GeneratorGate.worstCaseRows(counts,
+                density.coveragePerRequirement(), density.tracesPerRequirement(),
+                density.stepParameterDensity(), density.defectLinkDensity()))
+                .isGreaterThanOrEqualTo(run.nodes().size());
+    }
+
     private static GenEntity parentEntity(FieldValue parent, Map<String, GenNode> byKey) {
         assertThat(parent).isInstanceOf(FieldValue.Ref.class);
         return byKey.get(((FieldValue.Ref) parent).nodeKey()).entity();

@@ -8,7 +8,8 @@ import java.time.LocalDate;
  *
  * <p>S2's walking skeleton — test-folders, tests under them, requirements, and requirement-coverage —
  * widened by S6 with requirement trees, requirement traceability, and the release branch (release
- * folders, releases, cycles, milestones). Every addition is part of the digest the moment it
+ * folders, releases, cycles, milestones), and by S7 with the test chain (design steps, test
+ * parameters, step-parameters) and defects with their links. Every addition is part of the digest the moment it
  * influences a node; one that is absent from an older plan defaults to what that plan meant.
  *
  * @param domain  target domain, as configured; resolved to an {@code AlmProjectRef} by the caller
@@ -50,19 +51,32 @@ public record GenerationPlan(String domain, String project, Long seed, Counts co
      * @param cyclesPerRelease     release cycles per release, consecutive and inside its window
      * @param milestonesPerRelease milestones per release, inside its window (probe 43: milestones are
      *                             children of a release, not of a folder)
+     * @param designStepsPerTest   design steps on every generated test
+     * @param parametersPerTest    test-parameters defined on every generated test (Route A: a direct
+     *                             create, no {@code <<<token>>>} in any step - tokens are P5)
+     * @param defects              defects, which have no parent and no tree
      */
     public record Counts(int testFolders, int testsPerFolder, int requirements, int requirementDepth,
                          int requirementFanout, int releaseFolders, int releasesPerFolder,
-                         int cyclesPerRelease, int milestonesPerRelease) {
+                         int cyclesPerRelease, int milestonesPerRelease, int designStepsPerTest,
+                         int parametersPerTest, int defects) {
 
         public Counts {
             // 0 is what an absent JSON member deserialises to; a flat list is what it has always meant.
             requirementDepth = requirementDepth == 0 ? 1 : requirementDepth;
         }
 
+        /** S6's counts: no test chain, no defects. */
+        public Counts(int testFolders, int testsPerFolder, int requirements, int requirementDepth,
+                      int requirementFanout, int releaseFolders, int releasesPerFolder,
+                      int cyclesPerRelease, int milestonesPerRelease) {
+            this(testFolders, testsPerFolder, requirements, requirementDepth, requirementFanout,
+                    releaseFolders, releasesPerFolder, cyclesPerRelease, milestonesPerRelease, 0, 0, 0);
+        }
+
         /** S2's counts: flat requirements, no release branch. */
         public Counts(int testFolders, int testsPerFolder, int requirements) {
-            this(testFolders, testsPerFolder, requirements, 1, 0, 0, 0, 0, 0);
+            this(testFolders, testsPerFolder, requirements, 1, 0, 0, 0, 0, 0, 0, 0, 0);
         }
 
         /** Tests in the whole run. Long: two configured ints multiplied must not wrap. */
@@ -123,8 +137,21 @@ public record GenerationPlan(String domain, String project, Long seed, Counts co
      *                               later requirement — between 1 and
      *                               {@link PlanResolver#MAX_TRACES_PER_REQUIREMENT}, always from a
      *                               lower key to a higher one
+     * @param stepParameterDensity   probability, in [0,1], that a (test-parameter, design step) pair
+     *                               of the same test gets a step-parameter recording a value. At most
+     *                               one per pair: ALM stores a duplicate (probe 44)
+     * @param defectLinkDensity      probability, in [0,1], that a defect is linked to between 1 and
+     *                               {@link PlanResolver#MAX_LINKS_PER_DEFECT} records of this run
+     *                               (requirements, tests, other defects). A defect pair is unordered:
+     *                               ALM refuses B-to-A after A-to-B (probe 44)
      */
-    public record Density(double coveragePerRequirement, double tracesPerRequirement) {
+    public record Density(double coveragePerRequirement, double tracesPerRequirement,
+                          double stepParameterDensity, double defectLinkDensity) {
+
+        /** S6's density: no step-parameters, no defect links. */
+        public Density(double coveragePerRequirement, double tracesPerRequirement) {
+            this(coveragePerRequirement, tracesPerRequirement, 0, 0);
+        }
 
         /** S2's density: coverage only. */
         public Density(double coveragePerRequirement) {
@@ -145,16 +172,36 @@ public record GenerationPlan(String domain, String project, Long seed, Counts co
      *                        requirement tree. Null means the first subtype by id with
      *                        {@code has-direct-coverage=N}. Must be one of the project's subtypes;
      *                        probe 43 found every subtype may hold children
+     * @param defectLookupFields the defect LookupList fields to fill, each with a value drawn from its
+     *                        own list. Null or empty means {@link #DEFAULT_DEFECT_LOOKUPS}. The
+     *                        project's <em>required</em> lookup fields are filled whether listed or
+     *                        not (probe 44: {@code severity} is required on the sandbox). A field
+     *                        that is not a LookupList with a non-empty list is a preview problem,
+     *                        never an invented value
      */
-    public record Options(String testSubtypeId, LocalDate dateAnchor, String containerTypeId) {
+    public record Options(String testSubtypeId, LocalDate dateAnchor, String containerTypeId,
+                          java.util.List<String> defectLookupFields) {
 
         public static final String DEFAULT_TEST_SUBTYPE = "MANUAL";
+        /**
+         * Stock ALM's two defect classification lists. {@code status} is absent on purpose: a
+         * non-New status is UNVERIFIED.
+         */
+        public static final java.util.List<String> DEFAULT_DEFECT_LOOKUPS = java.util.List.of("severity", "priority");
 
         public Options {
             testSubtypeId = testSubtypeId == null || testSubtypeId.isBlank()
                     ? DEFAULT_TEST_SUBTYPE
                     : testSubtypeId;
             containerTypeId = containerTypeId == null || containerTypeId.isBlank() ? null : containerTypeId;
+            defectLookupFields = defectLookupFields == null || defectLookupFields.isEmpty()
+                    ? DEFAULT_DEFECT_LOOKUPS
+                    : defectLookupFields.stream().map(f -> f == null ? "" : f.strip()).distinct().toList();
+        }
+
+        /** S6's options: the default defect lookups. */
+        public Options(String testSubtypeId, LocalDate dateAnchor, String containerTypeId) {
+            this(testSubtypeId, dateAnchor, containerTypeId, null);
         }
 
         /** S2's options: no container subtype. */
@@ -182,6 +229,7 @@ public record GenerationPlan(String domain, String project, Long seed, Counts co
     /** This plan with its date anchor stamped — done once, by whoever renders the preview. */
     public GenerationPlan withDateAnchor(LocalDate anchor) {
         return new GenerationPlan(domain, project, seed, counts, density,
-                new Options(options.testSubtypeId(), anchor, options.containerTypeId()));
+                new Options(options.testSubtypeId(), anchor, options.containerTypeId(),
+                        options.defectLookupFields()));
     }
 }

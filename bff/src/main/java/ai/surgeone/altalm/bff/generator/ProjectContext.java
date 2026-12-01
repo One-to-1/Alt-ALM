@@ -39,12 +39,31 @@ import java.util.TreeMap;
  * @param linkShapes       link collection → the write shape this project's relation metadata gives
  *                         it, derived through {@code LinkShapes}, never hand-built (ADR 0005)
  * @param unverified       assumptions the loader had to make, for the preview to show
+ * @param users            the project's active users' logins, sorted — the only values a defect's
+ *                         {@code detected-by} may take (S7). ⚠️ Personal data: hashed into the
+ *                         fingerprint, never logged
+ * @param defectLookups    the defect's LookupList fields: name → bound list and required flag (S7)
  * @param fingerprint      SHA-256 of everything above
  */
 public record ProjectContext(AlmProjectRef project, Map<String, String> rootIds,
                              List<AlmEntityType> requirementTypes, List<AlmEntityType> testTypes,
                              Map<Integer, AlmList> lists, Map<String, TabDto.Link> linkShapes,
-                             List<String> unverified, String fingerprint) {
+                             List<String> unverified, List<String> users,
+                             Map<String, LookupField> defectLookups, String fingerprint) {
+
+    /**
+     * One LookupList field of an entity, as the generator needs it.
+     *
+     * @param listId   the bound list; 0 when unbound
+     * @param required whether the field's metadata says a create must carry it
+     */
+    public record LookupField(int listId, boolean required) {
+    }
+
+    /** The link-shape key for defect links towards one far-end collection: {@code defect-links>tests}. */
+    public static String defectLinkKey(String targetCollection) {
+        return "defect-links>" + targetCollection;
+    }
 
     /** Subtypes in id order: numeric ids numerically, then anything else as text. */
     static final Comparator<AlmEntityType> BY_ID = Comparator
@@ -61,6 +80,9 @@ public record ProjectContext(AlmProjectRef project, Map<String, String> rootIds,
         lists = java.util.Collections.unmodifiableSortedMap(new TreeMap<>(lists));
         linkShapes = java.util.Collections.unmodifiableSortedMap(new TreeMap<>(linkShapes));
         unverified = List.copyOf(unverified);
+        users = users == null ? List.of() : users.stream().sorted().distinct().toList();
+        defectLookups = java.util.Collections.unmodifiableSortedMap(
+                new TreeMap<>(defectLookups == null ? Map.of() : defectLookups));
     }
 
     /**
@@ -70,11 +92,22 @@ public record ProjectContext(AlmProjectRef project, Map<String, String> rootIds,
     public static ProjectContext of(AlmProjectRef project, Map<String, String> rootIds,
                                     List<AlmEntityType> requirementTypes,
                                     List<AlmEntityType> testTypes, Map<Integer, AlmList> lists,
-                                    Map<String, TabDto.Link> linkShapes, List<String> unverified) {
+                                    Map<String, TabDto.Link> linkShapes, List<String> unverified,
+                                    List<String> users, Map<String, LookupField> defectLookups) {
         ProjectContext unsigned = new ProjectContext(project, rootIds, requirementTypes, testTypes,
-                lists, linkShapes, unverified, "");
+                lists, linkShapes, unverified, users, defectLookups, "");
         return new ProjectContext(project, rootIds, requirementTypes, testTypes, lists, linkShapes,
-                unverified, CanonicalJson.sha256(CanonicalJson.write(unsigned.fingerprintModel())));
+                unverified, users, defectLookups,
+                CanonicalJson.sha256(CanonicalJson.write(unsigned.fingerprintModel())));
+    }
+
+    /** A pre-S7 context: no users, no defect lookups. */
+    public static ProjectContext of(AlmProjectRef project, Map<String, String> rootIds,
+                                    List<AlmEntityType> requirementTypes,
+                                    List<AlmEntityType> testTypes, Map<Integer, AlmList> lists,
+                                    Map<String, TabDto.Link> linkShapes, List<String> unverified) {
+        return of(project, rootIds, requirementTypes, testTypes, lists, linkShapes, unverified,
+                List.of(), Map.of());
     }
 
     /** The root id of one tree. */
@@ -121,6 +154,15 @@ public record ProjectContext(AlmProjectRef project, Map<String, String> rootIds,
         linkShapes.forEach((k, v) -> shapes.put(k, shape(v)));
         m.put("linkShapes", shapes);
         m.put("unverified", unverified);
+        // Only when present, so a context without them fingerprints exactly as it did before S7.
+        if (!users.isEmpty()) {
+            m.put("users", users);
+        }
+        if (!defectLookups.isEmpty()) {
+            Map<String, Object> dl = new TreeMap<>();
+            defectLookups.forEach((f, l) -> dl.put(f, List.of(l.listId(), l.required())));
+            m.put("defectLookups", dl);
+        }
         return m;
     }
 

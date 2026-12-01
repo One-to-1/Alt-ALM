@@ -1,6 +1,9 @@
 package ai.surgeone.altalm.bff.generator;
 
 import ai.surgeone.altalm.bff.alm.metadata.AlmEntityType;
+import ai.surgeone.altalm.bff.alm.metadata.AlmFieldType;
+import ai.surgeone.altalm.bff.alm.metadata.AlmUser;
+import ai.surgeone.altalm.bff.alm.metadata.FieldDescriptor;
 import ai.surgeone.altalm.bff.alm.metadata.AlmList;
 import ai.surgeone.altalm.bff.alm.metadata.AlmMetadataCatalog;
 import ai.surgeone.altalm.bff.alm.metadata.MetadataUnavailableException;
@@ -80,6 +83,54 @@ class ProjectContextLoaderTest {
         when(catalog.listsStrict(SANDBOX)).thenReturn(Map.of(1, new AlmList(1, "YesNo", List.of())));
         when(links.shapeFor(SANDBOX, "requirements", "requirement-coverages", "tests", null)).thenReturn(COVERAGE);
         when(links.shapeFor(SANDBOX, "requirements", "req-traces", "requirements", "from-req-id")).thenReturn(TRACE);
+        for (String[] t : new String[][] {{"defects", "defect"}, {"requirements", "requirement"}, {"tests", "test"}}) {
+            when(links.shapeFor(SANDBOX, "defects", "defect-links", t[0], "first-endpoint-id")).thenReturn(
+                    new TabDto.Link("defect-links", "first-endpoint-id", "second-endpoint-id",
+                            Map.of("second-endpoint-type", t[1])));
+        }
+        when(catalog.usersStrict(SANDBOX)).thenReturn(List.of(new AlmUser("u2", "", true),
+                new AlmUser("u1", "", true), new AlmUser("gone", "", false)));
+        when(catalog.fields(SANDBOX, "defect")).thenReturn(List.of(
+                lookup("severity", 279, true), lookup("priority", 298, false),
+                new FieldDescriptor("name", "BG_SUMMARY", AlmFieldType.STRING, "Summary", true, true, true,
+                        false, false, true, true, true, 0, 255)));
+    }
+
+    private static FieldDescriptor lookup(String name, int listId, boolean required) {
+        return new FieldDescriptor(name, "BG_" + name.toUpperCase(), AlmFieldType.LOOKUP_LIST, name, required,
+                true, true, false, false, true, true, true, listId, 70);
+    }
+
+    @Test
+    @DisplayName("S7: users are the ACTIVE ones, sorted; defect lookups keep list and required flag")
+    void s7Reads() {
+        ProjectContext ctx = loader.load(SANDBOX);
+        assertThat(ctx.users()).containsExactly("u1", "u2");
+        assertThat(ctx.defectLookups()).containsOnlyKeys("priority", "severity");
+        assertThat(ctx.defectLookups().get("severity")).isEqualTo(new ProjectContext.LookupField(279, true));
+        assertThat(ctx.linkShapes()).containsKeys("defect-links>defects", "defect-links>requirements",
+                "defect-links>tests");
+    }
+
+    @Test
+    @DisplayName("S7: a failed users read is METADATA_UNAVAILABLE; an EMPTY one is only unverified")
+    void s7Users() {
+        when(catalog.usersStrict(SANDBOX)).thenReturn(List.of());
+        assertThat(loader.load(SANDBOX).unverified()).anySatisfy(u -> assertThat(u).contains("no active user"));
+        when(catalog.usersStrict(SANDBOX)).thenThrow(new MetadataUnavailableException("x", null));
+        assertThat(codeOf(() -> loader.load(SANDBOX))).isEqualTo(Refusal.Code.METADATA_UNAVAILABLE);
+    }
+
+    @Test
+    @DisplayName("S7: a missing defect-link shape is unverified, not a refusal; a failed defect-field read refuses")
+    void s7Shapes() {
+        when(links.shapeFor(SANDBOX, "defects", "defect-links", "tests", "first-endpoint-id"))
+                .thenThrow(new IllegalArgumentException("found 0"));
+        ProjectContext ctx = loader.load(SANDBOX);
+        assertThat(ctx.linkShapes()).doesNotContainKey("defect-links>tests");
+        assertThat(ctx.unverified()).anySatisfy(u -> assertThat(u).contains("towards tests"));
+        when(catalog.fields(SANDBOX, "defect")).thenThrow(new IllegalStateException("x"));
+        assertThat(codeOf(() -> loader.load(SANDBOX))).isEqualTo(Refusal.Code.METADATA_UNAVAILABLE);
     }
 
     private static Refusal.Code codeOf(Runnable r) {
@@ -215,7 +266,7 @@ class ProjectContextLoaderTest {
 
         ProjectContext ctx = loader.load(SANDBOX);
 
-        assertThat(ctx.linkShapes()).containsOnlyKeys("requirement-coverages");
+        assertThat(ctx.linkShapes()).containsKey("requirement-coverages").doesNotContainKey("req-traces");
         assertThat(ctx.unverified()).anyMatch(u -> u.contains("traceability"));
     }
 }

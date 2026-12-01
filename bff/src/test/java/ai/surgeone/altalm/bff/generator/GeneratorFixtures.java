@@ -85,8 +85,18 @@ public final class GeneratorFixtures {
         });
         List<String> unverified = new ArrayList<>();
         root.get("unverified").forEach(u -> unverified.add(u.asString()));
+        List<String> users = new ArrayList<>();
+        if (root.has("users")) {
+            root.get("users").forEach(u -> users.add(u.asString()));
+        }
+        Map<String, ProjectContext.LookupField> lookups = new LinkedHashMap<>();
+        if (root.has("defectLookups")) {
+            root.get("defectLookups").properties().forEach(e -> lookups.put(e.getKey(),
+                    new ProjectContext.LookupField(e.getValue().get("listId").asInt(),
+                            e.getValue().get("required").asBoolean())));
+        }
         return ProjectContext.of(project, roots, types(root.get("requirementTypes")), testTypes, lists,
-                shapes, unverified);
+                shapes, unverified, users, lookups);
     }
 
     private static List<AlmEntityType> types(JsonNode array) {
@@ -106,16 +116,21 @@ public final class GeneratorFixtures {
      */
     public static AlmWriteValidator validator(ProjectContext context) {
         AlmMetadataCatalog catalog = mock(AlmMetadataCatalog.class);
-        Map<String, Path> files = Map.of(
-                "requirement", FIXTURES.resolve("customization-fields-requirement.json"),
-                "test", FIXTURES.resolve("customization-fields-test.json"),
-                "test-folder", FIXTURES.resolve("customization-fields-test-folder.json"),
-                "requirement-coverage", FIXTURES.resolve("write-probe/customization-fields-requirement-coverage.json"),
-                "release-folder", FIXTURES.resolve("customization-fields-release-folder.json"),
-                "release", FIXTURES.resolve("customization-fields-release.json"),
-                "release-cycle", FIXTURES.resolve("customization-fields-release-cycle.json"),
-                "milestone", FIXTURES.resolve("customization-fields-milestone.json"),
-                "req-trace", FIXTURES.resolve("write-probe/customization-fields-req-trace.json"));
+        Map<String, Path> files = Map.ofEntries(
+                Map.entry("requirement", FIXTURES.resolve("customization-fields-requirement.json")),
+                Map.entry("test", FIXTURES.resolve("customization-fields-test.json")),
+                Map.entry("test-folder", FIXTURES.resolve("customization-fields-test-folder.json")),
+                Map.entry("requirement-coverage", FIXTURES.resolve("write-probe/customization-fields-requirement-coverage.json")),
+                Map.entry("release-folder", FIXTURES.resolve("customization-fields-release-folder.json")),
+                Map.entry("release", FIXTURES.resolve("customization-fields-release.json")),
+                Map.entry("release-cycle", FIXTURES.resolve("customization-fields-release-cycle.json")),
+                Map.entry("milestone", FIXTURES.resolve("customization-fields-milestone.json")),
+                Map.entry("req-trace", FIXTURES.resolve("write-probe/customization-fields-req-trace.json")),
+                Map.entry("design-step", FIXTURES.resolve("customization-fields-design-step.json")),
+                Map.entry("test-parameter", FIXTURES.resolve("write-probe/r4-test-parameter-fields.json")),
+                Map.entry("step-parameter", FIXTURES.resolve("write-probe/customization-fields-step-parameter.json")),
+                Map.entry("defect", FIXTURES.resolve("customization-fields-defect.json")),
+                Map.entry("defect-link", FIXTURES.resolve("write-probe/customization-fields-defect-link.json")));
         files.forEach((entity, file) -> {
             List<FieldDescriptor> fields = parse(file);
             when(catalog.fields(any(), eq(entity))).thenReturn(fields);

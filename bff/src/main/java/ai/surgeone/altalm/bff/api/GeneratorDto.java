@@ -59,7 +59,13 @@ public final class GeneratorDto {
      *
      * @param containerTypeId the requirement subtype of a tree's internal nodes; null for the default
      */
-    public record OptionsDto(String testSubtypeId, String dateAnchor, String containerTypeId) {
+    public record OptionsDto(String testSubtypeId, String dateAnchor, String containerTypeId,
+                             java.util.List<String> defectLookupFields) {
+
+        /** The pre-S7 form: default defect lookups. */
+        public OptionsDto(String testSubtypeId, String dateAnchor, String containerTypeId) {
+            this(testSubtypeId, dateAnchor, containerTypeId, null);
+        }
     }
 
     /**
@@ -70,19 +76,20 @@ public final class GeneratorDto {
      */
     public record CountsDto(Integer testFolders, Integer testsPerFolder, Integer requirements,
                             Integer requirementDepth, Integer requirementFanout, Integer releaseFolders,
-                            Integer releasesPerFolder, Integer cyclesPerRelease, Integer milestonesPerRelease) {
+                            Integer releasesPerFolder, Integer cyclesPerRelease, Integer milestonesPerRelease,
+                            Integer designStepsPerTest, Integer parametersPerTest, Integer defects) {
 
         static CountsDto of(GenerationPlan.Counts c) {
             return new CountsDto(c.testFolders(), c.testsPerFolder(), c.requirements(), c.requirementDepth(),
                     c.requirementFanout(), c.releaseFolders(), c.releasesPerFolder(), c.cyclesPerRelease(),
-                    c.milestonesPerRelease());
+                    c.milestonesPerRelease(), c.designStepsPerTest(), c.parametersPerTest(), c.defects());
         }
 
         GenerationPlan.Counts toCounts() {
             return new GenerationPlan.Counts(or0(testFolders), or0(testsPerFolder), or0(requirements),
                     requirementDepth == null ? 1 : requirementDepth, or0(requirementFanout),
                     or0(releaseFolders), or0(releasesPerFolder), or0(cyclesPerRelease),
-                    or0(milestonesPerRelease));
+                    or0(milestonesPerRelease), or0(designStepsPerTest), or0(parametersPerTest), or0(defects));
         }
 
         private static int or0(Integer v) {
@@ -91,15 +98,21 @@ public final class GeneratorDto {
     }
 
     /** {@link GenerationPlan.Density} on the wire; boxed for the same reason as {@link CountsDto}. */
-    public record DensityDto(Double coveragePerRequirement, Double tracesPerRequirement) {
+    public record DensityDto(Double coveragePerRequirement, Double tracesPerRequirement,
+                             Double stepParameterDensity, Double defectLinkDensity) {
 
         static DensityDto of(GenerationPlan.Density d) {
-            return new DensityDto(d.coveragePerRequirement(), d.tracesPerRequirement());
+            return new DensityDto(d.coveragePerRequirement(), d.tracesPerRequirement(),
+                    d.stepParameterDensity(), d.defectLinkDensity());
         }
 
         GenerationPlan.Density toDensity() {
-            return new GenerationPlan.Density(coveragePerRequirement == null ? 0 : coveragePerRequirement,
-                    tracesPerRequirement == null ? 0 : tracesPerRequirement);
+            return new GenerationPlan.Density(or0(coveragePerRequirement), or0(tracesPerRequirement),
+                    or0(stepParameterDensity), or0(defectLinkDensity));
+        }
+
+        private static double or0(Double v) {
+            return v == null ? 0 : v;
         }
     }
 
@@ -115,7 +128,7 @@ public final class GeneratorDto {
             return new PlanDto(p.domain(), p.project(), p.seed() == null ? null : Long.toString(p.seed()),
                     CountsDto.of(p.counts()), DensityDto.of(p.density()), new OptionsDto(p.options().testSubtypeId(),
                     p.options().dateAnchor() == null ? null : p.options().dateAnchor().toString(),
-                    p.options().containerTypeId()));
+                    p.options().containerTypeId(), p.options().defectLookupFields()));
         }
 
         GenerationPlan toPlan() {
@@ -135,7 +148,8 @@ public final class GeneratorDto {
             return new GenerationPlan(domain, project, s, counts == null ? null : counts.toCounts(),
                     density == null ? null : density.toDensity(),
                     new GenerationPlan.Options(options == null ? null : options.testSubtypeId(), anchor,
-                            options == null ? null : options.containerTypeId()));
+                            options == null ? null : options.containerTypeId(),
+                            options == null ? null : options.defectLookupFields()));
         }
     }
 
