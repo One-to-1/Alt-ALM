@@ -2618,3 +2618,32 @@ not). The live script now asserts that nothing is unreadable. Run 6757b4 is the 
 
 Read-only facts from the investigation: an unfiltered `GET req-traces` / `requirement-coverages` (with or
 without `fields=id`) returns the full collection; `TotalResults` matched the entities returned.
+
+## Probe 44 - the generator's test chain and defects: step-parameters, duplicates, cascades (2026-12-01)
+
+`scripts/probe/probe-gen-test-chain.py`, run `ALTALM-PROBE-20261201-112451`. Sandbox writes, records
+kept except where a delete was the question, attributed by `probe_state` diff (+1 test-folder, +1 test,
++2 requirements, +2 defects, +1 test-parameter, +1 step-parameter, +1 req-trace, +1 coverage, +2
+defect-links, +1 test-config-coverage; created and deleted: 1 test, 1 defect, 1 design-step, 2
+step-parameters, 2 links). Every body in AlmEntityBody's order. Judged on re-reads.
+
+| # | Question | Answer |
+|---|---|---|
+| 0 | Required fields | design-step **none** (not even `name`); test-parameter `name`; step-parameter only `used-by-owner-type`; **defect `name`, `detected-by` (UsersList), `creation-time` (Date), `severity` (LookupList)** — `priority` and `status` are not required; defect-link `first-endpoint-id`, `second-endpoint-id`, `second-endpoint-type`. Defect UsersList fields: `owner`, `detected-by`. `customization/users` → `{"users":[…]}`, 1 user; masked fixture `tests/fixtures/customization-users.json` (every string replaced). |
+| 1 | step-parameter in **canonical** order (`used-by-owner-id`, `parent-id`, `used-by-owner-type`, `actual-value`) against a Route-A parameter whose step has **no token** | **201**; reads back exactly (`actual-value` re-serialised as a full `<html><body>` document with newlines — compare canonicalised). Probe 9's order was not needed. ⚠️ The parameter's `ref-count` stays **0** and the step's `has-params` stays **N**: a step-parameter records a value, it does not register a use. An owner of type `test` is also 201. |
+| 1b | the same (parameter, step) pair a second time | ⚠️ **201 — a second row.** ALM does not deduplicate step-parameters; uniqueness is the writer's job. |
+| 2 | Q49: an identical req-trace / coverage / defect-link a second time | each **500** (`These requirements are already traced` / `Duplicate coverage` / `These entities are already linked.`) and the tuple re-reads **1 row**: the refusal commits nothing. |
+| 3 | defect↔defect | A→B 201; **B→A 500 `These entities are already linked.`**, 1 row between them — ALM treats the pair as unordered. A **self-link** is 500 `Cannot link a defect to itself`. ⚠️ A filter on `second-endpoint-id` alone is 500 `the filter cannot contain second-endpoint-id field without second-endpoint-type field`. |
+| 4 | DELETE a design-step a step-parameter references | ⚠️ **200, and the step-parameter went with it** (both 404 after). Probe 9.8's 500 did not reproduce — that step was token-registered, this one is not; cause of 9.8 still UNVERIFIED. The test-parameter survives. |
+| 5a | DELETE a defect that has links | **200, its defect-links cascade** (the link 404s by id). |
+| 5b | DELETE a covered test | **200; its coverage and its `test-config-coverage` both go** (tcc total 2 → 1, coverage rows on the requirement 1 → 0). **Closes the long-standing UNVERIFIED: no residue.** |
+
+**Consequences for S7.**
+- **Step-parameters can be on in P4a** (the plan's risk, "stay off and move to P5", did not happen); the
+  writer must emit at most one per (parameter, owner) because ALM will store duplicates. `ref-count` is
+  not asserted (AC13 as rewritten).
+- **The three duplicate-link 500s are definite refusals** with re-read evidence — eligible for
+  `AlmKnownRefusals`. A defect↔defect pair is unordered in ALM too, so (minKey, maxKey) normalisation is
+  required, not merely tidy.
+- Cleanup: deleting a test, a defect or a design step cascades its links and step-parameters, so a
+  replay that finds them already absent is the normal case, not an anomaly.

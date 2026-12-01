@@ -1,0 +1,15 @@
+{
+  "users": [
+    {
+      "phone": "",
+      "email": "MASKED",
+      "description": "",
+      "Name": "MASKED",
+      "FullName": "MASKED",
+      "UserActive": true,
+      "userAvatarCache": "",
+      "userGroups": "",
+      "userGroupsNames": null
+    }
+  ]
+}
