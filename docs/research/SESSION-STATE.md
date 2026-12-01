@@ -76,7 +76,7 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   c601b15. Run shows only for an executable project with a problem-free preview of the current form, never on
   `Project.writable`; stopped runs offer Resume/Clean up, never Retry. Live in Firefox: 56/56 at 149 rows/min,
   REPLAY cleanup to baseline. 1336 BFF + 193 SPA tests. **NEXT (replan order): P2 remainder → P3 → P4b → P5 → P6;
-  REQ_TARGET still deferred; deployment D2–D4 open.** Still UNVERIFIED: does deleting a test leave a `test-config-coverage` residue.
+  REQ_TARGET still deferred; deployment D2–D4 open.** ~~Still UNVERIFIED: does deleting a test leave a `test-config-coverage` residue.~~ Closed by probe 44 (5b): deleting a covered test removes its coverage AND its `test-config-coverage` — no residue.
   ✅ **P2: a test parameter is editable in place (2026-12-01)** — `PUT /api/records/tests/{t}/parameters/{p}`
   (`ParameterService.update`): plain text in like the add route, only changed fields sent, raw values as the
   stale-write baseline, ownership checked (a parameter of another test → 400). SPA: ✎ per row on the
@@ -122,8 +122,8 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
 - **P4a, originally:** the generator over `AlmWriteClient` — releases, requirements + traces, tests + steps +
   parameters, defects, links; one record per request; dry-run default; own allowlist. Spec:
   `data-generator-spec.md` §0 and §3.
-- Small loose end: `AlmQuery.quoteIfNeeded` quotes on whitespace only, while its javadoc says keywords
-  too (Q47).
+- ~~Small loose end: `AlmQuery.quoteIfNeeded` quotes on whitespace only, while its javadoc says keywords
+  too (Q47).~~ Fixed 2026-11-30 (`AlmQuery` quotes bare keywords) and confirmed by probe 42 (f).
 - Claude Code tooling: `.claude/hooks/memory-checkpoint.py` (Stop hook) asks for a memory checkpoint
   once the context passes ~150k tokens, then every further 100k.
 

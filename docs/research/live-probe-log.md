@@ -2524,7 +2524,8 @@ Sandbox only. `GeneratorCleanupContractTest`, plus one GET-only side probe (scra
   So an OR list is not universally valid: on these foreign-key fields it is a 500, a read that
   committed nothing. Which other fields behave this way is UNVERIFIED. `parent-id[a OR b OR c]` on
   `requirements` returned 200 in the replay. The sweep now queries coverage one requirement at a time.
-- Still UNVERIFIED: whether deleting a test leaves `test-config-coverage` residue (the plan's live step 4).
+- ~~Still UNVERIFIED: whether deleting a test leaves `test-config-coverage` residue (the plan's live step 4).~~
+  Closed by probe 44 (5b, below): no residue — the test's coverage and its `test-config-coverage` both go.
 
 
 ## Generator HTTP API (P4a S5) - the whole path through the running BFF (2026-11-30)
