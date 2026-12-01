@@ -2724,3 +2724,28 @@ route and **kept**.
 | route naming a different test | **400** `parameter 39 does not belong to test …`, nothing sent |
 | Firefox: ✎ on 39, type a default and a description, Save | form closes, the tab re-reads and shows both; the editor prefilled 38's stored `a&lt;b &amp; c` as `a<b & c` |
 
+## Probe 45 - cross-filters (#155), read-only (2026-12-01)
+
+`scripts/probe/probe-cross-filter.py`. **GETs only**, sandbox, masked. api-ref §4.2's cross-filter grammar was
+`[docs-research]`; this checks each form against **ground truth read from the link tables**
+(`requirement-coverages`, `defect-links`). Aliases come from relation metadata (`TargetAliases`, `Unique: true`).
+
+| # | query | answer |
+|---|---|---|
+| a1 | `requirements?query={test.id[33]}` | 1 row = the coverage truth |
+| a2 | `{connected-to-test.id[33]}` (the other unique alias of the same relation) | 1 row, same — either alias works |
+| b | `{test.name[ALTALM*]}` | 1 row = truth: a wildcard works on the far end's field |
+| c | `tests?query={requirement.id[499]}` | 1 row = truth: the mirrored relation's alias works the other way |
+| d | `{id[>0]; test.id[33]; test.inclusive-filter[false]}` | **168 of 169 = exactly the requirements NOT covered by 33** — exclusion works |
+| e | `{id[>0]; test.id[33]}` | 1 row: an own-field clause ANDs with a cross clause |
+| f | `requirements?query={requirement.id[305]}` — `requirement` is a NON-unique alias here | ⚠️ **HTTP 500** `Illegal alias. The target alias requirement is ambiguous for the entity requirement` — **loud, not silent** |
+| g | `defects?query={requirement.id[0]}` | 1 row = defect-links truth |
+
+**Consequences.**
+- §4.2 holds for unique aliases, both directions, wildcards, and exclusion. ⚠️ The sandbox has **one** coverage
+  pair, so a/b/c/e/g agree on one-row sets — consistent, not strong; **d** (168 rows) is the strong check.
+- **(f)** corrects the reading that an alias problem "silently produces wrong results": an *ambiguous* alias is a
+  loud 500 with a specific message. (§4.2's silent case — two aliases for one entity type in one query — is a
+  different thing and stays UNVERIFIED.) A cross-filter UI must offer **only `Unique: true` aliases**, and the
+  BFF should refuse a non-unique one rather than let the read path retry a 5xx that will never succeed.
+

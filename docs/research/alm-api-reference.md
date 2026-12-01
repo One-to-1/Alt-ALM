@@ -347,6 +347,11 @@ relations connecting the two types. Ambiguity example (design-steps↔test has t
 `[docs-research]` (wave1-02 §3). `{alias}.inclusive-filter[false]` inverts that one alias's clauses
 (exclusion). **Rule**: never use more than one alias for the same entity type in one
 query/fields/order-by — violations silently produce wrong results, not errors.
+✅ **Probe 45 (2026-12-01) verified against link-table ground truth**: unique aliases in both directions
+(`requirements?query={test.id[T]}`, `tests?query={requirement.id[R]}`), a wildcard on the far field,
+own-field AND cross clauses, and `inclusive-filter[false]` (168/169 = exactly the uncovered set). ⚠️ An
+**ambiguous** alias is a loud **HTTP 500** (`Illegal alias ... ambiguous`), not a silent wrong answer — offer only
+`TargetAliases` with `Unique: true`. The two-aliases-one-type silent case remains UNVERIFIED.
 
 ### 4.3 Projection and sorting
 

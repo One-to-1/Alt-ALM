@@ -102,6 +102,8 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   behind the grid → the next bulk run reported 21 "someone changed this record" and updated 22.
   ⚠️ Tests 21/22 now hold `estimate-devtime` 5 and 7 (sandbox; kept). 1341 BFF + 223 SPA tests.
   **P2 left: RBT #17–19 (needs the one-time OTA matrix read), cross filter #155, multi-level group #157.**
+  Probe 45 (GET-only) settled #155's grammar: unique `TargetAliases` work both ways, with wildcards and
+  `inclusive-filter[false]`; an ambiguous alias is a loud 500. #155 is now a UI + BFF-validation build, not research.
   Live generator tests: `./mvnw test -Pcontract -Dtest=GeneratorRunContractTest
   -Daltalm.generator.manifestDir=<dir off OneDrive>`, BFF stopped.
   **User decisions (2026-11-30), binding for S5+:** (1) execute is **ON** on the office server — dev/test
