@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { GridColumn } from '../api/client.ts'
 import { Columns } from '../shell/icons.tsx'
 import './ColumnPicker.css'
+import { InfoTip } from '../shell/InfoTip.tsx'
 
 interface Props {
   columns: GridColumn[]
@@ -81,6 +82,10 @@ export function ColumnPicker({ columns, visible, onChange, onReset }: Props) {
       {open && (
         <div className="colpick-panel" role="dialog" aria-label="Choose columns">
           <div className="colpick-head">
+            <InfoTip label="columns">
+              Choose which fields show as grid columns. Your choice is remembered in this browser, separately for
+              each project and module. Reset goes back to the default set.
+            </InfoTip>
             <label className="sr-only" htmlFor="colpick-filter">
               Find a column
             </label>

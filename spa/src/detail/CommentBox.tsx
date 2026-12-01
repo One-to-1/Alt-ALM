@@ -8,6 +8,7 @@ import { mayWriteAgain, outcomeMessage } from './writeOutcome.ts'
 // its styling if the editor is ever split out or lazily loaded.
 import './RecordEditor.css'
 import './CommentBox.css'
+import { InfoTip } from '../shell/InfoTip.tsx'
 
 interface Props {
   project: string
@@ -179,9 +180,16 @@ export function CommentBox({
 
       {!locked && (
         <>
-          <label className="comment-box-label" htmlFor="comment-text">
-            Add a comment
-          </label>
+          <div className="comment-box-label-row">
+            <label className="comment-box-label" htmlFor="comment-text">
+              Add a comment
+            </label>
+            <InfoTip label="comments">
+              Your comment is added to the end of the thread above; nothing already there is changed. The
+              “Signed” name is written into the comment’s text. Every Alt-ALM change reaches ALM under one shared
+              account, so ALM itself cannot tell who wrote it.
+            </InfoTip>
+          </div>
           <textarea
             id="comment-text"
             className="comment-box-text"

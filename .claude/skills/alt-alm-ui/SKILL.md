@@ -155,6 +155,11 @@ but never at the cost of legibility.
 - **Accessible names on everything**: icon-only buttons need labels; grids need proper
   header/row semantics; trees need `aria-expanded`/`aria-level`; live regions announce async results.
 - Respect `prefers-reduced-motion`.
+- **Explain with an `InfoTip`** (`spa/src/shell/InfoTip.tsx`, user request 2026-12-01): a click-to-open ⓘ
+  toggletip for what a control does that its label cannot say. Two or three plain sentences, true to probe
+  findings (never a guess). Not for errors or data-loss warnings — those stay visible on the page. ⚠️ Never put
+  it inside a `<label>` *before* the control: a button is labelable, so the label would name the tip instead of
+  the input — place it after the control or use `htmlFor`. Its bubble is `aria-live`, not `role="status"`.
 - Target **WCAG 2.1 AA** contrast for text and UI boundaries.
 
 ---

@@ -1,5 +1,6 @@
 import type { GenerationCounts, GenerationDensity } from '../api/client.ts'
 import type { PlanDraft } from './plan.ts'
+import { InfoTip } from '../shell/InfoTip.tsx'
 
 const COUNT_FIELDS: { key: keyof GenerationCounts; label: string; group: string }[] = [
   { key: 'testFolders', label: 'Test folders', group: 'Test plan' },
@@ -63,7 +64,13 @@ export function PlanForm({ draft, onChange, disabled }: Props) {
       ))}
 
       <fieldset className="gen-fieldset" disabled={disabled}>
-        <legend>Densities (0–1)</legend>
+        <legend>
+          Densities (0–1){' '}
+          <InfoTip label="densities">
+            How much linking the run creates between the records it makes, from 0 (none of that kind) upward.
+            Higher values create more coverage, traces, step parameters or defect links.
+          </InfoTip>
+        </legend>
         {DENSITY_FIELDS.map((f) => (
           <label key={f.key} className="gen-field">
             <span>{f.label}</span>
@@ -90,9 +97,16 @@ export function PlanForm({ draft, onChange, disabled }: Props) {
 
       <fieldset className="gen-fieldset" disabled={disabled}>
         <legend>Options</legend>
-        <label className="gen-field">
-          <span>Seed (empty = assign one)</span>
+        <label className="gen-field" htmlFor="gen-seed">
+          <span>
+            Seed (empty = assign one){' '}
+            <InfoTip label="the seed">
+              The same seed with the same plan produces the same records, so a run can be repeated exactly. Leave
+              it empty to get a new one; Preview shows the seed it used.
+            </InfoTip>
+          </span>
           <input
+            id="gen-seed"
             className="field"
             inputMode="numeric"
             value={draft.seed}

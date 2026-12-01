@@ -92,3 +92,9 @@
 .comment-box .record-editor-banner {
   margin: 0 0 var(--space-2);
 }
+
+.comment-box-label-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
