@@ -918,6 +918,9 @@ function App() {
               sort={gridView.sort}
               desc={gridView.desc}
               onSortChange={(sort, desc) => changeGridView({ ...gridView, sort, desc })}
+              // Not inside a drill-in scope: those rows belong to one parent record (a test set's
+              // instances), and changing them en masse is Test Lab's job (P3), not a grid's.
+              bulkEditable={!scope}
               onColumnsLoaded={resolveColumns}
               visibleColumns={columns ?? undefined}
               renderToolbar={(available) => (

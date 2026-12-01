@@ -92,8 +92,16 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   names fields this project lacks. ⚠️ The office server over plain http is not a secure context, so
   `clipboard.writeText` will likely be refused there — the panel then shows the text to copy by hand.
   Live in Firefox on the sandbox: `name` = `ALTALM-PROBE-202611*` → 1 row; name sort desc + filter survive
-  a reload; paste with an unknown field applied the rest. 1341 BFF + 214 SPA tests. P2 left: bulk update
-  #106, RBT #17–19, cross filter #155, multi-level group #157.
+  a reload; paste with an unknown field applied the rest. 1341 BFF + 214 SPA tests.
+  ✅ **P2: bulk update #106 (2026-12-01)** — row checkboxes + select-all-on-page in `DataGrid` (writable
+  projects, not in drill-in scopes; any new page/filter/sort/re-read clears ticks; ticking never opens a
+  row), "Update selected…" opens `grid/BulkUpdate.tsx`: one field (`editableColumns`, `FieldInput` with
+  choices), sequential single `PUT`s, each row's shown value as its baseline, per-row outcome list, no
+  retry of UNKNOWN, Stop between rows, "Clear X on N records" when the value is empty. No BFF change.
+  Live in Firefox on sandbox tests 21/22: `estimate-devtime` → 3 on both (read back); then 21 changed
+  behind the grid → the next bulk run reported 21 "someone changed this record" and updated 22.
+  ⚠️ Tests 21/22 now hold `estimate-devtime` 5 and 7 (sandbox; kept). 1341 BFF + 223 SPA tests.
+  **P2 left: RBT #17–19 (needs the one-time OTA matrix read), cross filter #155, multi-level group #157.**
   Live generator tests: `./mvnw test -Pcontract -Dtest=GeneratorRunContractTest
   -Daltalm.generator.manifestDir=<dir off OneDrive>`, BFF stopped.
   **User decisions (2026-11-30), binding for S5+:** (1) execute is **ON** on the office server — dev/test

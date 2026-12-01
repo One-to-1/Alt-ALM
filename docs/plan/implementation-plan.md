@@ -34,7 +34,7 @@ sections below keep their scope detail, corrected in place where it was wrong.
 |---|---|---|
 | P0 Foundations | ✅ Complete (2026-08-13) | — |
 | P1 Read-only Alt-ALM | ✅ Feature-complete (2026-08-18) | — (it also absorbed rich-text *display* from P5) |
-| P2 Write core | 🟡 Mostly done | `rbt-*` risk writes + Analyze (#17–19); bulk update as a per-row loop (#106); cross filter #155 and multi-level group #157 (not started). ✅ Editing a test parameter in place (2026-12-01). ✅ Field filters + saved view + copy/paste settings #154/#156/#158 (2026-12-01). Already absorbed from P5: attachment upload, memo images |
+| P2 Write core | 🟡 Mostly done | `rbt-*` risk writes + Analyze (#17–19); cross filter #155 and multi-level group #157 (not started). ✅ Editing a test parameter in place (2026-12-01). ✅ Field filters + saved view + copy/paste settings #154/#156/#158 (2026-12-01). ✅ Bulk update #106 as a per-row loop (2026-12-01). Already absorbed from P5: attachment upload, memo images |
 | **D Deployment track** | 🟡 D1 done (2026-11-26) | D2–D4, when the office server is set up |
 | **P4a Generator over the existing write path** | 🆕 Next | See P4 below — split off from P3 |
 | P3 Test Lab + planning | Not started | Unchanged scope |
@@ -397,6 +397,10 @@ UX).
   - do **not** expose a batch endpoint from the BFF that implies atomicity it cannot deliver.
   ⚠️ Re-verify on another instance before assuming this is a product limitation rather than a
   deployment one (open item 13).
+  ✅ **Built 2026-12-01** as exactly that: `spa/src/grid/BulkUpdate.tsx`, a sequential loop over the
+  existing single-record `PUT`, no BFF endpoint. Each row's grid value is its own stale-write baseline;
+  per-row results in words; an UNKNOWN row is never retried; "Stop after this record" ends between
+  rows and the summary counts the rows never attempted. Not offered inside a drill-in scope.
 - ✅ **DONE (2026-08-19) — `AlmWriteValidator`.** BFF validation layer from runtime metadata; REST
   writes bypass workflow-script validation by default (`CLIENT_TYPES_BYPASS_REST_WF`,
   `api-ref §6.8`), so the BFF independently enforces what the stock client's scripts would have (D4).

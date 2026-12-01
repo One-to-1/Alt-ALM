@@ -321,3 +321,32 @@
     animation: none;
   }
 }
+
+/* ---- bulk selection (#106) ---------------------------------------------------------------- */
+
+/* Both selectors are needed: `thead th` zeroes header padding at a higher specificity, which put the
+   select-all box a few pixels left of the row boxes below it. */
+.data-grid thead th.cell-check,
+.data-grid tbody td.cell-check {
+  width: 1%;
+  padding: 0 var(--space-2);
+  text-align: center;
+}
+
+.cell-check input {
+  margin: 0;
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+.grid-bulk-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 6px var(--space-3);
+  border-bottom: 1px solid var(--border-strong);
+  background: var(--accent-bg);
+  color: var(--text-h);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}

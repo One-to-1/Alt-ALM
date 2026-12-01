@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import type { GridColumn, GridResponse } from '../api/client.ts'
+import type { GridColumn, GridResponse, GridRow } from '../api/client.ts'
 import { ApiError, fetchGrid } from '../api/client.ts'
 import { SortAsc, SortDesc, SortNone } from '../shell/icons.tsx'
 import { renderCell } from './renderers.tsx'
 import { DEFAULT_SORT } from './viewState.ts'
+import { BulkUpdate } from './BulkUpdate.tsx'
 import './DataGrid.css'
 
 const PAGE_SIZE = 50
@@ -47,6 +48,11 @@ interface DataGridProps {
   sort?: string
   desc?: boolean
   onSortChange?: (sort: string, desc: boolean) => void
+  /**
+   * Offer row checkboxes and "Update selected" (#106). Only takes effect on a project the server
+   * reports writable — the same flag that gates the record editor.
+   */
+  bulkEditable?: boolean
 }
 
 type LoadStatus = 'loading' | 'ready' | 'error'
@@ -65,6 +71,7 @@ export function DataGrid({
   sort: sortProp,
   desc: descProp,
   onSortChange,
+  bulkEditable = false,
 }: DataGridProps) {
   const [start, setStart] = useState(1)
   const [ownSort, setOwnSort] = useState(DEFAULT_SORT)
@@ -76,6 +83,10 @@ export function DataGrid({
   const [status, setStatus] = useState<LoadStatus>('loading')
   const [error, setError] = useState<ApiError | null>(null)
   const [retryToken, setRetryToken] = useState(0)
+  /** Rows ticked for a bulk update — on this page only; any new result set clears them. */
+  const [checked, setChecked] = useState<Set<string>>(() => new Set())
+  /** The rows a bulk update is working on, captured when it opened so a refresh cannot swap them. */
+  const [bulkRows, setBulkRows] = useState<GridRow[] | null>(null)
 
   // Switching project or collection starts a fresh view: back to page 1, and — unless the host owns
   // the sort and has restored a saved one — the default sort.
@@ -84,6 +95,7 @@ export function DataGrid({
     setOwnSort(DEFAULT_SORT)
     setOwnDesc(false)
     setData(null)
+    setBulkRows(null)
   }, [project, collection])
 
   // A filter change is a new result set, so page 1 again — otherwise you land on page 4 of a
@@ -92,6 +104,12 @@ export function DataGrid({
   useEffect(() => {
     setStart(1)
   }, [filterKey])
+
+  // A selection means "these rows I am looking at"; a different page, filter, sort or re-read is
+  // different rows, so ticks must not carry over onto records the user never saw ticked.
+  useEffect(() => {
+    setChecked(new Set())
+  }, [project, collection, start, sort, desc, filterKey, reloadToken, retryToken])
 
   useEffect(() => {
     let cancelled = false
@@ -204,6 +222,7 @@ export function DataGrid({
   }
 
   const rangeEnd = start + data.page.rowsReturned - 1
+  const bulk = bulkEditable && data.writable
 
   // Rendered in the CHOSEN order, so the grid matches ALM's own column sequence rather than
   // whatever order the metadata happens to list fields in.
@@ -234,6 +253,35 @@ export function DataGrid({
         </div>
       )}
 
+      {bulk && bulkRows === null && checked.size > 0 && (
+        <div className="grid-bulk-bar" role="region" aria-label="Selection">
+          <span>
+            {checked.size} selected
+          </span>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => setBulkRows(data.rows.filter((r) => checked.has(r.id)))}
+          >
+            Update selected…
+          </button>
+          <button type="button" className="btn" onClick={() => setChecked(new Set())}>
+            Clear selection
+          </button>
+        </div>
+      )}
+
+      {bulk && bulkRows !== null && (
+        <BulkUpdate
+          project={project}
+          collection={collection}
+          columns={data.columns}
+          rows={bulkRows}
+          onFinished={() => setRetryToken((t) => t + 1)}
+          onClose={() => setBulkRows(null)}
+        />
+      )}
+
       <div className="data-grid-scroll">
         <table>
           <caption className="sr-only">
@@ -241,6 +289,21 @@ export function DataGrid({
           </caption>
           <thead>
             <tr>
+              {bulk && (
+                <th scope="col" className="cell-check">
+                  <input
+                    type="checkbox"
+                    aria-label="Select every record on this page"
+                    checked={data.rows.length > 0 && checked.size === data.rows.length}
+                    ref={(el) => {
+                      if (el) el.indeterminate = checked.size > 0 && checked.size < data.rows.length
+                    }}
+                    onChange={(e) =>
+                      setChecked(e.target.checked ? new Set(data.rows.map((r) => r.id)) : new Set())
+                    }
+                  />
+                </th>
+              )}
               {shownColumns.map((column) => (
                 <GridHeaderCell
                   key={column.name}
@@ -278,6 +341,26 @@ export function DataGrid({
                     : undefined
                 }
               >
+                {bulk && (
+                  // The click must not also select the row for the detail pane: ticking ten rows
+                  // would otherwise open ten records in turn.
+                  <td className="cell-check" onClick={(e) => e.stopPropagation()}>
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${row.values.name?.[0] ?? `record ${row.id}`}`}
+                      checked={checked.has(row.id)}
+                      onKeyDown={(e) => e.stopPropagation()}
+                      onChange={(e) =>
+                        setChecked((prev) => {
+                          const next = new Set(prev)
+                          if (e.target.checked) next.add(row.id)
+                          else next.delete(row.id)
+                          return next
+                        })
+                      }
+                    />
+                  </td>
+                )}
                 {shownColumns.map((column) => (
                   <td key={column.name} title={(row.values[column.name] ?? []).join(', ')}>
                     {renderCell(column, row.values[column.name] ?? [])}

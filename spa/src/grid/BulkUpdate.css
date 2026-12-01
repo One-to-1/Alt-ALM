@@ -1,0 +1,126 @@
+/* Bulk update: a band above the grid, in the grid's own type size. The per-record list is the point
+   of the feature — with no transaction, "which rows changed" is the only honest summary. */
+
+.bulk-update {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border-strong);
+  background: var(--surface-alt);
+  font-size: var(--text-sm);
+}
+
+.bulk-update-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.bulk-update-head h3 {
+  margin: 0;
+  color: var(--text-h);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.bulk-update-form {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 320px);
+  align-items: center;
+  gap: 6px var(--space-2);
+}
+
+.bulk-update-form select,
+.bulk-update-form input {
+  min-width: 0;
+  height: 26px;
+  padding-inline: var(--space-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-h);
+  font: var(--text-sm) / 1 var(--sans);
+}
+
+.bulk-update-form select[multiple] {
+  height: auto;
+}
+
+.bulk-update > .btn {
+  align-self: flex-start;
+}
+
+.bulk-update-note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.bulk-update-warn {
+  color: var(--warning);
+}
+
+.bulk-update-summary {
+  margin: 0;
+  color: var(--text-h);
+  font-weight: 600;
+}
+
+.bulk-update-results {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  max-height: 220px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.bulk-update-row {
+  display: grid;
+  grid-template-columns: 4em minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: var(--space-2);
+  padding: 2px 6px;
+  border-left: 3px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.bulk-ok {
+  border-left-color: var(--success);
+}
+
+.bulk-unknown {
+  border-left-color: var(--warning);
+}
+
+.bulk-error {
+  border-left-color: var(--danger);
+}
+
+.bulk-update-id {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.bulk-update-name {
+  overflow: hidden;
+  color: var(--text-h);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bulk-update-outcome {
+  color: var(--text);
+}
+
+@media (max-width: 480px) {
+  .bulk-update-form,
+  .bulk-update-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
