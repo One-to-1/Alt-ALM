@@ -58,7 +58,9 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   **string** (64-bit; JS numbers would round it → PLAN_CHANGED). `@enrolled` allowlist entry and
   `allow-non-sandbox` default true implement the user's decision; code defaults stay dry-run/empty, the
   office config sets `allowed-projects=@enrolled` + `execute-enabled=true`. This dev box's git-ignored
-  `Secrets/local.properties` allowlists `@sandbox` only, execute on, manifests in the scratchpad.
+  `Secrets/local.properties` allowlists `@sandbox` only, execute on, manifests in
+  `%LOCALAPPDATA%/Alt-ALM/generator-runs` (moved off the temp scratchpad 2026-12-01; all 8 run logs copied).
+  Live-check scripts now live in `scripts/probe/live/` (README there).
   `ApiIsReadOnlyTest` verified both ways (writer field retyped → red). Live: run `01bde0` 11/11, cleaned
   11/11, delta vs baseline NONE. 884 BFF tests.
   ✅ **S6 done (2026-12-01)**: probe 43/43b done and logged (4ee47a2); code + tests in b3a79e6
