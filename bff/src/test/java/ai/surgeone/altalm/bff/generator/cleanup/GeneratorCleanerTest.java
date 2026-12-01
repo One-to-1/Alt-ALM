@@ -8,6 +8,7 @@ import ai.surgeone.altalm.bff.api.LinkService;
 import ai.surgeone.altalm.bff.api.RecordService;
 import ai.surgeone.altalm.bff.api.WriteDto;
 import ai.surgeone.altalm.bff.generator.GeneratorFixtures;
+import ai.surgeone.altalm.bff.generator.GenEntity;
 import ai.surgeone.altalm.bff.generator.GeneratorGate;
 import ai.surgeone.altalm.bff.generator.GeneratorRefusedException;
 import ai.surgeone.altalm.bff.generator.GeneratorWriter;
@@ -450,8 +451,21 @@ class GeneratorCleanerTest {
         // S7: an OR-list on first-endpoint-id is a 500, so one query per defect.
         assertThat(queries).filteredOn(q -> q.startsWith("defect-links"))
                 .allMatch(q -> q.contains("first-endpoint-id[93]") || q.contains("first-endpoint-id[94]"));
+        // A defect has no parent-id, and naming it fails the whole read (S7 live run).
+        assertThat(queries).filteredOn(q -> q.startsWith("defects")).noneMatch(q -> q.contains("parent-id"));
         assertThat(run(preview).complete()).isTrue();
         assertThat(alm.values()).allMatch(Map::isEmpty);
+    }
+
+    @Test
+    @DisplayName("S7 replay never asks a defect for a parent-id")
+    void replayDefectFields() {
+        assertThat(GeneratorCleaner.namedFields(GenEntity.DEFECT)).containsExactly("id", "name");
+        assertThat(GeneratorCleaner.namedFields(GenEntity.TEST)).contains("parent-id");
+        // Every parentless entity really is one the resolver plans without a parent.
+        for (GenEntity e : GeneratorCleaner.PARENTLESS) {
+            assertThat(e.named()).isTrue();
+        }
     }
 
     @Test

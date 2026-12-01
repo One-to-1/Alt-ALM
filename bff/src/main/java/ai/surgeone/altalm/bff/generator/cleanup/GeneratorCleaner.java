@@ -111,6 +111,17 @@ public class GeneratorCleaner {
                     "used-by-owner-type", Map.of("design-step", GenEntity.DESIGN_STEP, "test", GenEntity.TEST),
                     "step-parameter"));
 
+    /**
+     * Named entities with no {@code parent-id} field at all. ⚠️ ALM refuses a whole read that names a
+     * field the entity lacks (400 {@code qccore.unknown-field-name}) — the S7 live run's first cleanup
+     * preview failed exactly so, asking a defect for its parent.
+     */
+    static final Set<GenEntity> PARENTLESS = Set.of(GenEntity.DEFECT);
+
+    static String[] namedFields(GenEntity e) {
+        return PARENTLESS.contains(e) ? new String[] {"id", "name"} : new String[] {"id", "name", "parent-id"};
+    }
+
     /** Named entities, in the order the sweep deletes them: every child before its container. */
     static final List<GenEntity> SWEEP_DELETE_ORDER = List.of(
             GenEntity.DESIGN_STEP, GenEntity.TEST_PARAMETER, GenEntity.TEST, GenEntity.TEST_FOLDER,
@@ -257,7 +268,7 @@ public class GeneratorCleaner {
         for (GenEntity e : SWEEP_DELETE_ORDER) {
             List<AlmEntityPage.AlmEntity> ours = new ArrayList<>();
             for (AlmEntityPage.AlmEntity row : entities.pageAll(project, e.collection(),
-                    AlmQuery.none().filterPrefix("name", runPrefix).fields("id", "name", "parent-id"),
+                    AlmQuery.none().filterPrefix("name", runPrefix).fields(namedFields(e)),
                     MAX_ROWS)) {
                 String id = row.id().orElse("");
                 // ALM matches names case-insensitively, and '*' is the only wildcard we rely on: a
@@ -426,7 +437,7 @@ public class GeneratorCleaner {
         GenEntity entity = GenEntity.ofCollection(collection).orElseThrow();
         LinkEnds ends = LINK_ENDS.get(entity);
         String[] fields = entity.named() || ends == null
-                ? new String[] {"id", "name", "parent-id"}
+                ? namedFields(entity)
                 : ends.readFields();
         List<AlmEntityPage.AlmEntity> out = new ArrayList<>();
         for (List<String> chunk : chunks(ids)) {

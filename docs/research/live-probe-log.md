@@ -2647,3 +2647,43 @@ step-parameters, 2 links). Every body in AlmEntityBody's order. Judged on re-rea
   required, not merely tidy.
 - Cleanup: deleting a test, a defect or a design step cascades its links and step-parameters, so a
   replay that finds them already absent is the normal case, not an anomaly.
+
+### Probe 44, follow-ups (2026-12-01, while building S7)
+
+- **44c** (sandbox, one write): a test-parameter named `ALTALM-PROBE-…-PARAM-001` — dashes, upper case, the
+  generator's provenance form — is **201** through the flat `POST test-parameters` with `name`, `parent-id`,
+  `ref-count=0`, `description`; `{parent-id[t]; name["…"]}` finds it again. A defect is found by
+  `{name["…"]}` alone.
+- **OR-lists** (GETs only): `{parent-id[a OR b]}` is **200** on `design-steps`, `test-parameters` and
+  `step-parameters` (and `{used-by-owner-id[a OR b]}` on step-parameters); ⚠️ `{first-endpoint-id[a OR b]}`
+  on `defect-links` is **500** `The source ids "4 OR 5" is not a comma separated list of numbers` — the same
+  family as coverage's FK OR-lists (S4). One query per defect.
+- ⚠️ **A defect↔defect link reads from both sides.** The pair 4→5 is stored once (id 8; `{id[8]}` returns
+  first=4, second=5), but `{first-endpoint-id[5]}` *also* returns id 8, with the endpoints **swapped**
+  (first=5, second=4). A reader that counts rows per defect double-counts defect pairs; dedupe by id.
+
+## Generator S7 through the running BFF - test chain, defects, defect links (2026-12-01)
+
+Through `localhost:8080`, generator allowlisting `@sandbox`, execute on. Attributed by an ALM-direct
+`probe_state.snapshot` diff. Plan: 1 folder × 2 tests × 3 design steps × 2 test-parameters,
+step-parameter density 0.5; 2 requirements, coverage 0.5; 4 defects, defect-link density 0.5 / 0.9.
+
+| Step | Run `c57695` (seed 20261203) | Run `475524` (seed 20261204) |
+|---|---|---|
+| two previews | 200/200, identical apart from the run id, 0 problems | same |
+| run | FINISHED 26/26, 16 s, no halt | FINISHED 33/33, 13 s, 153 rows/min, no halt |
+| delta = preview counts | **yes** | **yes** (6 steps, 4 params, 8 step-parameters, 4 defects, 5 defect links, …) |
+| every write | 201 | 201 |
+| defects | `detected-by` is a project user, severity and creation-time set: 4/4 | same |
+| step-parameters | same test, one per pair, `actual-value` reads back, `ref-count` stays 0 | 8/8 |
+| defect links | requirement + test far ends | defect, requirement and test far ends; no self-link |
+| REPLAY cleanup | ⚠️ preview **400** (below); fixed, re-run: 26/26 deleted, counts back to baseline | 33/33 deleted, complete, 0 refused |
+| delta vs baseline after cleanup | added none, removed none | added none, removed none |
+
+⚠️ **The first cleanup preview failed with 400 `Entity: defect doesn't have a field named: 'parent-id'`.**
+The cleaner read every named row as `fields=id,name,parent-id`; a defect has no parent, and ALM refuses the
+whole read for one unknown field (the same trap `probe_state` hit on link collections). The unit test's mock
+ignored the field list, so only the live run could see it. Fixed (`GeneratorCleaner.PARENTLESS`), with a test
+asserting no defect read names `parent-id`.
+
+The only `modified` row in either diff is the requirement root (`0`), as in S6.

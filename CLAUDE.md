@@ -174,7 +174,7 @@ finding in the project surfaced by product code under test rather than a hand-wr
   **bounded retry on 5xx reads** — separate from the 5xx-on-*write* verify-by-query rule (**Q46**).
 
 🟡 **P2 IN PROGRESS — the write core, the CRUD endpoints and the validation layer are in and
-verified live (2026-08-19). **1100 BFF tests + 176 SPA tests green** as of 2026-12-01 (P4a S6) (`-Pcontract` not re-run since 2026-08-21, when it was 438). **CRUD is
+verified live (2026-08-19). **1335 BFF tests + 176 SPA tests green** as of 2026-12-01 (P4a S7) (`-Pcontract` not re-run since 2026-08-21, when it was 438). **CRUD is
 complete in the SPA (2026-08-20)** — read, create, edit, comment, delete — and the whole path is
 verified end to end against the live sandbox (probe 32), in the SPA's own request shapes.**
 `AlmWriteClient` is the single write path; `ApiIsReadOnlyTest` asserts writes *route through it*
@@ -260,9 +260,11 @@ reports `UNKNOWN` with `verified: true`. ⚠️ **"Always" was wrong** (correcte
 generator runs got ten clean **201**s; the trigger is UNVERIFIED, so code must handle both. Any UI branch written only for
 `COMMITTED` is therefore dead on the normal path: it left a successful link missing from the list
 that had just been refreshed, and locked the picker. **A verified unknown is a known state.**
-⚠️ **Duplicate links are refused with HTTP 500** in all three collections, so verification finds the
-row that was already there and slightly overclaims; the picker shows already-linked records as such
-rather than offering the action.
+⚠️ **Duplicate links are refused with HTTP 500** in all three collections. Probe 44 re-read each tuple
+and found nothing committed, so since S7 `AlmKnownRefusals` reports them as **REJECTED** (with ALM's
+message) instead of a verified UNKNOWN that "found" the pre-existing row. A defect pair is unordered:
+B→A after A→B is the same refusal, and a defect↔defect link reads back from **both** defects' side with
+the endpoints swapped — dedupe by id. The picker still shows already-linked records as such.
 
 ✅ **Attachments are readable and BUILT (2026-08-21), and every one of them downloads.** The user
 chose one rule over an allowlist split on KISS grounds; it is also the only version with no
@@ -377,6 +379,11 @@ share one API key and `authentication-point/logout` ends the **authentication**,
 Does *not* contradict probe 10's 50 concurrent sessions: none of those logged out mid-flight.
 ⚠️ It also leaked a row — an `UNKNOWN` create returns **no id**, so id-tracking cleanup cannot delete
 it. **The `ALTALM-*` prefix sweep is not redundancy; it is the only cleanup that covers a 5xx.**
+
+⚠️ **The VS Code Java extension compiles into `bff/target` too** (2026-12-01). Maven then sees newer class
+files and skips recompiling, so a source with a compile error can run as a class that throws
+`Unresolved compilation problem` — and `mvnw test-compile` reports BUILD SUCCESS. Read test failures for
+that string; `touch` the source to force Maven to recompile it.
 
 ⚠️ **`spring-boot:run` forks a child JVM.** Kill the **port holder**, not the Maven parent, or the
 old build keeps serving :8080 and answering health checks while the new one fails to bind.

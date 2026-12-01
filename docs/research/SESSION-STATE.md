@@ -66,8 +66,12 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   release folders → releases → consecutive cycles + milestones inside the window, milestones write-only,
   cleaner generalised). 1100 BFF tests. `REQ_TARGET` deferred. Live: run 6757b4 39/39, every write 201, delta =
   preview counts, REPLAY cleanup 39/39 back to baseline (probe log, 2026-12-01; `probe_state.snapshot` now
-  falls back to `fields=id` for link collections). **NEXT: S7 (design-steps, test/step parameters, defects,
-  defect-links), probe 44 first.** Still UNVERIFIED: does deleting a test leave a `test-config-coverage` residue.
+  falls back to `fields=id` for link collections).
+  ✅ **S7 done (2026-12-01)**: probe 44 (5f0e9bc) + code 1f298ec: design steps (HTML, no tokens), Route-A
+  test-parameters, step-parameters (one per pair — ALM stores duplicates), defects (real user, list lookups),
+  defect links (unordered defect pairs, no self). GenEntity has a third kind, VALUE. Duplicate-link 500s are
+  REJECTED now (re-read evidence). Live: run 475524 33/33, cleanup back to baseline; the first cleanup found the
+  cleaner asking a defect for `parent-id` (400) — fixed. 1335 BFF tests. **NEXT: S8, the SPA Generator panel.** Still UNVERIFIED: does deleting a test leave a `test-config-coverage` residue.
   Live generator tests: `./mvnw test -Pcontract -Dtest=GeneratorRunContractTest
   -Daltalm.generator.manifestDir=<dir off OneDrive>`, BFF stopped.
   **User decisions (2026-11-30), binding for S5+:** (1) execute is **ON** on the office server — dev/test

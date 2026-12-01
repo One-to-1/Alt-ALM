@@ -567,5 +567,11 @@ Testable statements; each should map to an automated check in the eventual test 
     (`tests/fixtures/write-probe/r4b-test-parameter-final.json`). That fits `ref-count` counting
     step-text token references (probes 9.4, 41) rather than step-parameters; the mechanism is
     UNVERIFIED. `ref-count` is NOT asserted; the step-parameter assertion is the
-    `actual-value` round trip above. Pending probe 44, which the build plan says rewrites this
-    criterion.)*
+    `actual-value` round trip above.)* *(Rewritten 2026-12-01 per probe 44: a step-parameter on a
+    **token-free** step against a Route-A parameter commits in AlmEntityBody's canonical order and reads
+    back, and the parameter's `ref-count` **stays 0** and the step's `has-params` stays `N` — so
+    `ref-count` counts token references, not step-parameters, and is not asserted. ⚠️ ALM stores a
+    **second** step-parameter for the same (parameter, step) pair, so "at least one" is "exactly one" in
+    the generator, by construction. P4a does not write `default-value` on create (UNVERIFIED there);
+    the `PUT` clause applies to P5. Verified live by S7 run 475524: 8 step-parameters, every
+    `actual-value` read back.)*
