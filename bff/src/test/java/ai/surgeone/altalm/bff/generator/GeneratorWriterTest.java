@@ -123,11 +123,11 @@ class GeneratorWriterTest {
         void instanceCreates() {
             ai.surgeone.altalm.bff.api.InstanceService instances = mock(ai.surgeone.altalm.bff.api.InstanceService.class);
             GeneratorWriter labWriter = new GeneratorWriter(gate, records, links, instances);
-            when(instances.add(SANDBOX, "501", "44")).thenReturn(response("COMMITTED", "13", false));
-            RowOutcome out = labWriter.createInstance(permit, "501", "44");
+            when(instances.add(SANDBOX, "501", "44", "MANUAL")).thenReturn(response("COMMITTED", "13", false));
+            RowOutcome out = labWriter.createInstance(permit, "501", "44", "MANUAL");
             assertThat(out.kind()).isEqualTo(RowOutcome.Kind.COMMITTED);
             assertThat(out.id()).isEqualTo("13");
-            assertThat(writer.createInstance(permit, "501", "44").kind())
+            assertThat(writer.createInstance(permit, "501", "44", null).kind())
                     .as("a writer without Test Lab support settles the row (review #15) instead of crashing the run")
                     .isNotEqualTo(RowOutcome.Kind.COMMITTED);
             verifyNoInteractions(records, links);

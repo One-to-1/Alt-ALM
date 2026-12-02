@@ -39,12 +39,22 @@ public class InstanceService {
     }
 
     public WriteDto.WriteResponse add(AlmProjectRef project, String testSetId, String testId) {
+        return add(project, testSetId, testId, null);
+    }
+
+    /**
+     * @param knownTestType the test's {@code subtype-id} when the caller already knows it for certain — the
+     *                      generator does, because it created the test with that type — saving one read per
+     *                      instance; null reads it from ALM
+     */
+    public WriteDto.WriteResponse add(AlmProjectRef project, String testSetId, String testId, String knownTestType) {
         requireId(testSetId, "test set");
         requireId(testId, "test");
-        String testType = reads.page(project, "tests", AlmQuery.none().filter("id", testId).fields("id", "subtype-id"))
-                .entities().stream().findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("no test " + testId + " in this project"))
-                .first("subtype-id").orElse("");
+        String testType = knownTestType != null ? knownTestType
+                : reads.page(project, "tests", AlmQuery.none().filter("id", testId).fields("id", "subtype-id"))
+                        .entities().stream().findFirst()
+                        .orElseThrow(() -> new IllegalArgumentException("no test " + testId + " in this project"))
+                        .first("subtype-id").orElse("");
         String instanceType = instanceTypeFor(metadata.types(project, "test-instance"), testType);
 
         Map<String, List<String>> fields = new LinkedHashMap<>();

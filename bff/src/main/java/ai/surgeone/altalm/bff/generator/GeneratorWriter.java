@@ -70,7 +70,7 @@ public class GeneratorWriter {
      * P4b: adds one generated test to one generated test set, through {@link InstanceService} — the same path,
      * subtype derivation and verification as the Execution Grid's "Add tests".
      */
-    public RowOutcome createInstance(WritePermit permit, String testSetId, String testId) {
+    public RowOutcome createInstance(WritePermit permit, String testSetId, String testId, String testType) {
         Objects.requireNonNull(permit, "permit");
         try {
             if (instances == null) {
@@ -79,7 +79,7 @@ public class GeneratorWriter {
                 throw new IllegalStateException("this writer was built without Test Lab support");
             }
             gate.requireExecutable(permit);
-            return classify(instances.add(permit.project(), testSetId, testId), permit.project());
+            return classify(instances.add(permit.project(), testSetId, testId, testType), permit.project());
         } catch (RuntimeException e) {
             return fromException(e, permit.project());
         }
