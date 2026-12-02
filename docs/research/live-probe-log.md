@@ -3041,3 +3041,22 @@ probes write only to the sandbox, which has no VC. ⚠️ **Open question for th
 offered on every enrolled project, the two VC ones included, and what ALM does with a REST update of a
 checked-IN record (refuse? auto-check-out? write anyway?) is untested - see SESSION-STATE.
 
+## Probe 55 - check-out / check-in over REST, on a version-controlled project (P6 #177, 2026-12-02)
+
+**User-approved** (2026-12-02: "Full cycle, 1 record"): one test in PROJECT-1, another team's live VC project - the
+sandbox has no version control. The edit was reverted inside the check-out, so the new version's content equals
+the old. Output was statuses and numbers only.
+
+- ⚠️ **The reference's JSON body is WRONG for this server.** `POST tests/{id}/versions/check-out` with
+  `{"CheckOutParameters":{"Comment":..}}` (the documented sample) -> **500** `Unrecognized field "CheckOutParameters"
+  (class org.hp.qc.web.restapi.versioning.CheckOutParameters), not marked as ignorable (3 known properties:
+  "Version", "Comment", "Ids")`. The body IS the parameters object - flat. The refused attempt changed nothing
+  (still `Checked_In`).
+- **No body** -> 201 (checked out); `POST .../versions/undo-check-out` with no body -> 201, back to `Checked_In`.
+- **Through Alt-ALM (PR #28, flat bodies)**: check-out with `{"Comment":..}` -> COMMITTED, `Checked_Out`; a `PUT` of
+  one field while checked out -> COMMITTED, and its revert -> COMMITTED (value restored); check-in with
+  `{"Comment":..,"OverrideLastVersion":false}` -> COMMITTED, `Checked_In`; the versions list went **3 -> 4**, the
+  newest carrying our check-in comment.
+- Not probed (outside the approval): what ALM does with a PUT on a CHECKED-IN record. Alt-ALM does not offer one -
+  Edit is offered only while checked out, as the reference recommends.
+

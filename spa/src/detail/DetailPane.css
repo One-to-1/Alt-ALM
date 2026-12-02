@@ -446,3 +446,41 @@
   gap: var(--space-2);
   margin: var(--space-3) var(--space-4) 0;
 }
+
+/* P6 #177: version control - status, an optional comment, and the one or two actions the status allows. */
+.vc-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 var(--space-4) var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-alt);
+  font-size: var(--text-sm);
+}
+
+.vc-status {
+  font-weight: 600;
+}
+
+.vc-status.vc-out {
+  color: var(--accent);
+}
+
+.vc-version,
+.vc-by {
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.vc-comment {
+  flex: 1;
+  min-width: 140px;
+}
+
+.vc-message {
+  flex-basis: 100%;
+  margin: 0;
+}

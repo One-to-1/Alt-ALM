@@ -72,11 +72,13 @@ public class RecordController {
     private final RbtService rbt;
     private final RunService runs;
     private final InstanceService instances;
+    private final VersionControlService versionControl;
     private final AlmCredentials credentials;
 
     public RecordController(RecordService records, LinkService links, AttachmentService attachments,
                             ParameterService parameters, RbtService rbt, RunService runs,
-                            InstanceService instances, AlmCredentials credentials) {
+                            InstanceService instances, VersionControlService versionControl,
+                            AlmCredentials credentials) {
         this.records = records;
         this.links = links;
         this.attachments = attachments;
@@ -84,6 +86,7 @@ public class RecordController {
         this.rbt = rbt;
         this.runs = runs;
         this.instances = instances;
+        this.versionControl = versionControl;
         this.credentials = credentials;
     }
 
@@ -236,6 +239,21 @@ public class RecordController {
         WriteDto.WriteResponse response = attachments.upload(resolve(project), collection, id,
                 file.getOriginalFilename(), file.getBytes());
         return respond(response, HttpStatus.CREATED);
+    }
+
+    /**
+     * Check-out, check-in or undo-check-out of a version-controlled record (P6, #177): {@link VersionControlService}.
+     * Body: {@code {"comment": "..."}} or nothing.
+     */
+    @PostMapping("/{collection}/{id}/versions/{operation}")
+    public ResponseEntity<WriteDto.WriteResponse> versionControl(@PathVariable String collection,
+                                                                 @PathVariable String id,
+                                                                 @PathVariable String operation,
+                                                                 @RequestParam(required = false) String project,
+                                                                 @RequestBody(required = false) Map<String, String> body) {
+        WriteDto.WriteResponse response = versionControl.apply(resolve(project), collection, id, operation,
+                body == null ? null : body.get("comment"));
+        return respond(response, HttpStatus.OK);
     }
 
     /**

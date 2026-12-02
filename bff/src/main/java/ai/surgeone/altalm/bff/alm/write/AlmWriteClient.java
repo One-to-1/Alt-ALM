@@ -109,6 +109,37 @@ public final class AlmWriteClient {
         return send(project, "PUT", recordUrl(project, collection, id), body, collection);
     }
 
+    /** The three version-control operations (P6, #177), each a POST under {@code {collection}/{id}/versions/}. */
+    public enum VcOperation {
+        CHECK_OUT("check-out"), CHECK_IN("check-in"), UNDO_CHECK_OUT("undo-check-out");
+
+        private final String path;
+
+        VcOperation(String path) {
+            this.path = path;
+        }
+
+        public String path() {
+            return path;
+        }
+    }
+
+    /**
+     * One version-control operation (P6, #177): {@code POST {collection}/{id}/versions/{op}}, per OpenText's REST
+     * reference (check-out / check-in / undo-check-out pages). {@code jsonBody} is the operation's parameters -
+     * {@code {"CheckOutParameters":{...}}} or {@code {"CheckInParameters":{...}}} - or null to send none: "If no XML
+     * is sent, do not specify a content-type header", which is what a null payload does here.
+     *
+     * <p>A 5xx is UNKNOWN like every write; the caller resolves it by re-reading {@code vc-status}.
+     */
+    public AlmWriteResult versionControl(AlmProjectRef project, String collection, String id, VcOperation op,
+                                         String jsonBody) {
+        policy.checkMethod("POST", project);
+        requireId(id);
+        String url = recordUrl(project, collection, id) + "/versions/" + op.path();
+        return attempt("POST", url, jsonBody == null ? null : MediaType.APPLICATION_JSON, jsonBody).toResult(false);
+    }
+
     /**
      * Deletes one row: {@code DELETE {collection}/{id}}.
      *
