@@ -140,6 +140,11 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   `/api/rbt/requirements/{id}/analysis`, POST `/api/records/requirements/{id}/rbt-analysis`. Live: 517-521 correct.
   ⚠️ OTA client 19.00 vs server 20.00 - export blocked until TDConnect 26.1 is installed; sandbox policy transcribed
   from probe 12 meanwhile. **Left: the SPA Risk panel.**
+  🟡 **RBT SPA Risk panel (2026-12-02, PR #6, NOT yet checked in Firefox)**: `spa/src/detail/RiskPanel.tsx` in the
+  requirement's Risk Analysis tab, shaped by `GET /api/rbt/requirement-kinds` (type id -> analysis/assessment/none):
+  assessment types show effective BC/FP/FC/Risk with their source, an "Edit risk..." form (calculated vs set
+  manually, exclude, estimated dev time, next-calculation level/hours; minimal PUT with baselines, whole hours only);
+  analysis types get Analyze (rows, totals, policy source) and "Apply to N requirements". 1364 BFF + 242 SPA tests.
   BFF launch for live checks: `./mvnw -q spring-boot:run "-Dspring-boot.run.arguments=--spring.config.additional-location=file:../Secrets/local.properties"`.
   Live generator tests: `./mvnw test -Pcontract -Dtest=GeneratorRunContractTest
   -Daltalm.generator.manifestDir=<dir off OneDrive>`, BFF stopped.

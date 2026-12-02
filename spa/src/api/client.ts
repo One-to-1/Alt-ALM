@@ -1535,6 +1535,72 @@ async function apiPost<T>(path: string, body: unknown, startsWork: boolean): Pro
   return (await response.json()) as T
 }
 
+// ============================================================================================
+// Risk-based testing (#17-19).
+
+/** A requirement type's part in risk analysis (ALM's per-type `risk-analysis-type`). */
+export type RiskKind = 'analysis' | 'assessment' | 'none'
+
+/** Requirement type id → its risk kind, for this project. Metadata only. */
+export function fetchRiskKinds(project: string): Promise<Record<string, RiskKind>> {
+  return apiGet<Record<string, RiskKind>>(`/api/rbt/requirement-kinds${projectQuery(project)}`)
+}
+
+export interface RiskRow {
+  id: string
+  name: string
+  status: 'ANALYZED' | 'EXCLUDED' | 'NOT_ASSESSED'
+  risk: string | null
+  functionalComplexity: string | null
+  testingLevel: string | null
+  /** Whole hours — what is written; ALM stores this field as an Integer (probe 48). */
+  testingHours: number | null
+  exactHours: number | null
+  custom: boolean
+  note: string | null
+}
+
+export interface RiskAnalysis {
+  requirementId: string
+  available: boolean
+  /** Why there is no analysis: not an analysis type, own settings, no exported policy. */
+  unavailableReason: string | null
+  policySource: string | null
+  timeUnits: string | null
+  result: {
+    rows: RiskRow[]
+    analyzed: number
+    excluded: number
+    notAssessed: number
+    requiredTestingHours: number
+    requiredDevelopmentHours: number
+  } | null
+}
+
+export interface RiskApplied {
+  analysis: RiskAnalysis
+  writes: { id: string; outcome: string; detail: string | null }[]
+}
+
+/** "Analyze": what each assessment requirement below would get. Writes nothing. */
+export function fetchRiskAnalysis(project: string, requirementId: string): Promise<RiskAnalysis> {
+  return apiGet<RiskAnalysis>(
+    `/api/rbt/requirements/${encodeURIComponent(requirementId)}/analysis${projectQuery(project)}`,
+  )
+}
+
+/**
+ * "Analyze and Apply to Children": the server recomputes from fresh reads (never from a preview sent back)
+ * and writes each analyzed requirement's level, hours, date and "based on". One outcome per write.
+ */
+export function applyRiskAnalysis(project: string, requirementId: string): Promise<RiskApplied> {
+  return apiPost<RiskApplied>(
+    `/api/records/requirements/${encodeURIComponent(requirementId)}/rbt-analysis${projectQuery(project)}`,
+    {},
+    true,
+  )
+}
+
 function targetQuery(domain: string, project: string): string {
   return `domain=${encodeURIComponent(domain)}&project=${encodeURIComponent(project)}`
 }
