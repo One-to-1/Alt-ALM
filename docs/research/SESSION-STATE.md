@@ -274,6 +274,8 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   filter expression (shape read only, values never printed). `GET /api/favorites/{c}` lists the PUBLIC ones for the
   grid's entity; an "ALM favorites" picker applies one as the grid's filters/sort/columns (unknown fields dropped).
   Writing favorites not built. Live: 9 requirement + 3 defect favorites through the BFF. 1420 BFF + 300 SPA.
+  ✅ **Skipped favorite fields are named (PR #30)**: applying a favorite keeps only fields this grid has and
+  filters it can send; a status note now counts the rest and names them in its tooltip. Office server redeployed.
   Open: OTA sidecar - .NET recommended, awaiting go-ahead. Runs (S2: a
   `Not Completed` PUT per instance via RunService, then a verdict on the run) not started. 1386 BFF + 272 SPA.
   ✅ **#61 RESOLVED (2026-12-02, PR #13)**: the test-set -> cycle field is `assign-rcyc` ("Target Cycle"), a writable
