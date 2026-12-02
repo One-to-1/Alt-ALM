@@ -738,6 +738,16 @@ class AlmWriteClientTest {
         }
 
         @Test
+        @DisplayName("P5: rich content adds ref-subtype=1 before the file part, which stays last")
+        void richContentPart() {
+            String plain = new String(AlmWriteClient.multipart("XYZ", "a.png", new byte[]{1}), java.nio.charset.StandardCharsets.UTF_8);
+            String rich = new String(AlmWriteClient.multipart("XYZ", "a.png", new byte[]{1}, true), java.nio.charset.StandardCharsets.UTF_8);
+            assertThat(plain).doesNotContain("ref-subtype");
+            assertThat(rich).contains("name=\"ref-subtype\"\r\n\r\n1\r\n");
+            assertThat(rich.indexOf("ref-subtype")).isLessThan(rich.indexOf("name=\"file\""));
+        }
+
+        @Test
         @DisplayName("a file containing the boundary is refused rather than split by the server")
         void boundaryCollision() {
             assertThatThrownBy(() -> AlmWriteClient.multipart("XYZ", "a.txt",

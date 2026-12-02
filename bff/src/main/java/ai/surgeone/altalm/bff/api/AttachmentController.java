@@ -82,6 +82,22 @@ public class AttachmentController {
         this.credentials = credentials;
     }
 
+    /**
+     * Where a memo should point to embed one of this record's attachments (P5), and the name ALM stored it under
+     * - which may not be the name uploaded (probe 40 renames duplicates). Read-only: one list read, no bytes.
+     */
+    @GetMapping("/{collection}/{id}/{attachmentId}/memo-src")
+    public Map<String, String> memoSrc(@PathVariable String collection, @PathVariable String id,
+                                       @PathVariable String attachmentId,
+                                       @RequestParam(required = false) String project) {
+        requireModule(collection);
+        AlmProjectRef p = resolve(project);
+        AlmAttachmentClient.AlmAttachment found = attachments.list(p, collection, id).stream()
+                .filter(a -> a.id().equals(attachmentId)).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("no attachment " + attachmentId + " on this record"));
+        return Map.of("name", found.name(), "src", attachments.memoSrc(p, collection, id, found.name()));
+    }
+
     /** The attachments filed against one record. Metadata only — no bytes are fetched. */
     @GetMapping("/{collection}/{id}")
     public Map<String, List<AttachmentDto>> list(@PathVariable String collection,
@@ -225,7 +241,7 @@ public class AttachmentController {
      * HTML document named {@code .png}. Unknown claim → false, so an unrecognised type can never
      * reach the inline path.
      */
-    private static boolean looksLike(String mediaType, byte[] bytes) {
+    static boolean looksLike(String mediaType, byte[] bytes) {
         return switch (mediaType) {
             case "image/png" -> startsWith(bytes, 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A);
             case "image/jpeg" -> startsWith(bytes, 0xFF, 0xD8, 0xFF);

@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { updateRecord, type WriteResult } from '../api/client.ts'
+import {
+  attachmentImageUrl,
+  fetchMemoImageSrc,
+  updateRecord,
+  uploadMemoImage,
+  type WriteResult,
+} from '../api/client.ts'
 import { memoForEditing, memoFromEditor, sanitizePaste, type MemoImages } from './richText.ts'
 import { mayKeepEditing, outcomeMessage } from './writeOutcome.ts'
 import './MemoEditor.css'
@@ -52,6 +58,11 @@ export function MemoEditor({ project, collection, recordId, field, label, raw, i
   const [current, setCurrent] = useState(initial)
   const [saving, setSaving] = useState(false)
   const [result, setResult] = useState<WriteResult | null>(null)
+  const [imageNote, setImageNote] = useState<string | null>(null)
+  const [uploading, setUploading] = useState(false)
+  const picker = useRef<HTMLInputElement>(null)
+  /** Where the caret was when "Insert image" was pressed: the file dialog takes focus, and the selection with it. */
+  const caret = useRef<Range | null>(null)
 
   useEffect(() => {
     // ⚠️ The editor's one HTML sink. `seed` is memoForEditing's output and nothing else; a second innerHTML
@@ -74,6 +85,48 @@ export function MemoEditor({ project, collection, recordId, field, label, raw, i
     // contentEditable; the output is re-sanitised on save regardless of what it produces.
     document.execCommand(command)
     sync()
+  }
+
+  function rememberCaret() {
+    const sel = window.getSelection()
+    caret.current =
+      sel && sel.rangeCount > 0 && box.current?.contains(sel.anchorNode) ? sel.getRangeAt(0).cloneRange() : null
+  }
+
+  /**
+   * Files the image, then puts it into the memo where the caret was. The element is built here, never parsed
+   * from text: its `src` is our own image route (to show it now) and its `data-alm-src` the absolute ALM
+   * address the BFF built (to save) - exactly the pair {@link memoForEditing} produces for an existing image.
+   */
+  async function insertImage(file: File) {
+    setUploading(true)
+    setImageNote(null)
+    try {
+      const r = await uploadMemoImage(project, collection, recordId, file)
+      const id = r.kind === 'committed' ? r.id : r.kind === 'unknown' && r.verified ? r.id : null
+      if (!id) {
+        setImageNote(outcomeMessage(r).body)
+        return
+      }
+      const where = await fetchMemoImageSrc(project, collection, recordId, id)
+      const img = document.createElement('img')
+      img.setAttribute('src', attachmentImageUrl(project, collection, recordId, id))
+      img.setAttribute('data-alm-src', where.src)
+      img.setAttribute('alt', where.name)
+      box.current?.focus()
+      const sel = window.getSelection()
+      if (sel && caret.current) {
+        sel.removeAllRanges()
+        sel.addRange(caret.current)
+      }
+      document.execCommand('insertHTML', false, img.outerHTML)
+      sync()
+      setImageNote(`Filed on the record as "${where.name}" - it stays there even if this edit is cancelled.`)
+    } catch (error) {
+      setImageNote(error instanceof Error ? error.message : 'The image could not be added.')
+    } finally {
+      setUploading(false)
+    }
   }
 
   async function save() {
@@ -133,6 +186,31 @@ export function MemoEditor({ project, collection, recordId, field, label, raw, i
       )}
 
       <div className="memo-editor-toolbar" role="toolbar" aria-label={`Format ${label}`}>
+        <button
+          type="button"
+          className="memo-editor-tool tool-image"
+          aria-label="Insert image"
+          title="Insert image (PNG, JPEG or GIF) - filed on the record as an attachment"
+          disabled={locked || saving || uploading}
+          onMouseDown={(e) => {
+            e.preventDefault()
+            rememberCaret()
+            picker.current?.click()
+          }}
+        >
+          {uploading ? '…' : 'Img'}
+        </button>
+        <input
+          ref={picker}
+          type="file"
+          accept="image/png,image/jpeg,image/gif"
+          hidden
+          onChange={(e) => {
+            const file = e.target.files?.[0]
+            e.target.value = ''
+            if (file) void insertImage(file)
+          }}
+        />
         {COMMANDS.map((c) => (
           <button
             type="button"
@@ -170,6 +248,12 @@ export function MemoEditor({ project, collection, recordId, field, label, raw, i
         }}
         onDrop={(e) => e.preventDefault()}
       />
+
+      {imageNote && (
+        <p className="detail-note" role="status">
+          {imageNote}
+        </p>
+      )}
 
       <p className="detail-note">
         Saved as ALM stores it, a whole HTML document. Images keep where they live; ones Alt-ALM cannot show are

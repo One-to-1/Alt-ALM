@@ -1137,6 +1137,36 @@ export function uploadAttachment(
 }
 
 /**
+ * Files an image for a memo to embed (P5): uploaded as rich content (`ref-subtype=1`), and refused unless its
+ * bytes are a PNG, JPEG or GIF. A committed result's `id` is the attachment's; {@link fetchMemoImageSrc} turns
+ * it into the address the memo stores. ⚠️ The image is filed on the record at once, whether or not the memo
+ * that would show it is ever saved.
+ */
+export function uploadMemoImage(project: string, collection: string, id: string, file: File): Promise<WriteResult> {
+  const form = new FormData()
+  form.append('file', file, file.name)
+  return apiWrite(
+    `/api/records/${encodeURIComponent(collection)}/${encodeURIComponent(id)}/memo-images` + projectQuery(project),
+    'POST',
+    form,
+  )
+}
+
+/** The name ALM stored an attachment under, and the absolute ALM address a memo embeds it by (probe 37). */
+export function fetchMemoImageSrc(
+  project: string,
+  collection: string,
+  id: string,
+  attachmentId: string,
+): Promise<{ name: string; src: string }> {
+  return apiGet(
+    `/api/attachments/${encodeURIComponent(collection)}/${encodeURIComponent(id)}` +
+      `/${encodeURIComponent(attachmentId)}/memo-src` +
+      projectQuery(project),
+  )
+}
+
+/**
  * Removes one attachment from a record, by the attachment's own id.
  *
  * Not {@link deleteRecord}: an attachment is a sub-resource of the record it is filed against, so its

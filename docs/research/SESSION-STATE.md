@@ -219,7 +219,16 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   unknown outcome offers only a reload. Typed `<<<user>>>` is stored `&lt;&lt;&lt;user&gt;&gt;&gt;` - exactly the
   token form ALM needs (Route B authoring comes for free). Live on sandbox requirement 217: bold + token saved, the
   memo's image kept its absolute ALM REST src, read view renders it. 1397 BFF + 289 SPA.
-  Next in P5: embedded-image authoring (upload + insert), generator rich-text strategy. Runs (S2: a
+  ✅ **P5 memo images (PR #20, live-verified 2026-12-02)**: the editor's "Img" button files a PNG/JPEG/GIF on the
+  record as rich content (`POST /api/records/{c}/{id}/memo-images` -> `AlmWriteClient.upload(..., richContent)`, which
+  adds the `ref-subtype=1` part before the file part; non-raster bytes refused before any write), then
+  `GET /api/attachments/{c}/{id}/{att}/memo-src` returns ALM's stored name and the absolute REST address the memo
+  embeds (built by the BFF - only it knows the ALM base URL; percent-encoded last segment, probe 37). The image is
+  inserted with our route as `src` and the ALM address on `data-alm-src`, exactly like an existing image, so the
+  save writes the ALM address. ⚠️ The attachment is filed at once, even if the edit is cancelled - the editor says
+  so. Whether ALM STORED `ref-subtype=1` is not read back (the list DTO drops it) - UNVERIFIED, the 201 is. Live on
+  requirement 217: 360x120 PNG uploaded, saved, stored as the absolute ALM URL, rendered by the read view.
+  1399 BFF + 290 SPA. Next in P5: the generator's rich-text strategy. Runs (S2: a
   `Not Completed` PUT per instance via RunService, then a verdict on the run) not started. 1386 BFF + 272 SPA.
   ✅ **#61 RESOLVED (2026-12-02, PR #13)**: the test-set -> cycle field is `assign-rcyc` ("Target Cycle"), a writable
   REFERENCE whose choices resolve to `release-cycles`; `PUT test-sets/501 {assign-rcyc: 1018}` committed and read

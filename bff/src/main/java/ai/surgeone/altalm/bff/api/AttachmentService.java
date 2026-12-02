@@ -56,12 +56,17 @@ public class AttachmentService {
      */
     public WriteDto.WriteResponse upload(AlmProjectRef project, String collection, String id,
                                          String requestedName, byte[] content) {
+        return upload(project, collection, id, requestedName, content, false);
+    }
+
+    private WriteDto.WriteResponse upload(AlmProjectRef project, String collection, String id,
+                                          String requestedName, byte[] content, boolean richContent) {
         policy.checkWrite(project);
         requireModule(collection);
         String name = cleanName(requestedName);
 
         Set<String> before = idsOf(reads.list(project, collection, id));
-        AlmWriteClient.UploadResult upload = writes.upload(project, collection, id, name, content);
+        AlmWriteClient.UploadResult upload = writes.upload(project, collection, id, name, content, richContent);
         AlmWriteResult result = upload.result();
 
         if (result.needsVerification()) {
@@ -70,6 +75,21 @@ public class AttachmentService {
         }
         return WriteDto.WriteResponse.of(result,
                 detailFor(result, requestedName, name, upload.storedName()));
+    }
+
+    /**
+     * Files an image a memo will embed (P5): an ordinary upload, verified the same way, but as rich content
+     * ({@code ref-subtype=1}) and only for a file whose bytes really are PNG, JPEG or GIF - the formats the
+     * read path's image route will serve inline. Anything else would be filed and then never display.
+     */
+    public WriteDto.WriteResponse uploadMemoImage(AlmProjectRef project, String collection, String id,
+                                                  String requestedName, byte[] content) {
+        if (!(AttachmentController.looksLike("image/png", content)
+                || AttachmentController.looksLike("image/jpeg", content)
+                || AttachmentController.looksLike("image/gif", content))) {
+            throw new IllegalArgumentException("only a PNG, JPEG or GIF image can be embedded in a memo");
+        }
+        return upload(project, collection, id, requestedName, content, true);
     }
 
     /** Removes one attachment, by id. A removed attachment is one that is no longer listed. */
