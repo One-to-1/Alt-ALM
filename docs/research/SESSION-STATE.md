@@ -267,8 +267,14 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   ✅ **Version control (#177, PR #28, probe 55)**: check-out / check-in / undo-check-out, user-chosen; verified live by
   one user-approved full cycle on a VC project (content unchanged, versions 3 -> 4). ⚠️ The documented JSON wrapper
   is a 500 - bodies are FLAT. Edit (and memo edit) is offered on a VC record only while it is checked out.
-  1418 BFF + 298 SPA. Open: OTA sidecar language (recommended .NET Framework 4.8 x86 - built into the server);
-  favorites need one stock-client favorite on the sandbox. Runs (S2: a
+  1418 BFF + 298 SPA.
+  ✅ **ALM favorites, read + apply (#117/#160, PR #29)**: one enrolled project has 12 (none elsewhere). `GET favorites`
+  answers `{"Favorites":[...]}` (its own envelope); `Filter` = `{Where:{Field:[{Name,Value}]}, Sort:{Field:[{Name,
+  Direction,Order}]}, Entity}`, `Layout` = `{columns:[{Name,Width,Entity}]}` - every name logical, every value a plain
+  filter expression (shape read only, values never printed). `GET /api/favorites/{c}` lists the PUBLIC ones for the
+  grid's entity; an "ALM favorites" picker applies one as the grid's filters/sort/columns (unknown fields dropped).
+  Writing favorites not built. Live: 9 requirement + 3 defect favorites through the BFF. 1420 BFF + 300 SPA.
+  Open: OTA sidecar - .NET recommended, awaiting go-ahead. Runs (S2: a
   `Not Completed` PUT per instance via RunService, then a verdict on the run) not started. 1386 BFF + 272 SPA.
   ✅ **#61 RESOLVED (2026-12-02, PR #13)**: the test-set -> cycle field is `assign-rcyc` ("Target Cycle"), a writable
   REFERENCE whose choices resolve to `release-cycles`; `PUT test-sets/501 {assign-rcyc: 1018}` committed and read

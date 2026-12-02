@@ -669,6 +669,21 @@ export interface History {
 }
 
 /** A record's change history — the History tab's Audit Log. */
+/** One of ALM's own public favorites (saved grid views) for a module - P6, #117/#160. Read-only. */
+export interface AlmFavorite {
+  id: string
+  name: string
+  filters: Record<string, string>
+  sort: string
+  desc: boolean
+  columns: string[]
+}
+
+export function fetchFavorites(project: string, collection: string): Promise<AlmFavorite[]> {
+  const params = new URLSearchParams({ project })
+  return apiGet<AlmFavorite[]>(`/api/favorites/${encodeURIComponent(collection)}?${params.toString()}`)
+}
+
 /** P6 #177: the three version-control operations ALM's REST reference documents. */
 export type VcOperation = 'check-out' | 'check-in' | 'undo-check-out'
 

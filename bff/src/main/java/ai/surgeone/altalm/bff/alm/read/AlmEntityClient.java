@@ -201,6 +201,19 @@ public final class AlmEntityClient {
         return retry.call(() -> AlmEntityParser.parsePage(getBody(url)));
     }
 
+    /**
+     * The project's favorites as ALM returns them (P6, #117/#160): {@code {"Favorites":[{id, name, is-public,
+     * Filter:{Where:{Field:[{Name,Value}]}, Sort:{Field:[{Name,Direction,Order}]}, Entity, ..}, Layout:{columns:
+     * [{Name,Width,Entity}]}}]}} - its own envelope, not {@code entities}, so returned raw for the caller to parse
+     * (read 2026-12-02 on an enrolled project: every field name logical, every value a plain filter expression).
+     */
+    public String favoritesJson(AlmProjectRef project) {
+        policy.checkMethod("GET", project);
+        String url = project.restBase(credentials.baseUrl())
+                + "/favorites?page-size=2000&fields=id,name,is-public,filter,layout";
+        return retry.call(() -> getBody(url));
+    }
+
     /** A {@link AlmTreeRoots} bound to one project. */
     public AlmTreeRoots treeRoots(AlmProjectRef project) {
         return new AlmTreeRoots((collection, parentId) -> childrenOf(project, collection, parentId));
