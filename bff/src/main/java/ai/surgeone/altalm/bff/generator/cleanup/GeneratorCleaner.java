@@ -107,7 +107,7 @@ public class GeneratorCleaner {
                     "trace"),
             GenEntity.DEFECT_LINK, new LinkEnds("first-endpoint-id", GenEntity.DEFECT, "second-endpoint-id", null,
                     "second-endpoint-type", Map.of("defect", GenEntity.DEFECT, "requirement", GenEntity.REQUIREMENT,
-                    "test", GenEntity.TEST), "defect-link"),
+                    "test", GenEntity.TEST, "run", GenEntity.RUN), "defect-link"),
             GenEntity.STEP_PARAMETER, new LinkEnds("parent-id", GenEntity.TEST_PARAMETER, "used-by-owner-id", null,
                     "used-by-owner-type", Map.of("design-step", GenEntity.DESIGN_STEP, "test", GenEntity.TEST),
                     "step-parameter"),

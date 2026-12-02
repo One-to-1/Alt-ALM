@@ -255,7 +255,12 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   controlled (versions -> 500); PROJECT-1/PROJECT-2 are, verified read-only through the BFF and the SPA. Check-out/in
   not built (untestable). ⚠️ **OPEN, needs the user**: Edit is offered on the two VC projects' records, and REST
   update of a checked-in record is untested - options: leave as is, warn on VC records, or refuse edits there.
-  1410 BFF + 294 SPA. Runs (S2: a
+  1410 BFF + 294 SPA.
+  ✅ **Generator: failed runs get a defect (PR #25, live 2026-12-02)**: with `defectLinkDensity > 0`, every FAILED run
+  is linked to one generated defect (DLRUN-* key series, own RNG stream; probe 54's shape, derived from the defect's
+  tab strip). The defect->run shape is loaded quietly and kept OUT of the context fingerprint (signed through the
+  link nodes), so every earlier run still resumes. Cleanup recognises `run` as a defect link's far end. Live: seed
+  6102, 21/21, DLRUN-001 linked a generated defect to the one Failed run. 1413 BFF + 294 SPA. Runs (S2: a
   `Not Completed` PUT per instance via RunService, then a verdict on the run) not started. 1386 BFF + 272 SPA.
   ✅ **#61 RESOLVED (2026-12-02, PR #13)**: the test-set -> cycle field is `assign-rcyc` ("Target Cycle"), a writable
   REFERENCE whose choices resolve to `release-cycles`; `PUT test-sets/501 {assign-rcyc: 1018}` committed and read

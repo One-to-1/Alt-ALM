@@ -476,8 +476,9 @@ class GeneratorCleanerTest {
         put("requirements", "50", "name", "Real requirement", "parent-id", "0");
         put("defect-links", "97", "first-endpoint-id", "93", "second-endpoint-id", "50",
                 "second-endpoint-type", "requirement");
+        // A test set: a type the generator never links a defect to (a run became one in P6).
         put("defect-links", "98", "first-endpoint-id", "94", "second-endpoint-id", "20",
-                "second-endpoint-type", "run");
+                "second-endpoint-type", "test-set");
 
         CleanupPreview preview = cleaner.previewSweep(SANDBOX, RUN);
 
