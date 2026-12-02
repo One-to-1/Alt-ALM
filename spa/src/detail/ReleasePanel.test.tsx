@@ -27,6 +27,11 @@ function serve() {
           writable: true,
           page: {},
         }
+      else if (url.startsWith('/api/groups/test-sets/assign-rcyc'))
+        json = [
+          { value: '7', label: 'Sprint 1', size: 3, expression: '', drill: '7', children: [] },
+          { value: '', label: '(none)', size: 2, expression: '', drill: '""', children: [] },
+        ]
       else if (method === 'POST') {
         json = { outcome: 'COMMITTED', id: '8' }
         status = 201
@@ -64,6 +69,8 @@ describe('ReleasePanel', () => {
     await screen.findByText('Sprint 1')
     expect(screen.getByText(/2 milestones/)).toBeTruthy()
     expect(calls[0].url).toContain('filter=parent-id%3A1019')
+    // test sets targeting each cycle: one group-by on assign-rcyc (#61)
+    expect(await screen.findByText('3')).toBeTruthy()
   })
 
   it('a date outside the window disables Add and says why; nothing is sent', async () => {
