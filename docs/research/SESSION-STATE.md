@@ -165,7 +165,16 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   `hp.qc.test-instance.external-test`, `LEANFT-TEST` -> `custom.…`; no match = 400). SPA `TestSetPanel` = test set's
   "Execution Grid" tab (instances, open one, Add tests search; tests already in the set are not re-addable - duplicate
   instance over REST UNVERIFIED). Live: set 501 + test 43 -> instance 13 MANUAL. 1376 BFF + 262 SPA.
-  **Next in P3:** releases/cycles/milestones module (rail says "not yet"), test-set -> cycle assignment (#61).
+  **S3 Releases (PR #12)**: Releases is a module (rail READABLE; tree = `release-folders`, root discovered = 1).
+  `detail/ReleasePanel` = a release's "Release Plan" tab: its cycles (`release-cycles` by `parent-id`), and adding a
+  cycle or milestone (`name`, `parent-id` = release, `start-date`, `end-date`) with the window checked first by
+  `releaseDates.releaseWindowProblem` - INCLUSIVE bounds as ALM (probe 43); start <= end is our own rule (ALM's
+  inverted-range behaviour UNVERIFIED). Milestones have no read surface - count only. Live on release 1019: cycle
+  ALTALM-P3-20261202-CYC + milestone ALTALM-P3-20261202-MS (count 2 -> 3). 1376 BFF + 268 SPA.
+  ⚠️ Vite's watcher can miss edits on this OneDrive folder - if the browser serves stale source, restart `npm run dev`.
+  **P3 exit criteria**: manual run flow done; release/cycle/milestone create with pre-validation done (edit/delete via
+  the generic record routes). **Left in P3:** test-set -> cycle assignment (#61, deferred probe), Master Plan
+  timeline (#144).
   Live generator tests: `./mvnw test -Pcontract -Dtest=GeneratorRunContractTest
   -Daltalm.generator.manifestDir=<dir off OneDrive>`, BFF stopped.
   **User decisions (2026-11-30), binding for S5+:** (1) execute is **ON** on the office server — dev/test

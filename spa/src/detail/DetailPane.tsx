@@ -25,6 +25,7 @@ import { HistoryPanel } from './HistoryPanel.tsx'
 import { RiskPanel } from './RiskPanel.tsx'
 import { RunPanel } from './RunPanel.tsx'
 import { TestSetPanel } from './TestSetPanel.tsx'
+import { ReleasePanel } from './ReleasePanel.tsx'
 import { RecordEditor } from './RecordEditor.tsx'
 import { CommentBox } from './CommentBox.tsx'
 import { DeleteRecord } from './DeleteRecord.tsx'
@@ -124,6 +125,9 @@ const RUN_TAB = 'run'
 
 /** P3: a test set's instances, and adding tests to it. */
 const EXEC_TAB = 'exec'
+
+/** P3: a release's cycles, and adding a cycle or milestone inside its window. */
+const PLAN_TAB = 'plan'
 
 /**
  * Related-entity tab ids are namespaced.
@@ -467,6 +471,7 @@ export function DetailPane({
     (tab === RISK_TAB && (parts?.risk.length ?? 0) > 0) ||
     (tab === RUN_TAB && (collection === 'test-instances' || collection === 'runs')) ||
     (tab === EXEC_TAB && collection === 'test-sets') ||
+    (tab === PLAN_TAB && collection === 'releases') ||
     (parts?.memos.some((c) => c.name === tab) ?? false) ||
     related.some((t) => tabKeyOf(t) === tab)
   useEffect(() => {
@@ -542,6 +547,7 @@ export function DetailPane({
       ? [{ id: RUN_TAB, label: collection === 'runs' ? 'Run Steps' : 'Run', icon: <Play /> }]
       : []),
     ...(collection === 'test-sets' ? [{ id: EXEC_TAB, label: 'Execution Grid', icon: <Play /> }] : []),
+    ...(collection === 'releases' ? [{ id: PLAN_TAB, label: 'Release Plan', icon: <Clock /> }] : []),
     ...related.map((rel) => ({
       id: tabKeyOf(rel),
       label: rel.label,
@@ -715,6 +721,17 @@ export function DetailPane({
             entityId={entityId}
             writable={data.writable}
             onNavigate={onNavigate}
+            onChanged={() => setReloadToken((n) => n + 1)}
+          />
+        )}
+
+        {tab === PLAN_TAB && entityId && collection === 'releases' && (
+          <ReleasePanel
+            key={entityId}
+            project={project}
+            entityId={entityId}
+            values={row.values}
+            writable={data.writable}
             onChanged={() => setReloadToken((n) => n + 1)}
           />
         )}

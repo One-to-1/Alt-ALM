@@ -58,9 +58,7 @@ public class ModuleService {
                                         + "ReportProjectTemplates, with no REST surface"))),
 
                 new ModuleDto.Group("Management", List.of(
-                        item("releases", "Releases", "releases", ModuleDto.Reach.BUILDABLE,
-                                "The read path exists and is verified — release-folders root id 1, "
-                                        + "probe 15 — it simply has no screen yet"),
+                        item("releases", "Releases", "releases", ModuleDto.Reach.READABLE, ""),
                         item("libraries", "Libraries", "", ModuleDto.Reach.NO_API,
                                 "Libraries and baselines are absent from REST entirely: every "
                                         + "documented path 404s, and a 1,111-operation inventory of "
