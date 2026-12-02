@@ -2992,3 +2992,32 @@ parameters, each `ref-count 2` (one per step); every token stored encoded; `<b>/
 descriptions kept `<ol>` and `<table>` (ALM inserted the `<tbody>`, as spec §6 predicts). P5's exit criterion
 "generator rich text survives the sanitiser without token mangling" is met on this deployment.
 
+## Probe 54 - defects link to test instances, runs and run steps; and a run's links ROLL UP (P6, 2026-12-02)
+
+`scripts/probe/probe-defect-run-links.py`, sandbox (instance 22, run 37, run-step 1114, defect 24; kept). Probe 38
+verified five far-end types and left `test-instance`, `run`, `run-step` UNVERIFIED for want of runs.
+
+- **H1-H3 hold**: `POST defect-links` with `second-endpoint-type` `test-instance` / `run` / `run-step` -> **201**
+  each, and each reads back with that type and id. Same three-field body as the verified five (api-ref 6.5).
+- **H5 - a duplicate is refused like the others**: 500 `These entities are already linked.`; from the defect's side
+  there are still exactly 3 links (nothing committed - `AlmKnownRefusals`' existing rule fits).
+- ⚠️ **The far-end query ROLLS UP the execution hierarchy.** `{second-endpoint-id[X];second-endpoint-type[T]}`:
+
+  | asked for | returns |
+  |---|---|
+  | test-instance 22 | its own link **and** the links on its run 37 and that run's step 1114 |
+  | run 37 | its own link **and** the link on its step 1114 |
+  | run-step 1114 | only its own |
+  | test 21 | only its own (no roll-up) |
+  | run 1114 / run-step 37 / requirement 21 | nothing (the type does constrain, with an id) |
+
+  Each returned row still says where it really is (`second-endpoint-type`). This is stock ALM's "linked defects
+  include the runs' and steps'" view.
+- ⚠️ **A type filter ALONE is ignored**: `{second-endpoint-type[X]}` returns every defect-link in the project for
+  every X tried (run, run-step, test, test-instance, defect, requirement); quoted values are 500. And
+  `{second-endpoint-id[37]}` with no type is **500**. Always send id AND type - which is what `TabService` does.
+
+**Consequence (PR #23)**: the Linked Defects tabs runs and test instances already had (metadata-derived) can now be
+trusted to link. A rolled-up row is shown but NOT unlinkable from the parent - it reads "on its run-step" instead
+of an Unlink button - because removing it would unlink the step while the user believes they are unlinking the run.
+

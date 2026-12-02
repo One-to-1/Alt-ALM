@@ -19,6 +19,7 @@ import { renderCell } from '../grid/renderers.tsx'
 import { LinkPicker } from './LinkPicker.tsx'
 import { ParameterAdder } from './ParameterAdder.tsx'
 import './RelatedRows.css'
+import { linkedBelow } from './linkedBelow.ts'
 
 interface Props {
   project: string
@@ -667,7 +668,14 @@ function LinkTable({
                               action — but a single click in a dense table is too easy to hit by
                               accident, and the row that vanishes is not obviously recoverable to
                               someone who did not mean to press it. */}
-                          {confirming === row.id ? (
+                          {linkedBelow(table.grid.collection, owner.collection, row) ? (
+                            <span
+                              className="related-indirect"
+                              title="ALM lists this link here because it is on a record below this one. Unlink it there."
+                            >
+                              on its {linkedBelow(table.grid.collection, owner.collection, row)}
+                            </span>
+                          ) : confirming === row.id ? (
                             <button
                               type="button"
                               className="related-unlink related-unlink-confirm"
