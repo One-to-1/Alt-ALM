@@ -2375,7 +2375,7 @@ proves the happy path and nothing about the path this deployment actually takes.
     obvious comment UI deletes the record's whole comment history. The banner format itself stays
     UNVERIFIED (needs one stock-client comment to read).**; audit
     coverage isolation (plain-field PUT vs memo PUT); versions check-in/check-out write probe;
-    `IMAGE_COMPRESSION_LEVEL` round-trip.
+    ~~`IMAGE_COMPRESSION_LEVEL` round-trip~~ **DONE (probe 52): REST uploads are stored byte-identical.**
 11. **NEW (probe 15), blocked on the record generator**: is an over-cap `page-size` silently clamped
     to 2,000? Untestable while the sandbox's largest collection holds 2 rows. See Q45.
 12. ~~What does a collection read return for an entity whose `EntityStatus` is not `"Success"`?~~
@@ -2947,4 +2947,24 @@ runs from anyone's and does not check them - the same known gap as the other cas
 **S2 live run, same session**: 1 test folder, 3 tests with one design step each, 1 set folder, 1 set, 3
 instances, `runsPerInstance` 1 - FINISHED 15/15; each instance has **exactly one** run, its status is the
 planned verdict, and the instance reads the same status (it follows its run). Records kept.
+
+## Probe 52 - an uploaded image is NOT re-encoded (P5 phase-start, `IMAGE_COMPRESSION_LEVEL`, 2026-12-02)
+
+`scripts/probe/probe-image-roundtrip.py`, sandbox, one `ALTALM-PROBE-*` requirement (522, kept). ALM 25.1 added
+an `IMAGE_COMPRESSION_LEVEL` site parameter; if it applied to uploads, a memo image would come back as different
+bytes and the P5 generator could not byte-compare. Probe 35 had only a 1x1 PNG, which no compressor would touch.
+Images generated with Pillow (a noisy 900x700 gradient - photographic enough that any re-encode changes bytes);
+judged on sha256 of the `Accept: application/octet-stream` by-id download (probes 35/36).
+
+| case | sent | ALM `file-size` | downloaded | byte-identical |
+|---|---|---|---|---|
+| H1 JPEG q95, `ref-subtype=1` (memo image) | 585,506 B | 585,506 | 585,506 B | ✅ |
+| H2 PNG, `ref-subtype=1` | 1,778,067 B | 1,778,067 | 1,778,067 B | ✅ |
+| H3 the same JPEG, `ref-subtype=0` (control) | 585,506 B | 585,506 | 585,506 B | ✅ |
+
+**Reading**: on this deployment REST uploads are stored and served verbatim, memo image or not. Whether
+`IMAGE_COMPRESSION_LEVEL` acts in the stock client's paste path (client-side, before upload) is UNVERIFIED and
+does not matter to Alt-ALM, which never goes through it. The setting's value on this site is unknown - a site
+with it set differently could behave differently, so the generator's byte-comparison test stays a live check,
+not an assumption. Closes open item #10's `IMAGE_COMPRESSION_LEVEL` round-trip.
 
