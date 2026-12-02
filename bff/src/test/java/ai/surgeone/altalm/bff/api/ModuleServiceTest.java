@@ -68,8 +68,10 @@ class ModuleServiceTest {
     @Test
     @DisplayName("⚠️ 'not built yet' and 'no API reaches this' stay different answers")
     void unbuiltAndUnreachableAreDistinct() {
-        // Releases is a screen nobody has written; the read path is verified and waiting.
-        assertThat(item("releases").reach()).isEqualTo(ModuleDto.Reach.BUILDABLE);
+        // Business Models is a screen nobody has written; its folder read path is verified and waiting.
+        // (Releases was the example here until P3 gave it a screen, 2026-12-02.)
+        assertThat(item("business-models").reach()).isEqualTo(ModuleDto.Reach.BUILDABLE);
+        assertThat(item("releases").reach()).isEqualTo(ModuleDto.Reach.READABLE);
 
         // Libraries is not waiting for anyone. Every documented path 404s. Rendering these two the
         // same way would promise a feature that cannot be delivered over the documented API — the

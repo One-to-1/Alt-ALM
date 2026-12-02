@@ -42,6 +42,7 @@ const COLLECTIONS = [
   'test-instances',
   'runs',
   'defects',
+  'releases',
 ] as const
 type Collection = (typeof COLLECTIONS)[number]
 
@@ -64,6 +65,7 @@ const MODULES = [
   'test-sets',
   'runs',
   'defects',
+  'releases',
 ] as const satisfies readonly Collection[]
 
 /**
@@ -101,6 +103,7 @@ const COLLECTION_LABELS: Record<Collection, string> = {
   'test-instances': 'Test Instances',
   runs: 'Runs',
   defects: 'Defects',
+  releases: 'Releases',
 }
 
 /** Which tree collection navigates each module. Absent = that module has no tree. */
@@ -108,6 +111,8 @@ const TREE_FOR: Partial<Record<Collection, string>> = {
   requirements: 'requirements',
   tests: 'test-folders',
   'test-sets': 'test-set-folders',
+  // P3: the release tree's root is discovered like every other (probe 15 found id 1 "Releases"), never assumed.
+  releases: 'release-folders',
 }
 
 const DENSITIES = ['comfortable', 'compact', 'condensed'] as const
