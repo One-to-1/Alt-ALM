@@ -44,18 +44,21 @@ public class GridController {
     private final TabService tabs;
     private final HistoryService history;
     private final VersionService versions;
+    private final FavoritesService favorites;
     private final ModuleService modules;
     private final AlmAccessPolicy policy;
     private final AlmCredentials credentials;
 
     public GridController(GridService grids, TreeService trees, TabService tabs,
-                          HistoryService history, VersionService versions, ModuleService modules,
+                          HistoryService history, VersionService versions, FavoritesService favorites,
+                          ModuleService modules,
                           AlmAccessPolicy policy, AlmCredentials credentials) {
         this.grids = grids;
         this.trees = trees;
         this.tabs = tabs;
         this.history = history;
         this.versions = versions;
+        this.favorites = favorites;
         this.modules = modules;
         this.policy = policy;
         this.credentials = credentials;
@@ -203,6 +206,13 @@ public class GridController {
                                       @PathVariable String id,
                                       @RequestParam(required = false) String project) {
         return history.history(resolve(project), collection, id);
+    }
+
+    /** ALM's public favorites for one module, as grid views (P6, #117/#160). Read-only. */
+    @GetMapping("/favorites/{collection}")
+    public List<FavoritesService.Favorite> favorites(@PathVariable String collection,
+                                                     @RequestParam(required = false) String project) {
+        return favorites.favorites(resolve(project), collection);
     }
 
     /**

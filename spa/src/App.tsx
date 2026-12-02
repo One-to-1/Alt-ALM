@@ -3,6 +3,7 @@ import type { GridColumn, Project, TreeNode, TreeRow, LinkTarget } from './api/c
 import { ApiError, fetchProjects, fetchTreePath } from './api/client.ts'
 import { DataGrid } from './grid/DataGrid.tsx'
 import { ColumnPicker } from './grid/ColumnPicker.tsx'
+import { AlmFavorites } from './grid/AlmFavorites.tsx'
 import { FilterPanel } from './grid/FilterPanel.tsx'
 import type { GridView as SavedView } from './grid/viewState.ts'
 import { readView, writeView } from './grid/viewState.ts'
@@ -951,6 +952,15 @@ function App() {
                     )}
                   </span>
                   <div className="grid-toolbar-right">
+                    <AlmFavorites
+                      project={selectedProjectKey}
+                      collection={collection}
+                      columns={available}
+                      onApply={(view, cols) => {
+                        changeGridView(view)
+                        if (cols) changeColumns(cols)
+                      }}
+                    />
                     <FilterPanel
                       project={selectedProjectKey}
                       collection={collection}
