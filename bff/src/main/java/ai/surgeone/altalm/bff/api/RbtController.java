@@ -24,19 +24,26 @@ public class RbtController {
         this.credentials = credentials;
     }
 
+    /** Requirement type id → {@code analysis} / {@code assessment} / {@code none}. Metadata only. */
+    @GetMapping("/requirement-kinds")
+    public java.util.Map<String, String> kinds(@RequestParam(required = false) String project) {
+        return rbt.kinds(resolve(project));
+    }
+
     /** "Analyze" without applying: what each assessment requirement under this one would get. Writes nothing. */
     @GetMapping("/requirements/{id}/analysis")
     public RbtService.Preview analysis(@PathVariable String id, @RequestParam(required = false) String project) {
-        AlmProjectRef ref;
+        return rbt.preview(resolve(project), id);
+    }
+
+    private AlmProjectRef resolve(String project) {
         if (project == null || project.isBlank()) {
-            ref = AlmProjectRef.sandboxOf(credentials);
-        } else {
-            int slash = project.indexOf('/');
-            if (slash <= 0 || slash == project.length() - 1) {
-                throw new IllegalArgumentException("project must be 'DOMAIN/PROJECT'");
-            }
-            ref = new AlmProjectRef(project.substring(0, slash), project.substring(slash + 1));
+            return AlmProjectRef.sandboxOf(credentials);
         }
-        return rbt.preview(ref, id);
+        int slash = project.indexOf('/');
+        if (slash <= 0 || slash == project.length() - 1) {
+            throw new IllegalArgumentException("project must be 'DOMAIN/PROJECT'");
+        }
+        return new AlmProjectRef(project.substring(0, slash), project.substring(slash + 1));
     }
 }

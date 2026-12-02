@@ -21,6 +21,7 @@ import { renderCell } from '../grid/renderers.tsx'
 import { memoToPlainText, sanitizeMemo, type MemoImages } from './richText.ts'
 import { RelatedRows } from './RelatedRows.tsx'
 import { HistoryPanel } from './HistoryPanel.tsx'
+import { RiskPanel } from './RiskPanel.tsx'
 import { RecordEditor } from './RecordEditor.tsx'
 import { CommentBox } from './CommentBox.tsx'
 import { DeleteRecord } from './DeleteRecord.tsx'
@@ -671,7 +672,20 @@ export function DetailPane({
           </>
         )}
 
-        {tab === RISK_TAB && <FieldTable columns={risk} row={row} showEmpty />}
+        {tab === RISK_TAB &&
+          (collection === 'requirements' && entityId ? (
+            <RiskPanel
+              project={project}
+              entityId={entityId}
+              typeId={(row.values['type-id'] ?? [])[0] ?? null}
+              values={row.values}
+              writable={data.writable}
+              onChanged={() => setReloadToken((n) => n + 1)}
+              fallback={<FieldTable columns={risk} row={row} showEmpty />}
+            />
+          ) : (
+            <FieldTable columns={risk} row={row} showEmpty />
+          ))}
 
         {activeRelated && entityId && (
           <RelatedRows

@@ -77,6 +77,22 @@ public class RbtService {
     public record ApplyResult(Preview analysis, List<Applied> writes) {
     }
 
+    /**
+     * Each requirement type's part in risk analysis — {@code analysis}, {@code assessment} or {@code none} —
+     * keyed by type id. Metadata only, so the Risk panel knows what to show before anything is read.
+     */
+    public Map<String, String> kinds(AlmProjectRef project) {
+        Map<String, String> out = new LinkedHashMap<>();
+        for (AlmEntityType t : metadata.types(project, "requirement")) {
+            out.put(t.id(), switch (t.riskAnalysisType()) {
+                case AlmEntityType.RISK_ANALYSIS -> "analysis";
+                case AlmEntityType.RISK_ASSESSMENT -> "assessment";
+                default -> "none";
+            });
+        }
+        return out;
+    }
+
     public Preview preview(AlmProjectRef project, String requirementId) {
         return analyse(project, requirementId).preview();
     }

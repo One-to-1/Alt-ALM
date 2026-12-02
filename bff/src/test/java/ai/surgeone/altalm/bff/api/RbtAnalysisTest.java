@@ -229,6 +229,17 @@ class RbtAnalysisTest {
         }
 
         @Test
+        @DisplayName("each requirement type's kind, for the Risk panel: analysis / assessment / none")
+        void kinds() {
+            when(metadata.types(any(), eq("requirement"))).thenReturn(List.of(
+                    new AlmEntityType("0", "Undefined", Optional.empty(), "0"),
+                    new AlmEntityType("1", "Folder", Optional.empty(), "2"),
+                    new AlmEntityType("3", "Functional", Optional.empty(), "1")));
+            assertThat(service.kinds(project)).containsExactly(Map.entry("0", "none"),
+                    Map.entry("1", "analysis"), Map.entry("3", "assessment"));
+        }
+
+        @Test
         @DisplayName("with no exported policy, says so instead of using anyone's defaults")
         void noPolicy() {
             rig(List.of(req("10", "0", "1")));
