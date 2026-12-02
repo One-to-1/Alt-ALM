@@ -20,6 +20,7 @@ import {
 } from '../api/client.ts'
 import { renderCell } from '../grid/renderers.tsx'
 import { memoToPlainText, sanitizeMemo, type MemoImages } from './richText.ts'
+import { MemoEditor } from './MemoEditor.tsx'
 import { RelatedRows } from './RelatedRows.tsx'
 import { HistoryPanel } from './HistoryPanel.tsx'
 import { RiskPanel } from './RiskPanel.tsx'
@@ -197,6 +198,8 @@ export function DetailPane({
   const [historyStatus, setHistoryStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [historyError, setHistoryError] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
+  /** The memo field open in the memo editor (P5), or null. One at a time, and never the comment field. */
+  const [editingMemo, setEditingMemo] = useState<string | null>(null)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   /**
    * Which memo field is this entity's comment field, or null for "none, or not known yet".
@@ -300,6 +303,7 @@ export function DetailPane({
     // Arrowing to another record must not carry an open editor with it: the draft belongs to the
     // record it was typed against, and re-using it would save one record's values onto another.
     setEditing(false)
+    setEditingMemo(null)
     // Nor an open delete confirmation — a dialog naming one record while the pane has moved to
     // another is how the wrong row gets deleted by someone who read the dialog before it moved.
     setConfirmingDelete(false)
@@ -651,8 +655,33 @@ export function DetailPane({
             <FieldTable columns={ordered} row={row} />
           ))}
 
-        {activeMemo && (
+        {activeMemo && editingMemo === activeMemo.name && entityId && (
+          <MemoEditor
+            // Remount per record and field: a draft belongs to the document it was typed into.
+            key={`${collection}/${row.id}/${activeMemo.name}`}
+            project={project}
+            collection={collection}
+            recordId={entityId}
+            field={activeMemo.name}
+            label={activeMemo.label || activeMemo.name}
+            raw={row.values[activeMemo.name]?.[0] ?? ''}
+            images={memoImages}
+            onReload={() => setReloadToken((n) => n + 1)}
+            onClose={() => setEditingMemo(null)}
+          />
+        )}
+
+        {activeMemo && editingMemo !== activeMemo.name && (
           <>
+            {/* P5: a memo is edited as a whole document - except the comment field, whose only write is
+                an append (CommentBox), because a memo PUT replaces the field (probe 30). */}
+            {data.writable && activeMemo.writable && activeMemo.name !== commentField && entityId && (
+              <div className="detail-memo-edit">
+                <button type="button" onClick={() => setEditingMemo(activeMemo.name)}>
+                  Edit {(activeMemo.label || activeMemo.name).toLowerCase()}
+                </button>
+              </div>
+            )}
             <MemoBody
               // Remount per field so the plain-text toggle does not carry across tabs: it is a
               // decision about one document, not a preference about memos.
