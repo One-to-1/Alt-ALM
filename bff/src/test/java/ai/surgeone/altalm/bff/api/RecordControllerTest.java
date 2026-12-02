@@ -85,6 +85,9 @@ class RecordControllerTest {
     @MockitoBean
     private RunService runs;
 
+    @MockitoBean
+    private InstanceService instances;
+
     @Nested
     @DisplayName("manual runs")
     class Runs {
@@ -97,6 +100,17 @@ class RecordControllerTest {
             mvc.perform(post("/api/records/test-instances/11/runs"))
                     .andExpect(status().isCreated())
                     .andExpect(jsonPath("$.id").value("26"));
+        }
+
+        @Test
+        @DisplayName("adding a test to a set forwards the set and the test, 201 with the instance id")
+        void addInstance() throws Exception {
+            when(instances.add(any(), eq("501"), eq("44"))).thenReturn(committed("13"));
+
+            mvc.perform(post("/api/records/test-sets/501/instances")
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"testId\":\"44\"}"))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.id").value("13"));
         }
     }
 

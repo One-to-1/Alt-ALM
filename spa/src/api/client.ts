@@ -1223,6 +1223,15 @@ export function startRun(project: string, instanceId: string): Promise<WriteResu
   )
 }
 
+/** Adds one test to a test set as a new test instance; the BFF derives the instance type from the test's. */
+export function addTestToSet(project: string, testSetId: string, testId: string): Promise<WriteResult> {
+  return apiWrite(
+    `/api/records/test-sets/${encodeURIComponent(testSetId)}/instances${projectQuery(project)}`,
+    'POST',
+    { testId },
+  )
+}
+
 /** Creates one record. `fields` is logical field name → value; order is irrelevant. */
 export function createRecord(
   project: string,
