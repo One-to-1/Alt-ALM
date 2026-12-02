@@ -193,8 +193,9 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   review, now done: an instance of a generated test passes the plan's test subtype, so it costs no read. **Live run
   (probe 50):** 1 test folder, 2 tests, 1 set folder, 1 set, 2 instances - FINISHED 7/7, both instances read back in
   the set with the derived `hp.qc.test-instance.MANUAL`, status `No Run`; REPLAY cleanup preview lists all 7,
-  instances first. The live run caught the review fix's group-by 500ing every cleanup preview. Runs (S2: a
-  `Not Completed` PUT per instance via RunService, then a verdict on the run) not started. 1385 BFF + 272 SPA.
+  instances first. The live run caught the review fix's group-by 500ing every cleanup preview. Probe 50: ALM 500s
+  a group-by on any field its metadata marks non-`groupable`; `GridService.groups` now refuses those with a 400 (PR #16). Runs (S2: a
+  `Not Completed` PUT per instance via RunService, then a verdict on the run) not started. 1386 BFF + 272 SPA.
   ✅ **#61 RESOLVED (2026-12-02, PR #13)**: the test-set -> cycle field is `assign-rcyc` ("Target Cycle"), a writable
   REFERENCE whose choices resolve to `release-cycles`; `PUT test-sets/501 {assign-rcyc: 1018}` committed and read
   back, and `filter=assign-rcyc:1018` finds the set. The generic editor already offers it as a cycle picker; the

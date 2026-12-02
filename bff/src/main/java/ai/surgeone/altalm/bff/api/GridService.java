@@ -175,9 +175,14 @@ public class GridService {
         }
         List<FieldDescriptor> fields = metadata.fields(project, entityOf(collection));
         for (String level : levels) {
-            if (fields.stream().noneMatch(f -> f.name().equals(level))) {
+            FieldDescriptor f = fields.stream().filter(d -> d.name().equals(level)).findFirst()
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "unknown group-by field '" + level + "' for " + collection + " in this project"));
+            // Probe 50: ALM answers a group-by on a field its metadata marks non-Groupable with HTTP 500 (8 of 8
+            // fields checked, both ways) - refuse it here instead of retrying a 5xx into a 502.
+            if (!f.groupable()) {
                 throw new IllegalArgumentException(
-                        "unknown group-by field '" + level + "' for " + collection + " in this project");
+                        "'" + level + "' cannot be grouped on: this project's metadata marks it not groupable");
             }
         }
 
