@@ -140,12 +140,17 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   `/api/rbt/requirements/{id}/analysis`, POST `/api/records/requirements/{id}/rbt-analysis`. Live: 517-521 correct.
   ⚠️ OTA client 19.00 vs server 20.00 - export blocked until TDConnect 26.1 is installed; sandbox policy transcribed
   from probe 12 meanwhile. **Left: the SPA Risk panel.**
-  🟡 **RBT SPA Risk panel (2026-12-02, PR #6, NOT yet checked in Firefox)**: `spa/src/detail/RiskPanel.tsx` in the
+  ✅ **RBT SPA Risk panel (2026-12-02, PR #6, merged after a Firefox check: Analyze on 517, Apply "Saved on 3 of 3", 518 reads back 2-Partial / 10 h)**: `spa/src/detail/RiskPanel.tsx` in the
   requirement's Risk Analysis tab, shaped by `GET /api/rbt/requirement-kinds` (type id -> analysis/assessment/none):
   assessment types show effective BC/FP/FC/Risk with their source, an "Edit risk..." form (calculated vs set
   manually, exclude, estimated dev time, next-calculation level/hours; minimal PUT with baselines, whole hours only);
   analysis types get Analyze (rows, totals, policy source) and "Apply to N requirements". 1364 BFF + 242 SPA tests.
   BFF launch for live checks: `./mvnw -q spring-boot:run "-Dspring-boot.run.arguments=--spring.config.additional-location=file:../Secrets/local.properties"`.
+  ✅ **P2 COMPLETE (2026-12-02).** Next: P3 (Test Lab).
+  🎨 **Texture pass (2026-12-02, PR #7)** — three textures, one meaning each, all tokens in `index.css`: dot grid
+  `--texture-canvas` = empty canvas (grid/tree scroll below the last row, empty states), grain `--texture-grain` =
+  chrome (top bar, module rail), contour mark = panel-level empty state (`shell/EmptyState.tsx`, used by grid no-rows,
+  detail idle/not-found, History empty). Errors keep their own look. Off under forced-colors and print. 1364 BFF + 244 SPA.
   Live generator tests: `./mvnw test -Pcontract -Dtest=GeneratorRunContractTest
   -Daltalm.generator.manifestDir=<dir off OneDrive>`, BFF stopped.
   **User decisions (2026-11-30), binding for S5+:** (1) execute is **ON** on the office server — dev/test

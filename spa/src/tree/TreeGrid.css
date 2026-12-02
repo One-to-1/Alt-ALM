@@ -14,12 +14,15 @@
   min-height: 0;
   min-width: 0;
   overflow: auto;
+  /* Empty canvas, as in the grid: the table is opaque, the dots show below it. */
+  background: var(--texture-canvas), var(--surface);
 }
 
 .treegrid table {
   border-collapse: collapse;
   width: 100%;
   font-size: var(--text-base);
+  background: var(--surface);
 }
 
 .treegrid thead th {

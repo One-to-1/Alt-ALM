@@ -33,7 +33,7 @@
   height: 42px;
   padding-inline: var(--space-3);
   border-bottom: 1px solid var(--border);
-  background: var(--surface);
+  background: var(--texture-grain), var(--surface); /* chrome */
 }
 
 .app-brand {

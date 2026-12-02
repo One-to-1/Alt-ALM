@@ -38,6 +38,8 @@
   min-width: 0;
   overflow: auto;
   border-block-start: 1px solid transparent;
+  /* Empty canvas: the rows are opaque, so the dots show only below the last one. */
+  background: var(--texture-canvas), var(--surface);
 }
 
 .data-grid table {
