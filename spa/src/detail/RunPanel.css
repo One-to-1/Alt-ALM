@@ -211,3 +211,76 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* ---- a release's master plan (ReleaseTimeline). The track is empty canvas, so it wears the dot grid. ---- */
+
+.timeline {
+  margin: 0;
+}
+
+.timeline-track {
+  position: relative;
+  padding: 20px 0 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--texture-canvas), var(--surface);
+  overflow: hidden;
+}
+
+.timeline-axis {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.timeline-tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  padding: 3px 0 0 4px;
+  border-left: 1px dashed var(--border-strong);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.timeline-lane {
+  position: relative;
+  height: 24px;
+}
+
+.timeline-bar {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  min-width: 4px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--accent-bg);
+  overflow: hidden;
+}
+
+.timeline-label {
+  display: block;
+  padding: 0 5px;
+  overflow: hidden;
+  color: var(--text-h);
+  font-size: var(--text-xs);
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.timeline-today {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 2px solid var(--text-h);
+}
+
+.timeline-label-out {
+  position: absolute;
+  top: 3px;
+  max-width: 45%;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
