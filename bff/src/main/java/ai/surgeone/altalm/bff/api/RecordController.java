@@ -71,17 +71,19 @@ public class RecordController {
     private final ParameterService parameters;
     private final RbtService rbt;
     private final RunService runs;
+    private final InstanceService instances;
     private final AlmCredentials credentials;
 
     public RecordController(RecordService records, LinkService links, AttachmentService attachments,
                             ParameterService parameters, RbtService rbt, RunService runs,
-                            AlmCredentials credentials) {
+                            InstanceService instances, AlmCredentials credentials) {
         this.records = records;
         this.links = links;
         this.attachments = attachments;
         this.parameters = parameters;
         this.rbt = rbt;
         this.runs = runs;
+        this.instances = instances;
         this.credentials = credentials;
     }
 
@@ -106,6 +108,17 @@ public class RecordController {
     public ResponseEntity<WriteDto.WriteResponse> startRun(@PathVariable String id,
                                                            @RequestParam(required = false) String project) {
         return respond(runs.start(resolve(project), id), HttpStatus.CREATED);
+    }
+
+    /**
+     * Adds one test to a test set as a new test instance (P3). 201 with the instance's id. The instance type is
+     * derived from the test's; a test whose type the project has no instance type for is a 400, not a guess.
+     */
+    @PostMapping("/test-sets/{id}/instances")
+    public ResponseEntity<WriteDto.WriteResponse> addInstance(@PathVariable String id,
+                                                              @RequestParam(required = false) String project,
+                                                              @RequestBody WriteDto.InstanceRequest request) {
+        return respond(instances.add(resolve(project), id, request.testId()), HttpStatus.CREATED);
     }
 
     /** Creates one record. 201 on a committed write. */

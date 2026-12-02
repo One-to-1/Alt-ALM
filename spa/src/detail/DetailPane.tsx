@@ -24,6 +24,7 @@ import { RelatedRows } from './RelatedRows.tsx'
 import { HistoryPanel } from './HistoryPanel.tsx'
 import { RiskPanel } from './RiskPanel.tsx'
 import { RunPanel } from './RunPanel.tsx'
+import { TestSetPanel } from './TestSetPanel.tsx'
 import { RecordEditor } from './RecordEditor.tsx'
 import { CommentBox } from './CommentBox.tsx'
 import { DeleteRecord } from './DeleteRecord.tsx'
@@ -120,6 +121,9 @@ const RISK_TAB = 'risk'
 
 /** P3: run a test instance, or continue a run — Alt-ALM's own tab, not an ALM field group. */
 const RUN_TAB = 'run'
+
+/** P3: a test set's instances, and adding tests to it. */
+const EXEC_TAB = 'exec'
 
 /**
  * Related-entity tab ids are namespaced.
@@ -462,6 +466,7 @@ export function DetailPane({
     tab === HISTORY ||
     (tab === RISK_TAB && (parts?.risk.length ?? 0) > 0) ||
     (tab === RUN_TAB && (collection === 'test-instances' || collection === 'runs')) ||
+    (tab === EXEC_TAB && collection === 'test-sets') ||
     (parts?.memos.some((c) => c.name === tab) ?? false) ||
     related.some((t) => tabKeyOf(t) === tab)
   useEffect(() => {
@@ -536,6 +541,7 @@ export function DetailPane({
     ...(collection === 'test-instances' || collection === 'runs'
       ? [{ id: RUN_TAB, label: collection === 'runs' ? 'Run Steps' : 'Run', icon: <Play /> }]
       : []),
+    ...(collection === 'test-sets' ? [{ id: EXEC_TAB, label: 'Execution Grid', icon: <Play /> }] : []),
     ...related.map((rel) => ({
       id: tabKeyOf(rel),
       label: rel.label,
@@ -698,6 +704,17 @@ export function DetailPane({
             collection={collection}
             entityId={entityId}
             writable={data.writable}
+            onChanged={() => setReloadToken((n) => n + 1)}
+          />
+        )}
+
+        {tab === EXEC_TAB && entityId && collection === 'test-sets' && (
+          <TestSetPanel
+            key={entityId}
+            project={project}
+            entityId={entityId}
+            writable={data.writable}
+            onNavigate={onNavigate}
             onChanged={() => setReloadToken((n) => n + 1)}
           />
         )}

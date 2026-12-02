@@ -4,6 +4,7 @@ import { ApiError, fetchChoices, fetchGrid, startRun, updateRecord } from '../ap
 import { InfoTip } from '../shell/InfoTip.tsx'
 import { memoToLines, plainTextToMemo } from './richText.ts'
 import { outcomeMessage } from './writeOutcome.ts'
+import { StatusBadge } from './StatusBadge.tsx'
 import './RunPanel.css'
 
 /**
@@ -280,13 +281,6 @@ function RunStep({
       </dl>
     </li>
   )
-}
-
-/** Status in words, always; colour only reinforces it. */
-function StatusBadge({ status }: { status: string }) {
-  const tone =
-    status === 'Passed' ? 'badge-yes' : status === 'Failed' ? 'badge-error' : status === 'Blocked' ? 'badge-ro' : ''
-  return <span className={`badge ${tone}`}>{status || 'No status'}</span>
 }
 
 function one(row: GridRow | null, field: string): string {

@@ -69,6 +69,10 @@ public final class WriteDto {
      * coverage in {@code requirement-id}/{@code test-id}, which is exactly the hardcoding ADR 0005
      * exists to prevent.
      */
+    /** Adds one test to a test set: the instance's type is derived from the test's (InstanceService). */
+    public record InstanceRequest(String testId) {
+    }
+
     public record LinkRequest(String targetId) {
     }
 
