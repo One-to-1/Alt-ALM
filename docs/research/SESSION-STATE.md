@@ -236,8 +236,14 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   existing parameter (ref-count +1) but REGISTERS a missing one, so with tokens parameters are planned BEFORE steps.
   Decoration draws from its own RNG stream (`RICH`), so the words are the same on or off. ⚠️ Live run caught
   `GenerationPlan.withDateAnchor` rebuilding Options through a short constructor - every preview silently reset
-  `richText`; fixed with the canonical one and pinned by a test. Embedded images in GENERATED memos are not done
-  (spec `richText.embeddedImages`, needs an attachment node + a memo update) - the one P5 item left. 1407 BFF + 290 SPA. Runs (S2: a
+  `richText`; fixed with the canonical one and pinned by a test. 1407 BFF + 290 SPA.
+  ✅ **P5 generated images (PR #22, live 2026-12-02)**: with `richText`, each generated defect also carries a small bar
+  chart as an inline `data:image/png` (`InlineImage`, drawn from the seed - deterministic, ~370 B; headless ImageIO).
+  Inline, not an attachment: spec §6 allows both, and inline needs no extra row kinds (upload + memo update with a
+  name ALM may rename) and no cleanup - it is in the plan, signed by the digest. ⚠️ This changed `richText`'s output,
+  so a richText run resolved before PR #22 no longer matches its digest (the only one, live run 5454, FINISHED).
+  Live: 2 defects, the PNG survived the memo write intact (header + IEND) and renders 120x48 in the read view.
+  GENERATED attached images stay deferred. 🟢 **P5 COMPLETE** except that deferral. 1408 BFF + 290 SPA. **Next: P6.** Runs (S2: a
   `Not Completed` PUT per instance via RunService, then a verdict on the run) not started. 1386 BFF + 272 SPA.
   ✅ **#61 RESOLVED (2026-12-02, PR #13)**: the test-set -> cycle field is `assign-rcyc` ("Target Cycle"), a writable
   REFERENCE whose choices resolve to `release-cycles`; `PUT test-sets/501 {assign-rcyc: 1018}` committed and read
