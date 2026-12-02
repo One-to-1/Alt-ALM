@@ -128,6 +128,20 @@ class ManifestStoreTest {
     }
 
     @Test
+    @DisplayName("P5: the rich-text option round-trips, and a header without it reads as plain")
+    void richTextRoundTrips() {
+        var h = new ManifestLine.Header(ManifestLine.VERSION, "000005", 9L, "d", PROJECT.pseudonym(), "ALTALM-GEN",
+                new GenerationPlan.Counts(1, 2, 3), new GenerationPlan.Density(0), "MANUAL", null, null, true,
+                null, 9, java.time.Instant.parse("2026-12-02T10:00:00Z"));
+        ManifestLine.Header back = (ManifestLine.Header) ManifestCodec.read(ManifestCodec.write(h));
+        assertThat(back.richText()).isTrue();
+        assertThat(back.planFor(PROJECT).options().richText()).isTrue();
+        String old = ManifestCodec.write(h).replace(",\"richText\":true", "");
+        assertThat(old).doesNotContain("richText");
+        assertThat(((ManifestLine.Header) ManifestCodec.read(old)).richText()).isFalse();
+    }
+
+    @Test
     @DisplayName("⚠️ the file holds the pseudonym and never the domain or project name")
     void pseudonymOnly() throws Exception {
         ManifestStore store = store();

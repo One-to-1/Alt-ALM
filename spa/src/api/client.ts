@@ -1454,6 +1454,8 @@ export interface GenerationOptions {
   dateAnchor?: string | null
   containerTypeId?: string | null
   defectLookupFields?: string[] | null
+  /** P5: formatted memo text, with entity-encoded `<<<parameter>>>` tokens in design steps. Off by default. */
+  richText?: boolean | null
 }
 
 export interface GenerationPlan {

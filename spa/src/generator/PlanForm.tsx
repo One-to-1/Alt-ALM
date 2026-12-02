@@ -142,6 +142,19 @@ export function PlanForm({ draft, onChange, disabled }: Props) {
             onChange={(e) => onChange({ ...draft, defectLookupFields: e.target.value })}
           />
         </label>
+        <label className="gen-field gen-check">
+          <input
+            type="checkbox"
+            checked={draft.richText}
+            onChange={(e) => onChange({ ...draft, richText: e.target.checked })}
+          />
+          <span>Rich text: formatted memos, and steps that use their test's parameters</span>
+          <InfoTip label="rich text">
+            Design steps, expected results and defect descriptions get bold, italic and underlined phrases, a
+            numbered list and a small table. Each step names its own test's parameters as {'<<<name>>>'} tokens,
+            which ALM binds to the parameters the generator creates first.
+          </InfoTip>
+        </label>
       </fieldset>
     </form>
   )

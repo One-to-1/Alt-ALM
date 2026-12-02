@@ -118,6 +118,15 @@
   flex: none;
 }
 
+/* P5: a checkbox option reads left to right - box, then what it does - rather than label-then-control. */
+.gen-field.gen-check {
+  justify-content: flex-start;
+}
+
+.gen-field.gen-check span {
+  flex: 1;
+}
+
 .gen-actions,
 .gen-open {
   display: flex;

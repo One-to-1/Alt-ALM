@@ -214,7 +214,7 @@ public record GenerationPlan(String domain, String project, Long seed, Counts co
      *                        never an invented value
      */
     public record Options(String testSubtypeId, LocalDate dateAnchor, String containerTypeId,
-                          java.util.List<String> defectLookupFields) {
+                          java.util.List<String> defectLookupFields, boolean richText) {
 
         public static final String DEFAULT_TEST_SUBTYPE = "MANUAL";
         /**
@@ -231,6 +231,12 @@ public record GenerationPlan(String domain, String project, Long seed, Counts co
             defectLookupFields = defectLookupFields == null || defectLookupFields.isEmpty()
                     ? DEFAULT_DEFECT_LOOKUPS
                     : defectLookupFields.stream().map(f -> f == null ? "" : f.strip()).distinct().toList();
+        }
+
+        /** S7's options: plain memo text. */
+        public Options(String testSubtypeId, LocalDate dateAnchor, String containerTypeId,
+                       java.util.List<String> defectLookupFields) {
+            this(testSubtypeId, dateAnchor, containerTypeId, defectLookupFields, false);
         }
 
         /** S6's options: the default defect lookups. */
@@ -260,10 +266,15 @@ public record GenerationPlan(String domain, String project, Long seed, Counts co
                 density, options);
     }
 
-    /** This plan with its date anchor stamped — done once, by whoever renders the preview. */
+    /**
+     * This plan with its date anchor stamped — done once, by whoever renders the preview.
+     *
+     * <p>⚠️ Every option is carried across, through the canonical constructor: the P5 live run found this method
+     * using a shorter one, which silently reset {@code richText} to false on every preview.
+     */
     public GenerationPlan withDateAnchor(LocalDate anchor) {
         return new GenerationPlan(domain, project, seed, counts, density,
                 new Options(options.testSubtypeId(), anchor, options.containerTypeId(),
-                        options.defectLookupFields()));
+                        options.defectLookupFields(), options.richText()));
     }
 }

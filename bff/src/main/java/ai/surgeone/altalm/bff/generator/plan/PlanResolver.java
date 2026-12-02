@@ -94,6 +94,9 @@ public final class PlanResolver {
     static final String DEFECT_LINK_TAG = "DLNK";
     static final String INSTANCE_TAG = "TINS";
     static final String RUN_TAG = "RUN";
+    /** P5: the stream rich-text decoration draws from, so plain content is the same with it on or off. */
+    static final String RICH_TAG = "RICH";
+    static final List<String> ENVIRONMENTS = List.of("DEV", "QA", "UAT", "Staging");
     /**
      * P4b S2: a started run's verdict - the spec's pass/fail mix (Passed 65 / Failed 20 / Blocked 5), with its
      * "No Run" 10% as {@code Not Completed}: a run that exists has been started, and an instance the plan does
@@ -437,17 +440,44 @@ public final class PlanResolver {
         SplitMix64 stepRng = rng.stream(GenEntity.DESIGN_STEP.code());
         Map<String, List<String>> stepsOf = new LinkedHashMap<>();
         Map<String, List<String>> paramsOf = new LinkedHashMap<>();
+        boolean rich = plan.options().richText();
+        // P5: rich decoration draws from its OWN stream, so the sentences every step gets are the same either way.
+        SplitMix64 richRng = rng.stream(RICH_TAG);
+        // Probe 53: a step's token REGISTERS a parameter that does not exist yet, after which the direct create
+        // is refused as a duplicate. So with tokens, parameters go first; without them, the order S7 signed.
+        List<GenNode> stepNodes = new ArrayList<>();
+        List<GenNode> paramNodes = new ArrayList<>();
         int stepOrdinal = 0;
         int paramOrdinal = 0;
-        for (String test : testKeys) {
+        for (int t = 0; t < testKeys.size(); t++) {
+            String test = testKeys.get(t);
             List<String> mine = new ArrayList<>();
             for (int i = 0; i < steps; i++) {
                 String key = key(GenEntity.DESIGN_STEP.code(), ++stepOrdinal);
                 SequencedMap<String, FieldValue> extra = new LinkedHashMap<>();
-                extra.put("description", FieldValue.literal(HtmlText.paragraphs(
-                        TextCorpus.sentences(stepRng, 1, 2, TextCorpus::action))));
-                extra.put("expected", FieldValue.literal(HtmlText.paragraph(TextCorpus.expectation(stepRng))));
-                nodes.add(named(key, GenEntity.DESIGN_STEP, 2, runId, stepOrdinal, FieldValue.ref(test),
+                List<String> actions = TextCorpus.sentences(stepRng, 1, 2, TextCorpus::action);
+                String expectation = TextCorpus.expectation(stepRng);
+                if (rich) {
+                    List<String> blocks = new ArrayList<>();
+                    actions.forEach(a -> blocks.add(HtmlText.emphasised(a, richRng)));
+                    // This test's own parameters, by the names the direct create gives them (ordinals are
+                    // deterministic: tests in order, `params` each).
+                    List<String> tokens = new ArrayList<>();
+                    for (int j = 1; j <= params; j++) {
+                        tokens.add(HtmlText.token(ProvenanceNames.name(prefix, runId, GenEntity.TEST_PARAMETER,
+                                t * params + j)));
+                    }
+                    if (!tokens.isEmpty()) {
+                        blocks.add("<p>Use " + String.join(" and ", tokens) + ".</p>");
+                    }
+                    extra.put("description", FieldValue.literal(HtmlText.document(blocks)));
+                    extra.put("expected", FieldValue.literal(HtmlText.document(
+                            List.of(HtmlText.emphasised(expectation, richRng)))));
+                } else {
+                    extra.put("description", FieldValue.literal(HtmlText.paragraphs(actions)));
+                    extra.put("expected", FieldValue.literal(HtmlText.paragraph(expectation)));
+                }
+                stepNodes.add(named(key, GenEntity.DESIGN_STEP, 2, runId, stepOrdinal, FieldValue.ref(test),
                         List.of(test), extra));
                 mine.add(key);
             }
@@ -463,11 +493,18 @@ public final class PlanResolver {
                 extra.put("ref-count", FieldValue.literal("0"));
                 extra.put("description", FieldValue.literal(HtmlText.paragraph(
                         "Input " + (i + 1) + " of the generated test.")));
-                nodes.add(named(key, GenEntity.TEST_PARAMETER, 2, runId, paramOrdinal, FieldValue.ref(test),
+                paramNodes.add(named(key, GenEntity.TEST_PARAMETER, 2, runId, paramOrdinal, FieldValue.ref(test),
                         List.of(test), extra));
                 mine.add(key);
             }
             paramsOf.put(test, mine);
+        }
+        if (rich) {
+            nodes.addAll(paramNodes);
+            nodes.addAll(stepNodes);
+        } else {
+            nodes.addAll(stepNodes);
+            nodes.addAll(paramNodes);
         }
 
         double density = plan.density().stepParameterDensity();
@@ -526,6 +563,7 @@ public final class PlanResolver {
         List<String> lookupFields = defectLookupFields(plan, context, problems, unverified);
 
         SplitMix64 defRng = rng.stream(GenEntity.DEFECT.code());
+        SplitMix64 defectRichRng = rng.stream(RICH_TAG + "-" + GenEntity.DEFECT.code());
         List<String> defectKeys = new ArrayList<>();
         for (int i = 1; i <= count; i++) {
             String key = key(GenEntity.DEFECT.code(), i);
@@ -539,8 +577,21 @@ public final class PlanResolver {
                 FieldStrategies.lookup(lf.listId(), context.lists(), defRng)
                         .ifPresent(v -> extra.put(field, FieldValue.literal(v)));
             }
-            extra.put("description", FieldValue.literal(HtmlText.paragraphs(
-                    TextCorpus.sentences(defRng, 1, 3, TextCorpus::symptom))));
+            List<String> symptoms = TextCorpus.sentences(defRng, 1, 3, TextCorpus::symptom);
+            if (plan.options().richText()) {
+                // P5: what a filed defect looks like - the symptom, numbered steps, and the environment.
+                SplitMix64 rr = defectRichRng;
+                List<String> blocks = new ArrayList<>();
+                symptoms.forEach(s -> blocks.add(HtmlText.emphasised(s, rr)));
+                blocks.add("<p><b>Steps to reproduce</b></p>");
+                blocks.add(HtmlText.list(true, TextCorpus.sentences(rr, 2, 4, TextCorpus::action)));
+                blocks.add(HtmlText.table(List.of(
+                        List.of("Environment", ENVIRONMENTS.get(rr.nextInt(ENVIRONMENTS.size()))),
+                        List.of("Build", "1." + rr.nextInt(10) + "." + rr.nextInt(100)))));
+                extra.put("description", FieldValue.literal(HtmlText.document(blocks)));
+            } else {
+                extra.put("description", FieldValue.literal(HtmlText.paragraphs(symptoms)));
+            }
             nodes.add(named(key, GenEntity.DEFECT, 0, runId, i, null, List.of(), extra));
             defectKeys.add(key);
         }

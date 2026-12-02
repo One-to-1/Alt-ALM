@@ -228,7 +228,16 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   save writes the ALM address. ⚠️ The attachment is filed at once, even if the edit is cancelled - the editor says
   so. Whether ALM STORED `ref-subtype=1` is not read back (the list DTO drops it) - UNVERIFIED, the 201 is. Live on
   requirement 217: 360x120 PNG uploaded, saved, stored as the absolute ALM URL, rendered by the read view.
-  1399 BFF + 290 SPA. Next in P5: the generator's rich-text strategy. Runs (S2: a
+  1399 BFF + 290 SPA.
+  ✅ **P5 generator rich text (PR #21, live-verified 2026-12-02)**: plan option `richText` (off by default; persisted
+  in the manifest header, absent = false; every digest unchanged when off). On: design steps and expected results get
+  `<b>/<i>/<u>` emphasis, defects get the symptom + "Steps to reproduce" `<ol>` + an environment `<table>`, and each
+  step names its OWN test's parameters as entity-encoded tokens (`HtmlText.token`). Probe 53: a token binds to an
+  existing parameter (ref-count +1) but REGISTERS a missing one, so with tokens parameters are planned BEFORE steps.
+  Decoration draws from its own RNG stream (`RICH`), so the words are the same on or off. ⚠️ Live run caught
+  `GenerationPlan.withDateAnchor` rebuilding Options through a short constructor - every preview silently reset
+  `richText`; fixed with the canonical one and pinned by a test. Embedded images in GENERATED memos are not done
+  (spec `richText.embeddedImages`, needs an attachment node + a memo update) - the one P5 item left. 1407 BFF + 290 SPA. Runs (S2: a
   `Not Completed` PUT per instance via RunService, then a verdict on the run) not started. 1386 BFF + 272 SPA.
   ✅ **#61 RESOLVED (2026-12-02, PR #13)**: the test-set -> cycle field is `assign-rcyc` ("Target Cycle"), a writable
   REFERENCE whose choices resolve to `release-cycles`; `PUT test-sets/501 {assign-rcyc: 1018}` committed and read

@@ -39,6 +39,71 @@ public final class HtmlText {
         return paragraphs(List.of(plain));
     }
 
+    // ---- P5: rich text ----------------------------------------------------------------------------------
+    // Every builder below takes PLAIN text and encodes it itself; the only markup in its output is markup it
+    // wrote. That keeps the general rule of spec section 6: no `<` reaches a memo that this class did not
+    // construct as a whitelisted tag (probe 27's sandbox subset: b, i, u, p, ul, ol, li, table, tr, td).
+
+    private static final String[] EMPHASIS = {"b", "i", "u"};
+
+    /**
+     * A parameter token, in the only spelling that survives a memo write: entity-encoded. Probe 53: in a design
+     * step it binds to the test's parameter of that name (ref-count 0 -> 1) - or, if there is none, REGISTERS
+     * one, after which a direct create of that name is refused. Generator names work as tokens (probe 53 H5).
+     */
+    public static String token(String name) {
+        return "&lt;&lt;&lt;" + encode(name) + "&gt;&gt;&gt;";
+    }
+
+    /** One paragraph with one run of up to three words emphasised (bold, italic or underlined), chosen by r. */
+    public static String emphasised(String plain, SplitMix64 r) {
+        String[] words = plain.split(" ");
+        if (words.length < 3) {
+            return "<p>" + encode(plain) + "</p>";
+        }
+        int from = r.nextInt(words.length - 1);
+        int len = 1 + r.nextInt(Math.min(3, words.length - from));
+        String tag = EMPHASIS[r.nextInt(EMPHASIS.length)];
+        StringBuilder out = new StringBuilder("<p>");
+        for (int i = 0; i < words.length; i++) {
+            if (i > 0) {
+                out.append(' ');
+            }
+            if (i == from) {
+                out.append('<').append(tag).append('>');
+            }
+            out.append(encode(words[i]));
+            if (i == from + len - 1) {
+                out.append("</").append(tag).append('>');
+            }
+        }
+        return out.append("</p>").toString();
+    }
+
+    /** A bulleted or numbered list of plain items. */
+    public static String list(boolean ordered, List<String> items) {
+        String tag = ordered ? "ol" : "ul";
+        StringBuilder out = new StringBuilder("<").append(tag).append('>');
+        items.forEach(i -> out.append("<li>").append(encode(i)).append("</li>"));
+        return out.append("</").append(tag).append('>').toString();
+    }
+
+    /** A small table of plain cells, one inner list per row. ALM adds the tbody itself (spec section 6). */
+    public static String table(List<List<String>> rows) {
+        StringBuilder out = new StringBuilder("<table border=\"1\">");
+        for (List<String> row : rows) {
+            out.append("<tr>");
+            row.forEach(c -> out.append("<td>").append(encode(c)).append("</td>"));
+            out.append("</tr>");
+        }
+        return out.append("</table>").toString();
+    }
+
+    /** A whole memo document from blocks this class built. */
+    public static String document(List<String> blocks) {
+        return "<html><body>" + String.join("", blocks) + "</body></html>";
+    }
+
     /** Entity-encodes markup characters and turns every line break or tab into a space. */
     static String encode(String plain) {
         StringBuilder out = new StringBuilder(plain.length() + 16);
