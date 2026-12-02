@@ -9,6 +9,7 @@ import {
   updateRecord,
 } from '../api/client.ts'
 import { InfoTip } from '../shell/InfoTip.tsx'
+import { RiskHeatGrid } from './RiskHeatGrid.tsx'
 import { outcomeMessage } from './writeOutcome.ts'
 import './RiskPanel.css'
 
@@ -481,6 +482,7 @@ function AnalysisSection({ project, entityId, values, writable, onChanged }: Sec
             </strong>
             {r.requiredDevelopmentHours > 0 && <> · development {r.requiredDevelopmentHours} h</>}
           </p>
+          {analysis?.policyGrid && <RiskHeatGrid grid={analysis.policyGrid} rows={r.rows} />}
           {r.rows.length === 0 ? (
             <p className="risk-note">No assessment requirements below this one.</p>
           ) : (

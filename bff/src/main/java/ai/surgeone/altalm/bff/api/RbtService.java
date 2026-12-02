@@ -68,7 +68,7 @@ public class RbtService {
 
     /** The answer the SPA renders: either the analysis, or why there is none. */
     public record Preview(String requirementId, boolean available, String unavailableReason, String policySource,
-                          String timeUnits, RbtAnalysis.Result result) {
+                          String timeUnits, RbtAnalysis.Result result, RbtAnalysis.PolicyGrid policyGrid) {
     }
 
     public record Applied(String id, String outcome, String detail) {
@@ -190,7 +190,7 @@ public class RbtService {
         RbtAnalysis.Levels levels = new RbtAnalysis.Levels(items(project, BI), items(project, FP), items(project, FC),
                 items(project, RISK), items(project, LEVEL));
         return new Analysed(new Preview(requirementId, true, null, policy.source(), policy.displayedTimeUnits(),
-                RbtAnalysis.analyze(inputs, policy, levels)));
+                RbtAnalysis.analyze(inputs, policy, levels), RbtAnalysis.policyGrid(policy, levels)));
     }
 
     /** The field's lookup list, in ALM's order — position is the level. */
@@ -202,7 +202,7 @@ public class RbtService {
     }
 
     private static Analysed unavailable(String id, String reason) {
-        return new Analysed(new Preview(id, false, reason, null, null, null));
+        return new Analysed(new Preview(id, false, reason, null, null, null, null));
     }
 
     private static String typesOfKind(Map<String, AlmEntityType> types, String kind) {

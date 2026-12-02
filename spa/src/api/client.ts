@@ -1575,6 +1575,14 @@ export interface RiskAnalysis {
     requiredTestingHours: number
     requiredDevelopmentHours: number
   } | null
+  /** The project's testing policy as labels: testingLevel[risk][complexity], in the lists' own order. */
+  policyGrid: {
+    risk: string[]
+    complexity: string[]
+    testingLevel: (string | null)[][]
+    /** The testing-level list in ALM's order — first is the most testing. */
+    levels: string[]
+  } | null
 }
 
 export interface RiskApplied {

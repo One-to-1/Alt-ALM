@@ -55,6 +55,26 @@ class RbtAnalysisTest {
         final RbtPolicy policy = RbtPolicy.parse(SANDBOX_POLICY);
 
         @Test
+        @DisplayName("the policy grid labels every (risk, complexity) cell, rows in the risk list's order")
+        void policyGrid() {
+            var g = RbtAnalysis.policyGrid(policy, LEVELS);
+            assertThat(g.risk()).containsExactly("A", "B", "C");
+            assertThat(g.complexity()).containsExactly("1", "2", "3");
+            assertThat(g.levels()).containsExactly("1-Full", "2-Partial", "3-Basic", "4-None");
+            assertThat(g.testingLevel()).containsExactly(List.of("1-Full", "1-Full", "1-Full"),
+                    List.of("2-Partial", "2-Partial", "2-Partial"), List.of("3-Basic", "3-Basic", "3-Basic"));
+            var asymmetric = new RbtPolicy(new int[][] {{1, 1, 2}, {1, 2, 3}, {2, 3, 3}},
+                    new int[][] {{1, 2, 4}, {2, 3, 4}, {3, 4, 4}}, new int[] {100, 66, 33, 0}, new double[] {18, 15, 12},
+                    "Hours", "test");
+            assertThat(RbtAnalysis.policyGrid(asymmetric, LEVELS).testingLevel().get(0))
+                    .as("row = risk, column = complexity").containsExactly("1-Full", "2-Partial", "4-None");
+            var shortList = new RbtAnalysis.Levels(LEVELS.businessCriticality(), LEVELS.failureProbability(),
+                    LEVELS.functionalComplexity(), LEVELS.risk(), List.of("1-Full", "2-Partial"));
+            assertThat(RbtAnalysis.policyGrid(asymmetric, shortList).testingLevel().get(0))
+                    .as("a level the list lacks is null, not guessed").containsExactly("1-Full", "2-Partial", null);
+        }
+
+        @Test
         @DisplayName("level from (risk, complexity), time = full time for the complexity x the level's percentage")
         void levelAndTime() {
             var r = RbtAnalysis.analyze(List.of(in("1", "B", "2", "2", "B")), policy, LEVELS);
