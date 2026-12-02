@@ -184,6 +184,23 @@ public final class AlmEntityClient {
         return retry.call(() -> AlmAuditParser.parseAudits(getBody(url)));
     }
 
+    /**
+     * The versions of one record in a version-controlled project (P6, #174): {@code {collection}/{id}/versions}
+     * - each a full snapshot of the record with its {@code vc-*} fields (read on a VC project, 2026-12-02).
+     * ⚠️ On a project WITHOUT version control ALM answers <strong>500</strong> "Version control opertion is not
+     * allowed in non VC project" (sic) - callers ask only for a record that carries a {@code vc-status}.
+     */
+    public AlmEntityPage versions(AlmProjectRef project, String collection, String id) {
+        policy.checkMethod("GET", project);
+
+        String url = project.restBase(credentials.baseUrl())
+                + "/" + URLEncoder.encode(collection, StandardCharsets.UTF_8)
+                + "/" + URLEncoder.encode(id, StandardCharsets.UTF_8)
+                + "/versions";
+
+        return retry.call(() -> AlmEntityParser.parsePage(getBody(url)));
+    }
+
     /** A {@link AlmTreeRoots} bound to one project. */
     public AlmTreeRoots treeRoots(AlmProjectRef project) {
         return new AlmTreeRoots((collection, parentId) -> childrenOf(project, collection, parentId));

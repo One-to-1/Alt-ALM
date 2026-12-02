@@ -3021,3 +3021,23 @@ verified five far-end types and left `test-instance`, `run`, `run-step` UNVERIFI
 trusted to link. A rolled-up row is shown but NOT unlinkable from the parent - it reads "on its run-step" instead
 of an Unlink button - because removing it would unlink the step while the user believes they are unlinking the run.
 
+## Observation - version control: the sandbox has none, two enrolled projects do (P6, read-only, 2026-12-02)
+
+Read-only, GET only, pseudonymised output.
+
+- **Sandbox: not version-controlled.** `GET tests/{id}/versions` and `requirements/{id}/versions` -> **500**
+  `Version control opertion is not allowed in non VC project` (sic). `GET tests/{id}/lock` -> 200
+  `{"LockStatusEntity":{"LockStatus":"UNLOCKED"}}`. A test's metadata still lists 11 `vc-*` fields
+  (`vc-status`, `vc-version-number`, `vc-checkin-*`, ...); their values are empty. ⚠️ `vc-user-name` is NOT a
+  test field here (400 `unknown-field-name`).
+- **Across the 8 enrolled projects** (one test each): PROJECT-1 and PROJECT-2 are VC; 4 are not; 2 had no test.
+- **On a VC project**: a test reads `vc-status: Checked_In`; `GET tests/{id}/versions` -> 200, `{entities,
+  TotalResults}`, one row per version, each a FULL snapshot of the test (every field, user fields included) plus
+  `vc-version-number`, `vc-checkin-date/time/user-name/comments`, `vc-status`, `vc-cur-ver`.
+
+**Consequence (PR #24)**: a read-only Versions tab, offered only on a record whose `vc-status` is non-empty, so a
+non-VC project never gets a tab that would 500. ⚠️ **Check-out / check-in / undo stay UNVERIFIED and unbuilt**:
+probes write only to the sandbox, which has no VC. ⚠️ **Open question for the operator**: Alt-ALM's Edit is
+offered on every enrolled project, the two VC ones included, and what ALM does with a REST update of a
+checked-IN record (refuse? auto-check-out? write anyway?) is untested - see SESSION-STATE.
+

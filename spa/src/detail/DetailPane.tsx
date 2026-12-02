@@ -23,6 +23,7 @@ import { memoToPlainText, sanitizeMemo, type MemoImages } from './richText.ts'
 import { MemoEditor } from './MemoEditor.tsx'
 import { RelatedRows } from './RelatedRows.tsx'
 import { HistoryPanel } from './HistoryPanel.tsx'
+import { VersionsPanel } from './VersionsPanel.tsx'
 import { RiskPanel } from './RiskPanel.tsx'
 import { RunPanel } from './RunPanel.tsx'
 import { TestSetPanel } from './TestSetPanel.tsx'
@@ -35,6 +36,7 @@ import {
   Beaker,
   Bug,
   Clock,
+  Stack,
   Coverage,
   Info,
   Link,
@@ -129,6 +131,9 @@ const EXEC_TAB = 'exec'
 
 /** P3: a release's cycles, and adding a cycle or milestone inside its window. */
 const PLAN_TAB = 'plan'
+
+/** P6 #174: a record's versions - only where the record is version-controlled (it carries a `vc-status`). */
+const VERSIONS_TAB = 'versions'
 
 /**
  * Related-entity tab ids are namespaced.
@@ -468,6 +473,7 @@ export function DetailPane({
 
   // Reset to Details when the record changes — but only if the open tab does not exist on the new
   // record's project. Staying on "Comments" while arrowing through records is the useful behaviour.
+  const versioned = (parts?.row.values['vc-status']?.[0] ?? '') !== ''
   const tabExists =
     tab === DETAILS ||
     tab === ALL ||
@@ -476,6 +482,7 @@ export function DetailPane({
     (tab === RUN_TAB && (collection === 'test-instances' || collection === 'runs')) ||
     (tab === EXEC_TAB && collection === 'test-sets') ||
     (tab === PLAN_TAB && collection === 'releases') ||
+    (tab === VERSIONS_TAB && versioned) ||
     (parts?.memos.some((c) => c.name === tab) ?? false) ||
     related.some((t) => tabKeyOf(t) === tab)
   useEffect(() => {
@@ -552,6 +559,7 @@ export function DetailPane({
       : []),
     ...(collection === 'test-sets' ? [{ id: EXEC_TAB, label: 'Execution Grid', icon: <Play /> }] : []),
     ...(collection === 'releases' ? [{ id: PLAN_TAB, label: 'Release Plan', icon: <Clock /> }] : []),
+    ...(versioned ? [{ id: VERSIONS_TAB, label: 'Versions', icon: <Stack /> }] : []),
     ...related.map((rel) => ({
       id: tabKeyOf(rel),
       label: rel.label,
@@ -752,6 +760,10 @@ export function DetailPane({
             onNavigate={onNavigate}
             onChanged={() => setReloadToken((n) => n + 1)}
           />
+        )}
+
+        {tab === VERSIONS_TAB && entityId && versioned && (
+          <VersionsPanel key={entityId} project={project} collection={collection} entityId={entityId} />
         )}
 
         {tab === PLAN_TAB && entityId && collection === 'releases' && (
