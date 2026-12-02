@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { EmptyState } from '../shell/EmptyState'
 import type { GridColumn, GridResponse, GridRow } from '../api/client.ts'
 import { ApiError, fetchGrid } from '../api/client.ts'
 import { SortAsc, SortDesc, SortNone } from '../shell/icons.tsx'
@@ -202,10 +203,10 @@ export function DataGrid({
     return (
       <div className="data-grid">
         {renderToolbar && <div className="grid-toolbar">{renderToolbar(data.columns)}</div>}
-        <div className="grid-status" role="status">
-          <p className="grid-status-title">
-            {hasFilters ? `No ${collection} match this filter` : `No ${collection} in this project`}
-          </p>
+        <EmptyState
+          role="status"
+          title={hasFilters ? `No ${collection} match this filter` : `No ${collection} in this project`}
+        >
           <p>
             {hasFilters
               ? 'Widen the filter or clear the folder scope to see more.'
@@ -216,7 +217,7 @@ export function DataGrid({
               Clear filters
             </button>
           )}
-        </div>
+        </EmptyState>
       </div>
     )
   }

@@ -1,3 +1,4 @@
+import { EmptyState } from '../shell/EmptyState'
 import type { History } from '../api/client.ts'
 import './HistoryPanel.css'
 
@@ -49,14 +50,13 @@ export function HistoryPanel({ history, status, error }: Props) {
   return (
     <>
       {history.entries.length === 0 ? (
-        <div className="history-empty">
-          <p className="history-empty-title">ALM recorded no field changes for this record</p>
-          <p className="history-empty-hint">
+        <EmptyState size="inline" title="ALM recorded no field changes for this record">
+          <p>
             That is not the same as nothing having happened. ALM’s audit trail does not record
             creation, deletion, or edits to rich-text fields, so a record can be created and heavily
             edited and still show an empty log.
           </p>
-        </div>
+        </EmptyState>
       ) : (
         <ol className="history-list">
           {history.entries.map((entry) => (

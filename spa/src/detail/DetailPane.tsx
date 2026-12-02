@@ -1,3 +1,4 @@
+import { EmptyState } from '../shell/EmptyState'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type {
   GridColumn,
@@ -465,12 +466,9 @@ export function DetailPane({
   if (status === 'idle') {
     return (
       <Shell>
-        <div className="detail-empty">
-          <p className="detail-empty-title">No record selected</p>
-          <p className="detail-empty-hint">
-            Pick a row in the grid, or a node in the tree, to see its fields here.
-          </p>
-        </div>
+        <EmptyState title="No record selected">
+          <p>Pick a row in the grid, or a node in the tree, to see its fields here.</p>
+        </EmptyState>
       </Shell>
     )
   }
@@ -491,12 +489,9 @@ export function DetailPane({
   if (status === 'missing') {
     return (
       <Shell>
-        <div className="detail-empty">
-          <p className="detail-empty-title">Record {entityId} not found</p>
-          <p className="detail-empty-hint">
-            It may have been deleted, or it belongs to a different project.
-          </p>
-        </div>
+        <EmptyState title={<>Record {entityId} not found</>}>
+          <p>It may have been deleted, or it belongs to a different project.</p>
+        </EmptyState>
       </Shell>
     )
   }
