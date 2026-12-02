@@ -338,3 +338,107 @@ export function Pin({ filled = false, ...props }: IconProps & { filled?: boolean
     </svg>
   )
 }
+
+/* ---- module rail: one glyph per ALM module, same 16px grid and 1.5 stroke as everything above ---- */
+
+/** My Homepage. */
+export function Home(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M2.75 7.25 8 2.75l5.25 4.5" />
+      <path d="M4.25 6.25v6.75h7.5V6.25M6.75 13v-3.5h2.5V13" />
+    </Svg>
+  )
+}
+
+/** Analysis View: bars. */
+export function BarChart(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M2.75 13.25h10.5M4.5 13.25V9M8 13.25V4.5M11.5 13.25V7" />
+    </Svg>
+  )
+}
+
+/** Dashboard View: tiles. */
+export function Tiles(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <rect x="2.75" y="2.75" width="4.25" height="5.5" rx="1" />
+      <rect x="9" y="2.75" width="4.25" height="3.25" rx="1" />
+      <rect x="2.75" y="10.25" width="4.25" height="3" rx="1" />
+      <rect x="9" y="8" width="4.25" height="5.25" rx="1" />
+    </Svg>
+  )
+}
+
+/** Releases: a milestone flag. */
+export function Flag(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M3.75 13.75V2.75" />
+      <path d="M3.75 3.25h8l-1.75 2.75 1.75 2.75h-8" />
+    </Svg>
+  )
+}
+
+/** Libraries. */
+export function Book(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M3.25 3.5a1 1 0 0 1 1-1h8.5v9.75h-8.5a1 1 0 0 0-1 1Z" />
+      <path d="M3.25 13.25a1 1 0 0 0 1 1h8.5v-2" />
+    </Svg>
+  )
+}
+
+/** Requirements: a document with a checked line. */
+export function Requirement(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M4 2.5h5.5L12 5v8.5H4Z" />
+      <path d="M6 7h4M6 9.5h4M6 12h2" />
+    </Svg>
+  )
+}
+
+/** Business Models: a small flow. */
+export function Flow(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <rect x="2.5" y="2.75" width="4" height="3.5" rx="0.75" />
+      <rect x="9.5" y="9.75" width="4" height="3.5" rx="0.75" />
+      <path d="M4.5 6.25v3.5a1.5 1.5 0 0 0 1.5 1.5h3.5" />
+    </Svg>
+  )
+}
+
+/** Test Resources: a box. */
+export function Box(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M2.75 5 8 2.75 13.25 5v6L8 13.25 2.75 11Z" />
+      <path d="M2.75 5 8 7.25 13.25 5M8 7.25v6" />
+    </Svg>
+  )
+}
+
+/** Test Lab: a stack of test sets. */
+export function Stack(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M8 2.75 13.25 5.5 8 8.25 2.75 5.5Z" />
+      <path d="m2.75 8.25 5.25 2.75 5.25-2.75M2.75 11 8 13.75 13.25 11" />
+    </Svg>
+  )
+}
+
+/** Record Generator: a spark. */
+export function Spark(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M8 2.5c.4 2.9 1.6 4.1 4.5 4.5-2.9.4-4.1 1.6-4.5 4.5-.4-2.9-1.6-4.1-4.5-4.5 2.9-.4 4.1-1.6 4.5-4.5Z" />
+      <path d="M12.5 11v2.5M11.25 12.25h2.5" />
+    </Svg>
+  )
+}

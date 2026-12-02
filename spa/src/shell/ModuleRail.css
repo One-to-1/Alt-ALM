@@ -2,11 +2,15 @@
    known, so a resizable rail would be a control nobody needs. */
 .rail-modules {
   flex: 0 0 auto;
-  width: 168px;
+  width: 204px; /* measured: the narrowest width at which no entry wraps once it carries a glyph and a badge */
   height: 100%;
   padding: var(--space-2) 0 var(--space-4);
   border-right: 1px solid var(--border-strong);
-  background: var(--texture-grain), var(--surface-alt); /* chrome */
+  /* Chrome: grain over a wash of the accent tint that fades out down the rail (a grainy gradient).
+     The wash ends in --surface-alt, and every text token already clears 4.5:1 on --accent-bg. */
+  background:
+    var(--texture-grain),
+    linear-gradient(180deg, var(--accent-bg) 0, var(--surface-alt) 360px) var(--surface-alt);
   overflow-y: auto;
 }
 
@@ -45,6 +49,32 @@
   text-align: left;
   cursor: pointer;
   transition: background 120ms ease, color 120ms ease;
+}
+
+.rail-module-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.rail-module-icon {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  color: var(--text-muted);
+}
+
+.rail-module:hover:not(.is-disabled) .rail-module-icon {
+  color: var(--text-h);
+}
+
+.rail-module.is-active .rail-module-icon {
+  color: var(--accent);
+}
+
+.rail-module.is-disabled .rail-module-icon {
+  opacity: 0.6;
 }
 
 .rail-module:hover:not(.is-disabled) {

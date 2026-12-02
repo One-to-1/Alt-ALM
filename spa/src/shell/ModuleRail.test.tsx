@@ -63,4 +63,26 @@ describe('ModuleRail', () => {
     await screen.findByRole('button', { name: 'Requirements' })
     expect(screen.queryByRole('button', { name: 'Record Generator' })).toBeNull()
   })
+
+  it('gives each known module a glyph, hidden from the accessible name, and an unknown key an empty slot', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          groups: [{ name: '', items: [
+            ...RAIL.groups[0].items,
+            { key: 'something-new', label: 'Something New', collection: '', reach: 'NO_API', reason: 'x' },
+          ] }],
+        }),
+      }),
+    )
+    render(<ModuleRail active="requirements" rendered={['requirements']} onSelect={() => {}} />)
+    const btn = await screen.findByRole('button', { name: 'Requirements' })
+    expect(btn.querySelector('svg.rail-module-icon')?.getAttribute('aria-hidden')).toBe('true')
+    const unknown = screen.getByText('Something New').closest('.rail-module')
+    expect(unknown?.querySelector('svg')).toBeNull()
+    expect(unknown?.querySelector('span.rail-module-icon')).not.toBeNull()
+  })
 })

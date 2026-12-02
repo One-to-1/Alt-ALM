@@ -1,7 +1,36 @@
 import { useEffect, useState } from 'react'
 import type { ModuleItem, ModuleRail as Rail } from '../api/client.ts'
 import { fetchModules } from '../api/client.ts'
+import {
+  BarChart, Beaker, Book, Box, Bug, Flag, Flow, Home, Play, Requirement, Spark, Stack, Tiles,
+} from './icons.tsx'
 import './ModuleRail.css'
+
+/**
+ * One glyph per module key (the server's keys, not labels — labels are ALM's and may be localized).
+ * A key with no glyph gets an empty slot of the same width, so labels stay aligned rather than the
+ * rail guessing an icon for a module it has not seen.
+ */
+const GLYPH: Record<string, (p: { className?: string }) => React.ReactNode> = {
+  homepage: Home,
+  'analysis-view': BarChart,
+  'dashboard-view': Tiles,
+  releases: Flag,
+  libraries: Book,
+  requirements: Requirement,
+  'business-models': Flow,
+  'test-resources': Box,
+  tests: Beaker,
+  'test-sets': Stack,
+  runs: Play,
+  defects: Bug,
+  generator: Spark,
+}
+
+function Glyph({ moduleKey }: { moduleKey: string }) {
+  const G = GLYPH[moduleKey]
+  return G ? <G className="rail-module-icon" /> : <span className="rail-module-icon" aria-hidden="true" />
+}
 
 interface Props {
   /** The collection, or panel key, currently open. */
@@ -102,7 +131,10 @@ function ModuleEntry({ item, active, rendered, onSelect }: EntryProps) {
           aria-current={isActive ? 'page' : undefined}
           onClick={() => onSelect(target)}
         >
-          {item.label}
+          <span className="rail-module-label">
+            <Glyph moduleKey={item.key} />
+            {item.label}
+          </span>
         </button>
       </li>
     )
@@ -122,7 +154,10 @@ function ModuleEntry({ item, active, rendered, onSelect }: EntryProps) {
         aria-disabled="true"
         title={`${item.label} — ${BADGE[state]}. ${reason}`}
       >
-        {item.label}
+        <span className="rail-module-label">
+          <Glyph moduleKey={item.key} />
+          {item.label}
+        </span>
         <span className="rail-module-badge">{BADGE[state]}</span>
       </span>
     </li>
