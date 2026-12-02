@@ -164,6 +164,16 @@ public final class AlmWriteClient {
      */
     public UploadResult upload(AlmProjectRef project, String collection, String id,
                                String fileName, byte[] content) {
+        return upload(project, collection, id, fileName, content, false);
+    }
+
+    /**
+     * As {@link #upload(AlmProjectRef, String, String, String, byte[])}, optionally filed as RICH CONTENT - an image
+     * a memo embeds (P5). That adds the {@code ref-subtype=1} form part probes 5, 35 and 52 sent before the file
+     * part; probe 52 showed such an upload is stored byte-identical.
+     */
+    public UploadResult upload(AlmProjectRef project, String collection, String id,
+                               String fileName, byte[] content, boolean richContent) {
         policy.checkMethod("POST", project);
         requireId(id);
         if (content == null || content.length == 0) {
@@ -173,7 +183,7 @@ public final class AlmWriteClient {
         requireHeaderSafeName(fileName);
 
         String boundary = "AltAlm" + UUID.randomUUID().toString().replace("-", "");
-        byte[] body = multipart(boundary, fileName, content);
+        byte[] body = multipart(boundary, fileName, content, richContent);
         Attempt attempt = attempt("POST", recordUrl(project, collection, id) + "/attachments",
                 MediaType.parseMediaType("multipart/form-data; boundary=" + boundary), body);
 
@@ -470,6 +480,10 @@ public final class AlmWriteClient {
      * file extension anyway (probe 35).
      */
     static byte[] multipart(String boundary, String fileName, byte[] content) {
+        return multipart(boundary, fileName, content, false);
+    }
+
+    static byte[] multipart(String boundary, String fileName, byte[] content, boolean richContent) {
         byte[] marker = ("--" + boundary).getBytes(StandardCharsets.US_ASCII);
         if (indexOf(content, marker) >= 0) {
             // A random 128-bit boundary inside the file will not happen by accident, and if it did
@@ -480,6 +494,10 @@ public final class AlmWriteClient {
         String head = "--" + boundary + crlf
                 + "Content-Disposition: form-data; name=\"filename\"" + crlf + crlf
                 + fileName + crlf
+                + (richContent
+                        ? "--" + boundary + crlf + "Content-Disposition: form-data; name=\"ref-subtype\"" + crlf + crlf
+                                + "1" + crlf
+                        : "")
                 + "--" + boundary + crlf
                 + "Content-Disposition: form-data; name=\"file\"; filename=\"" + fileName + "\""
                 + crlf

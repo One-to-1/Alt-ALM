@@ -79,6 +79,34 @@ describe('MemoEditor', () => {
     expect(button('Reload the record')).toBeTruthy()
   })
 
+  it('an inserted image is filed first, shown through our route, and saved at its ALM address', async () => {
+    const ALM = 'https://alm.example/qcbin/rest/domains/D/projects/P/requirements/7/attachments/shot.png'
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, status: 201, json: async () => ({ outcome: 'COMMITTED', id: '9', retried: false }) })
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ name: 'shot.png', src: ALM }) })
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ outcome: 'COMMITTED', id: '7', retried: false }) })
+    vi.stubGlobal('fetch', fetchMock)
+    document.execCommand = vi.fn((command: string, _ui?: boolean, value?: string) => {
+      if (command === 'insertHTML') body().insertAdjacentHTML('beforeend', value ?? '')
+      return true
+    }) as typeof document.execCommand
+    const { container } = render(<MemoEditor {...props()} />)
+    const input = container.querySelector('input[type=file]') as HTMLInputElement
+    fireEvent.change(input, { target: { files: [new File([new Uint8Array([0x89, 0x50])], 'shot.png', { type: 'image/png' })] } })
+
+    await waitFor(() => expect(body().querySelector('img')).not.toBeNull())
+    const img = body().querySelector('img')!
+    expect(img.getAttribute('src')).toContain('/api/attachments/requirements/7/9/image')
+    expect(fetchMock.mock.calls[0][0]).toContain('/api/records/requirements/7/memo-images')
+
+    fireEvent.click(button('Save description'))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3))
+    const sent = JSON.parse(fetchMock.mock.calls[2][1].body).fields.description
+    expect(sent).toContain(`src="${ALM}"`)
+    expect(sent).not.toContain('/api/attachments')
+  })
+
   it('a paste lands sanitised', () => {
     render(<MemoEditor {...props()} />)
     const exec = vi.fn()

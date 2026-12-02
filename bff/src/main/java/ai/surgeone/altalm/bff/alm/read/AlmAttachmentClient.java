@@ -178,6 +178,18 @@ public final class AlmAttachmentClient {
 
     // ==========================================================================================
 
+    /**
+     * The address a memo uses to embed one of this record's attachments (P5): ALM's absolute REST URL, whose
+     * last segment is the stored name, percent-encoded (probe 37 - a relative src is stripped by ALM, and the
+     * read path resolves the image by that decoded last segment). No request is made.
+     */
+    public String memoSrc(AlmProjectRef project, String collection, String id, String storedName) {
+        policy.checkMethod("GET", project);
+        return memberBase(project, collection, id) + "/"
+                // URLEncoder is form encoding: a space would become '+', which a path does not decode.
+                + URLEncoder.encode(storedName, StandardCharsets.UTF_8).replace("+", "%20");
+    }
+
     private String memberBase(AlmProjectRef project, String collection, String id) {
         return project.restBase(credentials.baseUrl())
                 + "/" + URLEncoder.encode(collection, StandardCharsets.UTF_8)

@@ -239,6 +239,22 @@ public class RecordController {
     }
 
     /**
+     * Files an image for a memo to embed (P5): {@link AttachmentService#uploadMemoImage}. 201 on a committed
+     * write; the response's {@code id} is the attachment's, and {@code GET /api/attachments/.../memo-src} turns
+     * it into the address the memo stores.
+     */
+    @PostMapping("/{collection}/{id}/memo-images")
+    public ResponseEntity<WriteDto.WriteResponse> memoImage(@PathVariable String collection,
+                                                            @PathVariable String id,
+                                                            @RequestParam(required = false) String project,
+                                                            @RequestPart("file") MultipartFile file)
+            throws IOException {
+        WriteDto.WriteResponse response = attachments.uploadMemoImage(resolve(project), collection, id,
+                file.getOriginalFilename(), file.getBytes());
+        return respond(response, HttpStatus.CREATED);
+    }
+
+    /**
      * Adds a parameter to a test. 201 on a committed write.
      *
      * <p>A route of its own because the create body is ALM knowledge the SPA should not hold — see

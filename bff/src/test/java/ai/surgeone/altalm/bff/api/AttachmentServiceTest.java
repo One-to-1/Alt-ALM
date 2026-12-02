@@ -125,7 +125,7 @@ class AttachmentServiceTest {
 
         private WriteDto.WriteResponse upload(String requested, AlmWriteClient.UploadResult result) {
             when(reads.list(SANDBOX, "requirements", "7")).thenReturn(List.of());
-            when(writes.upload(eq(SANDBOX), eq("requirements"), eq("7"), any(), any()))
+            when(writes.upload(eq(SANDBOX), eq("requirements"), eq("7"), any(), any(), eq(false)))
                     .thenReturn(result);
             return service.upload(SANDBOX, "requirements", "7", requested, new byte[]{1});
         }
@@ -138,7 +138,7 @@ class AttachmentServiceTest {
         private static final byte[] CONTENT = new byte[]{1, 2, 3};
 
         private WriteDto.WriteResponse uploadThatFailsWith5xx() {
-            when(writes.upload(eq(SANDBOX), eq("requirements"), eq("7"), eq("a.txt"), any()))
+            when(writes.upload(eq(SANDBOX), eq("requirements"), eq("7"), eq("a.txt"), any(), eq(false)))
                     .thenReturn(new AlmWriteClient.UploadResult(
                             AlmWriteResult.unknown("qccore.general-error", "boom", false),
                             Optional.empty()));
@@ -191,6 +191,22 @@ class AttachmentServiceTest {
 
             assertThat(uploadThatFailsWith5xx().verified()).isFalse();
         }
+    }
+
+    @Test
+    @DisplayName("P5: a memo image is filed as rich content, and only when its bytes are a PNG, JPEG or GIF")
+    void memoImage() {
+        byte[] png = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0};
+        when(reads.list(SANDBOX, "requirements", "7")).thenReturn(List.of());
+        when(writes.upload(eq(SANDBOX), eq("requirements"), eq("7"), eq("shot.png"), any(), eq(true)))
+                .thenReturn(new AlmWriteClient.UploadResult(AlmWriteResult.committed("21", false), Optional.of("shot.png")));
+
+        assertThat(service.uploadMemoImage(SANDBOX, "requirements", "7", "shot.png", png).id()).isEqualTo("21");
+
+        assertThatThrownBy(() -> service.uploadMemoImage(SANDBOX, "requirements", "7", "page.png",
+                "<html>".getBytes())).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("PNG, JPEG or GIF");
+        org.mockito.Mockito.verify(writes, org.mockito.Mockito.never())
+                .upload(any(), any(), any(), eq("page.png"), any(), org.mockito.ArgumentMatchers.anyBoolean());
     }
 
     @Test
