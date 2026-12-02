@@ -11,8 +11,6 @@ import org.springframework.stereotype.Service;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -84,29 +82,36 @@ public class VersionControlService {
         });
     }
 
-    /** The operation's parameters as JSON, or null when there are none (then no body and no content type). */
+    /**
+     * The operation's parameters as JSON, or null when there are none (then no body and no content type).
+     *
+     * <p>⚠️ FLAT, not wrapped. The reference's JSON sample wraps them - {@code {"CheckOutParameters":{"Comment":..}}}
+     * - and this server refuses exactly that with a 500 {@code Unrecognized field "CheckOutParameters" (class
+     * ...versioning.CheckOutParameters ... known properties: "Version", "Comment", "Ids")} - the body IS the
+     * parameters object (live, 2026-12-02; the refused attempt changed nothing). A check-out with no body: 201.
+     */
     static String body(VcOperation op, String comment) {
         String c = comment == null ? "" : comment.strip();
         return switch (op) {
-            case CHECK_OUT -> c.isEmpty() ? null : wrap("CheckOutParameters", Map.of("Comment", c));
+            case CHECK_OUT -> {
+                if (c.isEmpty()) {
+                    yield null;
+                }
+                ObjectNode m = MAPPER.createObjectNode();
+                m.put("Comment", c);
+                yield MAPPER.writeValueAsString(m);
+            }
             // OverrideLastVersion false: a check-in makes a NEW version, never rewrites the last one.
             case CHECK_IN -> {
-                Map<String, String> m = new LinkedHashMap<>();
+                ObjectNode m = MAPPER.createObjectNode();
                 if (!c.isEmpty()) {
                     m.put("Comment", c);
                 }
-                m.put("OverrideLastVersion", "false");
-                yield wrap("CheckInParameters", m);
+                m.put("OverrideLastVersion", false);
+                yield MAPPER.writeValueAsString(m);
             }
             case UNDO_CHECK_OUT -> null;
         };
-    }
-
-    private static String wrap(String root, Map<String, String> fields) {
-        ObjectNode outer = MAPPER.createObjectNode();
-        ObjectNode inner = outer.putObject(root);
-        fields.forEach(inner::put);
-        return MAPPER.writeValueAsString(outer);
     }
 
     private String status(AlmProjectRef project, String collection, String id) {

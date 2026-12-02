@@ -263,8 +263,12 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   6102, 21/21, DLRUN-001 linked a generated defect to the one Failed run. 1413 BFF + 294 SPA.
   🚀 **DEPLOYED (PR #26, 2026-12-02)** to the office server next to the ADO UI: `http://<server>:8080/`, `C:\AltALM`,
   task `AltALM`, firewall `AltALM (company LAN)` 192.168.0.0/16; secrets copied once with the user's OK. Layout and
-  redeploy: `docs/deploy.md`, `scripts/deploy/redeploy.sh`. **Open, for the user**: VC-project edit policy; OTA
-  sidecar language; a stock-client favorite on the sandbox (to learn the favorites format). Runs (S2: a
+  redeploy: `docs/deploy.md`, `scripts/deploy/redeploy.sh`.
+  ✅ **Version control (#177, PR #28, probe 55)**: check-out / check-in / undo-check-out, user-chosen; verified live by
+  one user-approved full cycle on a VC project (content unchanged, versions 3 -> 4). ⚠️ The documented JSON wrapper
+  is a 500 - bodies are FLAT. Edit (and memo edit) is offered on a VC record only while it is checked out.
+  1418 BFF + 298 SPA. Open: OTA sidecar language (recommended .NET Framework 4.8 x86 - built into the server);
+  favorites need one stock-client favorite on the sandbox. Runs (S2: a
   `Not Completed` PUT per instance via RunService, then a verdict on the run) not started. 1386 BFF + 272 SPA.
   ✅ **#61 RESOLVED (2026-12-02, PR #13)**: the test-set -> cycle field is `assign-rcyc` ("Target Cycle"), a writable
   REFERENCE whose choices resolve to `release-cycles`; `PUT test-sets/501 {assign-rcyc: 1018}` committed and read

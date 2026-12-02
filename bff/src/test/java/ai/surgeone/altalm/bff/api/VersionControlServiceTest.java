@@ -35,15 +35,13 @@ class VersionControlServiceTest {
     private final VersionControlService service = new VersionControlService(writes, reads, new AlmAccessPolicy(P, Set.of()));
 
     @Test
-    @DisplayName("the bodies are the reference's: check-in never overrides the last version; no comment, no body")
+    @DisplayName("flat parameter bodies; check-in never overrides the last version; no comment, no body")
     void bodies() {
         assertThat(VersionControlService.body(VcOperation.CHECK_OUT, " ")).isNull();
-        assertThat(VersionControlService.body(VcOperation.CHECK_OUT, "fix step 2"))
-                .isEqualTo("{\"CheckOutParameters\":{\"Comment\":\"fix step 2\"}}");
-        assertThat(VersionControlService.body(VcOperation.CHECK_IN, "done \"quoted\""))
-                .isEqualTo("{\"CheckInParameters\":{\"Comment\":\"done \\\"quoted\\\"\",\"OverrideLastVersion\":\"false\"}}");
-        assertThat(VersionControlService.body(VcOperation.CHECK_IN, null))
-                .isEqualTo("{\"CheckInParameters\":{\"OverrideLastVersion\":\"false\"}}");
+        // FLAT: the documented {"CheckOutParameters":{...}} wrapper is a 500 on this server (live, 2026-12-02).
+        assertThat(VersionControlService.body(VcOperation.CHECK_OUT, "fix step 2")).isEqualTo("{\"Comment\":\"fix step 2\"}");
+        assertThat(VersionControlService.body(VcOperation.CHECK_IN, null)).isEqualTo("{\"OverrideLastVersion\":false}");
+        assertThat(VersionControlService.body(VcOperation.CHECK_IN, "done")).isEqualTo("{\"Comment\":\"done\",\"OverrideLastVersion\":false}");
         assertThat(VersionControlService.body(VcOperation.UNDO_CHECK_OUT, "x")).isNull();
     }
 
