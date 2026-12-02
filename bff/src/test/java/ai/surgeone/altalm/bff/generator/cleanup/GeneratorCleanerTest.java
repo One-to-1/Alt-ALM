@@ -507,11 +507,11 @@ class GeneratorCleanerTest {
         // Instance 77 of our test 20, in a set this run did not create (500): deleting test 20 would delete or
         // orphan it and its runs. Found through test-instances' test-id, not parent-id.
         put("test-instances", "77", "test-id", "20", "cycle-id", "500");
-        when(entities.groups(any(), eq("test-instances"), eq("test-id"))).thenReturn(List.of(
-                new ai.surgeone.altalm.bff.alm.read.AlmGroup("test-id", "20", "20", "", 1, List.of())));
 
         CleanupPreview preview = cleaner.previewSweep(SANDBOX, RUN);
 
+        // ALM 500s a group-by on an id-valued field (live, 2026-12-02): the check must not use one.
+        org.mockito.Mockito.verify(entities, org.mockito.Mockito.never()).groups(any(), anyString(), anyString());
         assertThat(refs(preview)).contains("tests/21").doesNotContain("tests/20", "test-folders/10");
         assertThat(preview.refused()).anyMatch(r -> r.startsWith("tests/20"));
     }

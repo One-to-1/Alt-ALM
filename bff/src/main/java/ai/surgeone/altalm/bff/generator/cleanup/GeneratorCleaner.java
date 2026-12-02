@@ -520,8 +520,12 @@ public class GeneratorCleaner {
      * P4b: test instances hang off a set by {@code cycle-id} and off a test by {@code test-id}, not by
      * {@code parent-id}, so {@link #CHILDREN_OF} cannot see them. A generated set somebody added a real test to,
      * or a generated test somebody placed in their own set, holds an instance (and its runs) this run did not
-     * create; deleting the container would delete or orphan it. One group-by per field finds which of our
-     * containers have any instance at all, and only those are read row by row.
+     * create; deleting the container would delete or orphan it.
+     *
+     * <p>⚠️ Read with an OR filter over our containers' ids, NOT a group-by: ALM answers a group-by on an
+     * id-valued field ({@code cycle-id}, {@code test-id}, {@code parent-id}) with HTTP 500 on test-instances,
+     * test-sets and requirements, while {@code status}/{@code subtype-id} group fine (live, 2026-12-02 - the
+     * first version of this method did exactly that and broke every cleanup preview).
      */
     static final Map<GenEntity, String> INSTANCE_HOLDERS = Map.of(GenEntity.TEST_SET, "cycle-id", GenEntity.TEST, "test-id");
 
@@ -539,25 +543,8 @@ public class GeneratorCleaner {
             if (mine.isEmpty()) {
                 continue;
             }
-            Set<String> withInstances = new HashSet<>();
-            for (ai.surgeone.altalm.bff.alm.read.AlmGroup g
-                    : entities.groups(project, GenEntity.TEST_INSTANCE.collection(), h.getValue())) {
-                if (g.size() > 0) {
-                    withInstances.add(g.value());
-                }
-            }
-            for (String id : mine) {
-                if (!withInstances.contains(id)) {
-                    continue;
-                }
-                for (AlmEntityPage.AlmEntity row : entities.pageAll(project, GenEntity.TEST_INSTANCE.collection(),
-                        AlmQuery.none().filter(h.getValue(), id).fields("id"), MAX_ROWS)) {
-                    if (!ourInstances.contains(row.id().orElse(""))) {
-                        out.add(h.getKey().collection() + "/" + id);
-                        break;
-                    }
-                }
-            }
+            out.addAll(holdersOfForeign(project, GenEntity.TEST_INSTANCE, h.getValue(), mine, ourInstances,
+                    h.getKey()));
         }
         return out;
     }
@@ -565,13 +552,19 @@ public class GeneratorCleaner {
     /** {@code container/id} for every container in {@code parentIds} with a child not in {@code ourChildIds}. */
     private Set<String> parentsOfForeignChildren(AlmProjectRef project, GenEntity child, Set<String> parentIds,
                                                  Set<String> ourChildIds, GenEntity container) {
+        return holdersOfForeign(project, child, "parent-id", parentIds, ourChildIds, container);
+    }
+
+    /** {@code container/id} for every id in {@code holderIds} that {@code field} of a foreign {@code child} names. */
+    private Set<String> holdersOfForeign(AlmProjectRef project, GenEntity child, String field, Set<String> holderIds,
+                                        Set<String> ourChildIds, GenEntity container) {
         Set<String> out = new LinkedHashSet<>();
-        for (List<String> chunk : chunks(List.copyOf(parentIds))) {
+        for (List<String> chunk : chunks(List.copyOf(holderIds))) {
             for (AlmEntityPage.AlmEntity row : entities.pageAll(project, child.collection(),
-                    AlmQuery.none().filterAnyOf("parent-id", chunk).fields("id", "parent-id"), MAX_ROWS)) {
+                    AlmQuery.none().filterAnyOf(field, chunk).fields("id", field), MAX_ROWS)) {
                 String id = row.id().orElse("");
                 if (!ourChildIds.contains(id)) {
-                    row.first("parent-id").ifPresent(p -> out.add(container.collection() + "/" + p));
+                    row.first(field).ifPresent(p -> out.add(container.collection() + "/" + p));
                 }
             }
         }
