@@ -208,7 +208,18 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   is done: `send()` is one switch. Live: 15/15, one run per instance, verdict stored, instance follows. 1397 BFF + 272 SPA.
   ✅ **P4b COMPLETE.** 🟡 **P5 STARTED (2026-12-02)** - phase-start probe 52 done: REST image uploads (JPEG 585 KB,
   PNG 1.8 MB, memo `ref-subtype=1` and plain) come back byte-identical, so `IMAGE_COMPRESSION_LEVEL` does not touch
-  them. Next in P5: the memo editor (#26/#191), embedded-image authoring, `<<<param>>>` tokens, generator rich text. Runs (S2: a
+  them.
+  ✅ **P5 memo editor (#26/#191, PR #19, live-verified 2026-12-02)**: an "Edit <field>" button on every writable memo
+  tab except the comment field (append-only, probe 30). `MemoEditor` = contentEditable + toolbar (bold, italic,
+  underline, bullets, numbering, clear) over `execCommand`. Three sanitiser modes in `richText.ts`: display (read
+  path, unchanged), edit (`memoForEditing` - images STAY images, resolved through our route or outlined, with the
+  original src parked on `data-alm-src`; links untouched), store (`memoFromEditor` - restores every image's
+  original src, drops any other non-`data:` image, re-sanitises). Paste goes through `sanitizePaste` (remote images
+  dropped), drops are refused. Save = whole `<html><body>` document with the memo as read as `expectedValues`; an
+  unknown outcome offers only a reload. Typed `<<<user>>>` is stored `&lt;&lt;&lt;user&gt;&gt;&gt;` - exactly the
+  token form ALM needs (Route B authoring comes for free). Live on sandbox requirement 217: bold + token saved, the
+  memo's image kept its absolute ALM REST src, read view renders it. 1397 BFF + 289 SPA.
+  Next in P5: embedded-image authoring (upload + insert), generator rich-text strategy. Runs (S2: a
   `Not Completed` PUT per instance via RunService, then a verdict on the run) not started. 1386 BFF + 272 SPA.
   ✅ **#61 RESOLVED (2026-12-02, PR #13)**: the test-set -> cycle field is `assign-rcyc` ("Target Cycle"), a writable
   REFERENCE whose choices resolve to `release-cycles`; `PUT test-sets/501 {assign-rcyc: 1018}` committed and read

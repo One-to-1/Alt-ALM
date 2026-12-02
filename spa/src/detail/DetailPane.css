@@ -438,3 +438,11 @@
 .detail-edit:hover {
   border-color: var(--accent);
 }
+
+/* P5: the memo tab's one action, above the document it edits. */
+.detail-memo-edit {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin: var(--space-3) var(--space-4) 0;
+}

@@ -108,6 +108,29 @@ function filterStyle(style: string): string {
 let blockedImages = 0
 
 /**
+ * Which sanitiser this pass is (P5). The hook is global to DOMPurify, so the mode is module state, set and
+ * reset around each call by {@link withMode} - never left switched.
+ *
+ * - `display`: the read path. Remote image sources are parked, links open in a new tab.
+ * - `edit`: what goes into the memo editor. Images are parked exactly as for display, but links are left as
+ *   ALM stored them - target/rel injected here would be saved back into the record on every edit.
+ * - `store`: what is sent to ALM. An image keeps an absolute http(s) or data: source - by then it is the
+ *   memo's OWN original source, restored by {@link memoFromEditor}, and it is sent, never rendered.
+ */
+type Mode = 'display' | 'edit' | 'store'
+let mode: Mode = 'display'
+
+function withMode<T>(m: Mode, run: () => T): T {
+  const was = mode
+  mode = m
+  try {
+    return run()
+  } finally {
+    mode = was
+  }
+}
+
+/**
  * Two fixes DOMPurify cannot make for us, because both are policy rather than safety.
  *
  * **Images.** A memo's `<img>` points at an absolute `/qcbin` REST URL, which the browser cannot
@@ -131,7 +154,11 @@ DOMPurify.addHook('afterSanitizeAttributes', (node) => {
     if (kept) node.setAttribute('style', kept)
     else node.removeAttribute('style')
   }
-  if (node.tagName === 'IMG') {
+  if (node.tagName === 'IMG' && mode === 'store') {
+    // Only a source ALM can use survives into a write: a relative one would be silently stripped by ALM
+    // anyway (probe 37), and anything else is not an image location at all.
+    if (!/^(data:image\/|https?:\/\/)/i.test(node.getAttribute('src') ?? '')) node.removeAttribute('src')
+  } else if (node.tagName === 'IMG') {
     const src = node.getAttribute('src') ?? ''
     // Inline images survive: they carry their own bytes and reach nothing.
     if (!/^data:image\//i.test(src)) {
@@ -145,7 +172,7 @@ DOMPurify.addHook('afterSanitizeAttributes', (node) => {
       blockedImages += 1
     }
   }
-  if (node.tagName === 'A' && node.hasAttribute('href')) {
+  if (node.tagName === 'A' && node.hasAttribute('href') && mode === 'display') {
     node.setAttribute('target', '_blank')
     node.setAttribute('rel', 'noopener noreferrer nofollow')
   }
@@ -291,6 +318,87 @@ export function sanitizeMemo(html: string, images?: MemoImages): SanitizedMemo {
  * worse than none. `DOMParser` builds a detached document — nothing is executed and nothing enters
  * the live DOM — so this path is safe independently of the sanitiser.
  */
+const PURIFY_BASE = {
+  ALLOWED_TAGS,
+  ALLOWED_ATTR,
+  WHOLE_DOCUMENT: false,
+  ALLOW_DATA_ATTR: false,
+  ALLOW_ARIA_ATTR: false,
+}
+
+/** Marks the editor's images with where they really live, so a save can put that back (P5). */
+const ALM_SRC = 'data-alm-src'
+
+/**
+ * A memo prepared for the editor (P5, #26): sanitised like the read path, but every image STAYS an image. One
+ * of this record's attachments shows through {@code images}; any other keeps no source and is styled as
+ * unresolved. Either way its original source rides along on {@value ALM_SRC}, so {@link memoFromEditor} can
+ * write back exactly what ALM had - a save never turns a diagram into a placeholder.
+ */
+export function memoForEditing(html: string, images?: MemoImages): string {
+  if (!html || !html.trim()) return ''
+  const fragment = withMode('edit', () =>
+    DOMPurify.sanitize(html, { ...PURIFY_BASE, RETURN_DOM_FRAGMENT: true }),
+  )
+  fragment.querySelectorAll('img[data-blocked]').forEach((img) => {
+    img.removeAttribute('data-blocked')
+    const resolved = images ? images[attachmentNameOf(img.getAttribute(ALM_SRC) ?? '')] : undefined
+    if (resolved) {
+      img.setAttribute('src', resolved)
+    } else {
+      img.classList.add('memo-image-unresolved')
+      if (!img.getAttribute('alt')) img.setAttribute('alt', 'image not shown')
+    }
+  })
+  const box = document.createElement('div')
+  box.appendChild(fragment)
+  return box.innerHTML
+}
+
+/**
+ * What the editor holds, as the body of the memo to send - the inverse of {@link memoForEditing}. Every image
+ * gets back the source it came with; an image the user added has only an inline `data:` source (the paste
+ * path keeps nothing else), and an image that is neither is dropped rather than sent pointing at our own app.
+ * Parsed in a `<template>`, which is inert: nothing in it loads or runs while it is rewritten.
+ *
+ * Returns the BODY only - `''` for an empty editor, which clears the field (live, 2026-12-01). The caller
+ * wraps it in the `<html><body>` document ALM stores (probe 27).
+ */
+export function memoFromEditor(html: string): string {
+  const template = document.createElement('template')
+  template.innerHTML = html
+  template.content.querySelectorAll('img').forEach((img) => {
+    const original = img.getAttribute(ALM_SRC)
+    if (original) {
+      img.setAttribute('src', original)
+    } else if (!/^data:image\//i.test(img.getAttribute('src') ?? '')) {
+      img.remove()
+      return
+    }
+    img.removeAttribute(ALM_SRC)
+    img.classList.remove('memo-image-unresolved')
+    if (img.getAttribute('class') === '') img.removeAttribute('class')
+  })
+  const out = withMode('store', () => DOMPurify.sanitize(template.innerHTML, PURIFY_BASE)) as string
+  // An editor holding only whitespace or an empty paragraph is an empty memo, not a memo of nothing.
+  return memoToPlainText(out) === '' && !/<img\b/i.test(out) ? '' : out
+}
+
+/**
+ * Pasted HTML, made safe to put into the editor. A pasted image keeps only an inline `data:` source - one
+ * pointing at another host would be a request to that host from every reader of the record, which is
+ * exactly what the read path refuses to make.
+ */
+export function sanitizePaste(html: string): string {
+  const fragment = withMode('edit', () =>
+    DOMPurify.sanitize(html, { ...PURIFY_BASE, RETURN_DOM_FRAGMENT: true }),
+  )
+  fragment.querySelectorAll('img[data-blocked]').forEach((img) => img.remove())
+  const box = document.createElement('div')
+  box.appendChild(fragment)
+  return box.innerHTML
+}
+
 /**
  * Plain text → the HTML document a memo field stores. Escapes markup characters and turns each line break
  * into `<br>`: ALM collapses a raw newline to a space (probe 27), and the BFF refuses plain text with

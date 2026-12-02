@@ -1,0 +1,104 @@
+/* The memo editor (P5). The body is the same white "paper" as the read view (.detail-memo-rich), in both
+   themes and on purpose: memos carry their authors' colours, and a document that read one way and edited
+   another would be two documents. The toolbar sits on the pane's own surface, above the paper. */
+
+.memo-editor {
+  margin: var(--space-3) var(--space-4);
+}
+
+.memo-editor-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: 1px solid var(--border-strong);
+  border-bottom: none;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  background: var(--surface-alt);
+}
+
+.memo-editor-tool {
+  min-width: 28px;
+  height: 28px;
+  padding: 0 var(--space-2);
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.memo-editor-tool:hover:not(:disabled) {
+  background: var(--accent-bg);
+  border-color: var(--accent);
+}
+
+.memo-editor-tool:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.memo-editor-tool:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Each glyph shows what it does, so the toolbar reads without a legend. */
+.tool-bold { font-weight: 700; }
+.tool-italic { font-style: italic; font-family: Georgia, serif; }
+.tool-underline { text-decoration: underline; }
+.tool-removeFormat { text-decoration: line-through; }
+
+.memo-editor-body {
+  min-height: 160px;
+  max-height: 60vh;
+  overflow: auto;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-strong);
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+  background: #ffffff;
+  color: #161a20;
+  font-size: var(--text-base);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.memo-editor-body:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.memo-editor-body[contenteditable='false'] {
+  background: #f4f5f7;
+}
+
+.memo-editor-body p {
+  margin: 0 0 var(--space-2);
+}
+
+.memo-editor-body img {
+  max-width: 100%;
+  height: auto;
+}
+
+/* An image Alt-ALM cannot show still exists, and is still saved: it is drawn as an outlined box with its
+   alt text rather than vanishing, so nobody deletes it thinking the space is empty. */
+.memo-editor-body img.memo-image-unresolved {
+  display: inline-block;
+  min-width: 120px;
+  min-height: 32px;
+  padding: var(--space-1) var(--space-2);
+  border: 1px dashed #8a93a0;
+  border-radius: var(--radius-sm);
+  color: #5a6270;
+  font-size: var(--text-sm);
+}
+
+@media (forced-colors: active) {
+  .memo-editor-body {
+    background: Canvas;
+    color: CanvasText;
+  }
+}
