@@ -135,7 +135,8 @@ public class GeneratorCleaner {
     /** Nameless entities, in the order the sweep deletes them — before any named row. */
     static final List<GenEntity> SWEEP_LINK_ORDER = List.of(
             GenEntity.STEP_PARAMETER, GenEntity.DEFECT_LINK, GenEntity.REQ_COVERAGE, GenEntity.REQ_TRACE,
-            // P4b: before its set - a set deleted before its instances orphans them (no cascade).
+            // P4b: before its set and test. Probe 51: deleting a set takes its instances and their runs with
+            // it, so this order is not what prevents orphans - it keeps every delete one the preview listed.
             GenEntity.TEST_INSTANCE);
 
     /**
@@ -161,6 +162,16 @@ public class GeneratorCleaner {
             GenEntity.RELEASE, GenEntity.RELEASE_FOLDER,
             GenEntity.TEST_SET_FOLDER, GenEntity.TEST_SET_FOLDER,
             GenEntity.TEST_SET, GenEntity.TEST_SET_FOLDER);
+
+    /**
+     * A row's own parts, which stay when it stays. Unlike the tree walk up ({@link #PARENT_OF}), this goes
+     * DOWN, and only into a test's parts: a test kept because somebody's instance or run uses it keeps the
+     * steps and parameters that instance runs - a run copies its steps from them (probe 49). A kept folder
+     * does not keep its other tests.
+     */
+    static final Map<GenEntity, List<GenEntity>> PARTS_OF = Map.of(
+            GenEntity.TEST, List.of(GenEntity.DESIGN_STEP, GenEntity.TEST_PARAMETER),
+            GenEntity.TEST_PARAMETER, List.of(GenEntity.STEP_PARAMETER));
 
     private final GeneratorGate gate;
     private final GeneratorWriter writer;
@@ -219,6 +230,11 @@ public class GeneratorCleaner {
             }
             runIds.computeIfAbsent(GenEntity.ofCollection(s.collection()).orElseThrow(), k -> new LinkedHashSet<>())
                     .add(s.id());
+            if (GenEntity.ofCollection(s.collection()).orElseThrow() == GenEntity.RUN) {
+                // S2: a run is never deleted on its own - it goes with its instance (probe 51), and
+                // runs are not a collection the record API deletes. Recorded only to tell ours from others'.
+                continue;
+            }
             byCollection.computeIfAbsent(s.collection(), c -> new ArrayList<>()).add(s);
         }
 
@@ -257,7 +273,7 @@ public class GeneratorCleaner {
                         .put(i.id(), row.first("parent-id").orElse(""));
             }
         }
-        items = withoutHeldOpen(project, items, ours, refused);
+        items = withoutHeldOpen(project, items, ours, refused, runIds.getOrDefault(GenEntity.RUN, Set.of()));
         return new CleanupPreview(project, runId, DeletionTicket.Source.MANIFEST, items, refused);
     }
 
@@ -302,6 +318,8 @@ public class GeneratorCleaner {
         // same), while a single value is verified (probe log §1469). An OR list on id works, which
         // is why the replay's id reads can batch and this cannot.
         List<CleanupPreview.Item> items = new ArrayList<>();
+        // Each nameless row's owner end, so the held-open walk sees them like the replay does (PARTS_OF).
+        Map<GenEntity, Map<String, String>> linkOwners = new LinkedHashMap<>();
         for (GenEntity link : SWEEP_LINK_ORDER) {
             LinkEnds ends = LINK_ENDS.get(link);
             Set<String> linkSeen = new LinkedHashSet<>();
@@ -318,6 +336,8 @@ public class GeneratorCleaner {
                         continue;
                     }
                     items.add(new CleanupPreview.Item(link.collection(), id, ends.label(), true));
+                    linkOwners.computeIfAbsent(link, k -> new LinkedHashMap<>())
+                            .put(id, row.first(ends.ownerField()).orElse(""));
                 }
             }
         }
@@ -333,7 +353,10 @@ public class GeneratorCleaner {
         Map<GenEntity, Map<String, String>> ours = new LinkedHashMap<>();
         named.forEach((e, rows) -> rows.forEach(r -> ours.computeIfAbsent(e, k -> new LinkedHashMap<>())
                 .put(r.id().orElseThrow(), r.first("parent-id").orElse(""))));
-        items = withoutHeldOpen(project, items, ours, refused);
+        linkOwners.forEach((e, rows) -> ours.computeIfAbsent(e, k -> new LinkedHashMap<>()).putAll(rows));
+        // A sweep has no manifest, so it cannot tell this run's runs from anyone's: they go with their
+        // instance unchecked - the same known gap as the cascades in the class comment.
+        items = withoutHeldOpen(project, items, ours, refused, null);
         return new CleanupPreview(project, runId, DeletionTicket.Source.SWEEP, items, refused);
     }
 
@@ -470,7 +493,7 @@ public class GeneratorCleaner {
      */
     private List<CleanupPreview.Item> withoutHeldOpen(AlmProjectRef project, List<CleanupPreview.Item> items,
                                                       Map<GenEntity, Map<String, String>> ours,
-                                                      List<String> refused) {
+                                                      List<String> refused, Set<String> ourRuns) {
         Set<String> kept = new LinkedHashSet<>();
         for (Map.Entry<GenEntity, List<GenEntity>> c : CHILDREN_OF.entrySet()) {
             Set<String> containers = ours.getOrDefault(c.getKey(), Map.of()).keySet();
@@ -483,6 +506,9 @@ public class GeneratorCleaner {
             }
         }
         kept.addAll(holdersOfForeignInstances(project, items, ours));
+        if (ourRuns != null) {
+            kept.addAll(holdersOfForeignRuns(project, ours, ourRuns));
+        }
         // A kept row keeps its parent, up the tree, within the run's own rows.
         boolean grew = true;
         while (grew) {
@@ -498,6 +524,20 @@ public class GeneratorCleaner {
                 if (parent != null && ours.getOrDefault(parentEntity, Map.of()).containsKey(parent)
                         && kept.add(parentEntity.collection() + "/" + parent)) {
                     grew = true;
+                }
+            }
+        }
+        grew = !kept.isEmpty();
+        while (grew) {
+            grew = false;
+            for (Map.Entry<GenEntity, List<GenEntity>> owner : PARTS_OF.entrySet()) {
+                for (GenEntity part : owner.getValue()) {
+                    for (Map.Entry<String, String> row : ours.getOrDefault(part, Map.of()).entrySet()) {
+                        if (kept.contains(owner.getKey().collection() + "/" + row.getValue())
+                                && kept.add(part.collection() + "/" + row.getKey())) {
+                            grew = true;
+                        }
+                    }
                 }
             }
         }
@@ -545,6 +585,33 @@ public class GeneratorCleaner {
             }
             out.addAll(holdersOfForeign(project, GenEntity.TEST_INSTANCE, h.getValue(), mine, ourInstances,
                     h.getKey()));
+        }
+        return out;
+    }
+
+    /**
+     * S2: a generated instance somebody ran by hand holds a run this run did not start, and deleting the
+     * instance - or its set or test, which cascade to it (probe 51) - would delete that run. So the instance is
+     * kept, and with it the set and test it joins (an instance has no {@code parent-id} for the tree walk).
+     */
+    private Set<String> holdersOfForeignRuns(AlmProjectRef project, Map<GenEntity, Map<String, String>> ours,
+                                             Set<String> ourRuns) {
+        Set<String> instances = ours.getOrDefault(GenEntity.TEST_INSTANCE, Map.of()).keySet();
+        if (instances.isEmpty()) {
+            return Set.of();
+        }
+        Set<String> held = holdersOfForeign(project, GenEntity.RUN, "testcycl-id", instances, ourRuns,
+                GenEntity.TEST_INSTANCE);
+        Set<String> out = new LinkedHashSet<>(held);
+        List<String> heldIds = held.stream().map(r -> r.substring(r.indexOf('/') + 1)).toList();
+        for (List<String> chunk : chunks(heldIds)) {
+            for (AlmEntityPage.AlmEntity row : entities.pageAll(project, GenEntity.TEST_INSTANCE.collection(),
+                    AlmQuery.none().filterAnyOf("id", chunk).fields("id", "cycle-id", "test-id"), MAX_ROWS)) {
+                row.first("cycle-id").filter(ours.getOrDefault(GenEntity.TEST_SET, Map.of())::containsKey)
+                        .ifPresent(s -> out.add(GenEntity.TEST_SET.collection() + "/" + s));
+                row.first("test-id").filter(ours.getOrDefault(GenEntity.TEST, Map.of())::containsKey)
+                        .ifPresent(t -> out.add(GenEntity.TEST.collection() + "/" + t));
+            }
         }
         return out;
     }

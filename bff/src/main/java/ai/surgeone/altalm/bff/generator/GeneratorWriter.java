@@ -7,6 +7,7 @@ import ai.surgeone.altalm.bff.alm.write.AlmWriteValidator;
 import ai.surgeone.altalm.bff.api.LinkService;
 import ai.surgeone.altalm.bff.api.InstanceService;
 import ai.surgeone.altalm.bff.api.RecordService;
+import ai.surgeone.altalm.bff.api.RunService;
 import ai.surgeone.altalm.bff.api.TabDto;
 import ai.surgeone.altalm.bff.api.WriteDto;
 import ai.surgeone.altalm.bff.generator.plan.ProvenanceNames;
@@ -52,18 +53,98 @@ public class GeneratorWriter {
     private final RecordService records;
     private final LinkService links;
     private final InstanceService instances;
+    private final RunService runs;
 
     @org.springframework.beans.factory.annotation.Autowired
-    public GeneratorWriter(GeneratorGate gate, RecordService records, LinkService links, InstanceService instances) {
+    public GeneratorWriter(GeneratorGate gate, RecordService records, LinkService links, InstanceService instances,
+                           RunService runs) {
         this.gate = gate;
         this.records = records;
         this.links = links;
         this.instances = instances;
+        this.runs = runs;
+    }
+
+    /** P4b S1 wiring: instances, no runs. */
+    public GeneratorWriter(GeneratorGate gate, RecordService records, LinkService links, InstanceService instances) {
+        this(gate, records, links, instances, null);
     }
 
     /** Pre-P4b wiring, for tests that write no Test Lab rows. */
     public GeneratorWriter(GeneratorGate gate, RecordService records, LinkService links) {
-        this(gate, records, links, null);
+        this(gate, records, links, null, null);
+    }
+
+    /** The status a started run already has, so a plan whose verdict it is needs no second write. */
+    public static final String RUN_STARTED = "Not Completed";
+
+    /**
+     * P4b S2: starts one run on a generated instance and gives it its verdict - two writes, through
+     * {@link RunService} like Test Lab's "Start run" (probe 49): a {@code Not Completed} status on the INSTANCE,
+     * which makes ALM create the run, then the verdict on the RUN, which creates nothing.
+     *
+     * <p>⚠️ Never a verdict written to the instance: every instance status write creates another run.
+     *
+     * <p>A run that started but whose verdict did not store comes back unsettled WITH the run's id, so the
+     * run halts; resume finds the run by its instance and sends the verdict again ({@link #runVerdict}), which
+     * is safe because a run's status write is idempotent.
+     */
+    public RowOutcome startRun(WritePermit permit, String instanceId, String verdict) {
+        Objects.requireNonNull(permit, "permit");
+        try {
+            if (runs == null) {
+                // Inside the try, like createInstance: the Intent line is written, so this must settle.
+                throw new IllegalStateException("this writer was built without run support");
+            }
+            gate.requireExecutable(permit);
+            // Two reads around the write: the newest run before and after (RunService#start).
+            RowOutcome started = plusRequests(classify(runs.start(permit.project(), instanceId), permit.project()), 2);
+            if (!started.settled()) {
+                return started;
+            }
+            RowOutcome v = runVerdict(permit, started.id(), verdict);
+            return new RowOutcome(v.settled() ? started.kind() : v.kind(), started.id(), started.outcome(),
+                    started.verified(), started.retried(), v.settled() ? started.errorId() : v.errorId(),
+                    v.settled() ? started.detail()
+                            : "the run started (" + started.id() + ") but its verdict was not stored: " + v.detail(),
+                    started.requests() + v.requests());
+        } catch (RuntimeException e) {
+            return fromException(e, permit.project());
+        }
+    }
+
+    /**
+     * Writes a started run's verdict - idempotent, so resume re-sends it to a run it recovered. A verdict of
+     * {@value #RUN_STARTED} is what the start already wrote, and costs nothing.
+     */
+    public RowOutcome runVerdict(WritePermit permit, String runId, String verdict) {
+        Objects.requireNonNull(permit, "permit");
+        if (RUN_STARTED.equals(verdict)) {
+            return new RowOutcome(RowOutcome.Kind.COMMITTED, runId, "COMMITTED", false, false, "",
+                    "started; the verdict is the start's own status", 0);
+        }
+        try {
+            gate.requireExecutable(permit);
+            WriteDto.WriteResponse w = records.update(permit.project(), GenEntity.RUN.collection(), runId,
+                    Map.of("status", List.of(verdict)), Map.of());
+            // An update answers with the record's id or none; the run's id is already known either way.
+            boolean took = w != null && ("COMMITTED".equals(w.outcome())
+                    || ("UNKNOWN".equals(w.outcome()) && w.verified()));
+            RowOutcome c = classify(w, permit.project());
+            return took
+                    ? new RowOutcome(RowOutcome.Kind.COMMITTED, runId, w.outcome(), w.verified(), w.retried(),
+                            w.errorId(), c.detail(), c.requests())
+                    : new RowOutcome(c.kind() == RowOutcome.Kind.COMMITTED ? RowOutcome.Kind.UNRESOLVED_UNKNOWN
+                            : c.kind(), runId, c.outcome(), c.verified(), c.retried(), c.errorId(), c.detail(),
+                            c.requests());
+        } catch (RuntimeException e) {
+            return fromException(e, permit.project());
+        }
+    }
+
+    private static RowOutcome plusRequests(RowOutcome r, int extra) {
+        return new RowOutcome(r.kind(), r.id(), r.outcome(), r.verified(), r.retried(), r.errorId(), r.detail(),
+                r.requests() + extra);
     }
 
     /**
@@ -193,7 +274,11 @@ public class GeneratorWriter {
         }
         try {
             gate.requirePlannable(permit.project());
-            List<String> ids = records.findByIdentity(permit.project(), entity.collection(), identity);
+            // A run has no record-API identity (runs are not a writable collection): it is found by its
+            // instance, and the generator starts at most one run per instance (the gate).
+            List<String> ids = entity == GenEntity.RUN
+                    ? requireRuns().runsOf(permit.project(), identity.get("testcycl-id"))
+                    : records.findByIdentity(permit.project(), entity.collection(), identity);
             if (ids.isEmpty()) {
                 return new Lookup(Lookup.State.ABSENT, null, "");
             }
@@ -300,6 +385,13 @@ public class GeneratorWriter {
      * @param id     the row's id, only for {@link State#FOUND}
      * @param detail why, for anything but FOUND/ABSENT; pseudonymous
      */
+    private RunService requireRuns() {
+        if (runs == null) {
+            throw new IllegalStateException("this writer was built without run support");
+        }
+        return runs;
+    }
+
     public record Lookup(State state, String id, String detail) {
         public enum State { FOUND, ABSENT, AMBIGUOUS, FAILED }
 

@@ -2924,3 +2924,27 @@ instances per set. FINISHED 7/7 with no halt; both instances read back in the ge
 different generated test, subtype `hp.qc.test-instance.MANUAL`, status `No Run`. The REPLAY cleanup preview
 listed all 7 rows, instances before their set and tests. Records kept (no cleanup executed).
 
+## Probe 51 - how a run goes away: delete cascades (P4b S2, 2026-12-02)
+
+`scripts/probe/probe-run-delete.py`, sandbox. P4b S2 makes the generator start runs, and its cleanup deletes
+children before parents, so it had to know how a run is removed. One test (1 design step), three sets, one
+instance in each, one run started on each by a `Not Completed` instance PUT (probe 49). Every claim read back.
+
+- **H1 holds - `DELETE runs/{id}` removes the run and its run-steps** (HTTP 200; run and its one step gone).
+  ⚠️ The instance went back to **`No Run`**: the instance follows its latest run (probe 49) on a delete too.
+- **H2 - deleting an instance CASCADES** to its run and run-steps (HTTP 200, all three gone). Not refused.
+- **H3 - deleting a test SET cascades** to its instances and their runs (HTTP 200, all gone).
+
+**Consequence for the generator**: cleanup never deletes a run itself - runs are not a collection the record
+API deletes, and they go with their instance. ⚠️ That makes a run somebody started by hand on a generated
+instance something cleanup would destroy, so REPLAY keeps any generated instance holding a run its manifest
+did not record - with its set, its test, and (new, `PARTS_OF`) the test's own steps and parameters, from
+which the run's steps were copied. Verified live the same session: a manual "Start run" on one of three
+generated instances took that instance, its set, set folder, test, test folder and the test's design step out
+of the cleanup preview, and left the other two instances deletable. A SWEEP (no manifest) cannot tell its
+runs from anyone's and does not check them - the same known gap as the other cascades.
+
+**S2 live run, same session**: 1 test folder, 3 tests with one design step each, 1 set folder, 1 set, 3
+instances, `runsPerInstance` 1 - FINISHED 15/15; each instance has **exactly one** run, its status is the
+planned verdict, and the instance reads the same status (it follows its run). Records kept.
+

@@ -260,6 +260,14 @@ public class GeneratorGate {
         nonNegative(problems, "testSetFolders", c.testSetFolders());
         nonNegative(problems, "testSetsPerFolder", c.testSetsPerFolder());
         nonNegative(problems, "instancesPerSet", c.instancesPerSet());
+        nonNegative(problems, "runsPerInstance", c.runsPerInstance());
+        if (c.runsPerInstance() > 1) {
+            problems.add("runsPerInstance can be 0 or 1: every status write on an instance creates another run "
+                    + "(probe 49), so a second run could not be told apart from the first on resume");
+        }
+        if (c.runsPerInstance() > 0 && c.instancesPerSet() <= 0) {
+            problems.add("runsPerInstance needs instances: set instancesPerSet");
+        }
         if (c.testSetsPerFolder() > 0 && c.testSetFolders() <= 0) {
             problems.add("testSetsPerFolder needs at least one test-set folder: ALM's root holds folders, not sets");
         }
@@ -384,7 +392,9 @@ public class GeneratorGate {
         long sets = Math.max(0, c.testSets());
         sum = add(sum, Math.max(0, c.testSetFolders()));
         sum = add(sum, sets);
-        sum = add(sum, mul(sets, Math.min(Math.max(0, c.instancesPerSet()), tests)));
+        long instances = mul(sets, Math.min(Math.max(0, c.instancesPerSet()), tests));
+        sum = add(sum, instances);
+        sum = add(sum, mul(instances, Math.min(Math.max(0, c.runsPerInstance()), 1)));
         long defects = Math.max(0, c.defects());
         sum = add(sum, defects);
         sum = add(sum, defectLinks > 0 ? mul(defects, PlanResolver.MAX_LINKS_PER_DEFECT) : 0);

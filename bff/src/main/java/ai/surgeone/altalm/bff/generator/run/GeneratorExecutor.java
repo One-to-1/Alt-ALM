@@ -279,6 +279,16 @@ public class GeneratorExecutor {
                 long elapsed = clock.millis() - t0;
                 switch (found.state()) {
                     case FOUND -> {
+                        if (node.entity() == GenEntity.RUN) {
+                            // S2: the earlier attempt started this run, but its verdict may not have stored.
+                            // A run's status write is idempotent, so it is simply sent again.
+                            RowOutcome v = writer.runVerdict(permit, found.id(), verdictOf(body));
+                            if (!v.settled()) {
+                                return halt(run, manifest, ids, meter, key, v.kind(), v.errorId(),
+                                        "recovered run " + found.id() + ", but its verdict was not stored: "
+                                                + v.detail());
+                            }
+                        }
                         manifest.append(new ManifestLine.Settled(seq, key, collection,
                                 RowOutcome.Kind.RECOVERED, found.id(), null, false, false, "",
                                 elapsed, 1, clock.instant()));
@@ -328,19 +338,33 @@ public class GeneratorExecutor {
         return done;
     }
 
+    private static String verdictOf(Body body) {
+        List<String> status = body.fields().get("status");
+        return status == null || status.isEmpty() ? GeneratorWriter.RUN_STARTED : status.getFirst();
+    }
+
     /** The one write a row gets: a create for a named row, a link through its shape otherwise. */
     private RowOutcome send(WritePermit permit, GenNode node, Body body, ProjectContext context,
                             Map<String, GenEntity> entityOf, Map<String, String> testTypeOf) {
+        switch (node.entity()) {
+            case TEST_INSTANCE -> {
+                // P4b: the instance's subtype is derived from its test's (InstanceService). The test is this
+                // run's, so its type is the plan's literal - no read. A test the plan did not type reads it.
+                FieldValue test = node.single("test-id");
+                String testType = test instanceof FieldValue.Ref r ? testTypeOf.get(r.nodeKey()) : null;
+                return writer.createInstance(permit, body.fields().get("cycle-id").getFirst(),
+                        body.fields().get("test-id").getFirst(), testType);
+            }
+            // S2: a run is started on its instance, never created (probe 49).
+            case RUN -> {
+                return writer.startRun(permit, body.fields().get("testcycl-id").getFirst(), verdictOf(body));
+            }
+            default -> {
+                // every other entity is written by its kind, below
+            }
+        }
         if (node.entity().named()) {
             return writer.create(permit, node.entity(), body.fields(), body.identity());
-        }
-        if (node.entity() == GenEntity.TEST_INSTANCE) {
-            // P4b: the instance's subtype is derived from its test's (InstanceService). The test is this
-            // run's, so its type is the plan's literal - no read. A test the plan did not type reads it.
-            FieldValue test = node.single("test-id");
-            String testType = test instanceof FieldValue.Ref r ? testTypeOf.get(r.nodeKey()) : null;
-            return writer.createInstance(permit, body.fields().get("cycle-id").getFirst(),
-                    body.fields().get("test-id").getFirst(), testType);
         }
         if (node.entity().kind() == GenEntity.Kind.VALUE) {
             return writer.createValue(permit, node.entity(), body.fields(), body.identity());

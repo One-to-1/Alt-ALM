@@ -67,6 +67,16 @@ public class RunService {
     }
 
     /** The newest run of an instance — runs bind to it through {@code testcycl-id} (probe 6). */
+    /** Every run of one instance, oldest first - how the generator finds the run it started (P4b S2). */
+    public List<String> runsOf(AlmProjectRef project, String instanceId) {
+        if (instanceId == null || !instanceId.matches("\\d+")) {
+            throw new IllegalArgumentException("a test instance id is required, got '" + instanceId + "'");
+        }
+        return reads.pageAll(project, "runs", AlmQuery.none().filter("testcycl-id", instanceId).fields("id")
+                        .orderBy("id"), 1000).stream()
+                .map(AlmEntityPage.AlmEntity::id).flatMap(Optional::stream).toList();
+    }
+
     private Optional<String> latestRun(AlmProjectRef project, String instanceId) {
         AlmEntityPage page = reads.page(project, "runs", AlmQuery.none().filter("testcycl-id", instanceId)
                 .fields("id").orderByDescending("id").pageSize(1));
