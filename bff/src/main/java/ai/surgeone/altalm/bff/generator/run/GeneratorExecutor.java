@@ -218,6 +218,14 @@ public class GeneratorExecutor {
         List<GenNode> nodes = run.nodes();
         Map<String, GenEntity> entityOf = new HashMap<>();
         nodes.forEach(n -> entityOf.put(n.key(), n.entity()));
+        // The type each planned test is created with, so an instance of it needs no read to choose its own.
+        Map<String, String> testTypeOf = new HashMap<>();
+        nodes.stream().filter(n -> n.entity() == GenEntity.TEST)
+                .forEach(n -> {
+                    if (n.single("subtype-id") instanceof FieldValue.Literal l) {
+                        testTypeOf.put(n.key(), l.value());
+                    }
+                });
         Map<String, String> ids = new LinkedHashMap<>();
         for (GenNode n : nodes) {
             ManifestLine.Settled s = settled.get(n.key());
@@ -297,7 +305,7 @@ public class GeneratorExecutor {
 
             manifest.append(new ManifestLine.Intent(seq, key, collection, clock.instant()));
             long t0 = clock.millis();
-            RowOutcome outcome = send(permit, node, body, context, entityOf);
+            RowOutcome outcome = send(permit, node, body, context, entityOf, testTypeOf);
             long elapsed = clock.millis() - t0;
             manifest.append(new ManifestLine.Settled(seq, key, collection, outcome.kind(), outcome.id(),
                     outcome.outcome(), outcome.verified(), outcome.retried(), outcome.errorId(), elapsed,
@@ -322,9 +330,17 @@ public class GeneratorExecutor {
 
     /** The one write a row gets: a create for a named row, a link through its shape otherwise. */
     private RowOutcome send(WritePermit permit, GenNode node, Body body, ProjectContext context,
-                            Map<String, GenEntity> entityOf) {
+                            Map<String, GenEntity> entityOf, Map<String, String> testTypeOf) {
         if (node.entity().named()) {
             return writer.create(permit, node.entity(), body.fields(), body.identity());
+        }
+        if (node.entity() == GenEntity.TEST_INSTANCE) {
+            // P4b: the instance's subtype is derived from its test's (InstanceService). The test is this
+            // run's, so its type is the plan's literal - no read. A test the plan did not type reads it.
+            FieldValue test = node.single("test-id");
+            String testType = test instanceof FieldValue.Ref r ? testTypeOf.get(r.nodeKey()) : null;
+            return writer.createInstance(permit, body.fields().get("cycle-id").getFirst(),
+                    body.fields().get("test-id").getFirst(), testType);
         }
         if (node.entity().kind() == GenEntity.Kind.VALUE) {
             return writer.createValue(permit, node.entity(), body.fields(), body.identity());

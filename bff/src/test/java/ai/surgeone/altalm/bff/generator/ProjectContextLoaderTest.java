@@ -62,6 +62,8 @@ class ProjectContextLoaderTest {
         case "test-folders@0" -> List.of(new AlmTreeRoots.Row("2", "Subject"));
         // probe 42/43: release-folders answers -1 with the "Releases" root, id 1.
         case "release-folders@-1" -> List.of(new AlmTreeRoots.Row("1", "Releases"));
+        // probe 15: test-set-folders answers -1 with "Root", id 0 (its 0 query is the Recycle Bin trap).
+        case "test-set-folders@-1" -> List.of(new AlmTreeRoots.Row("0", "Root"));
         default -> List.of();
     };
 
@@ -160,6 +162,9 @@ class ProjectContextLoaderTest {
         assertThat(ctx.testTypes()).extracting(AlmEntityType::id).containsExactly("MANUAL");
         assertThat(ctx.unverified()).isEmpty();
         assertThat(ctx.fingerprint()).matches("[0-9a-f]{64}");
+        assertThat(ctx.rootIds()).containsEntry("test-set-folders", "0");
+        // P4b: discovered but NOT signed, so every pre-P4b run keeps its digest and stays resumable.
+        assertThat(ctx.fingerprintModel().toString()).doesNotContain("test-set-folders");
 
         InOrder order = inOrder(catalog, entities);
         order.verify(catalog).invalidate(SANDBOX);

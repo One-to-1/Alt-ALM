@@ -77,19 +77,22 @@ public final class GeneratorDto {
     public record CountsDto(Integer testFolders, Integer testsPerFolder, Integer requirements,
                             Integer requirementDepth, Integer requirementFanout, Integer releaseFolders,
                             Integer releasesPerFolder, Integer cyclesPerRelease, Integer milestonesPerRelease,
-                            Integer designStepsPerTest, Integer parametersPerTest, Integer defects) {
+                            Integer designStepsPerTest, Integer parametersPerTest, Integer defects,
+                            Integer testSetFolders, Integer testSetsPerFolder, Integer instancesPerSet) {
 
         static CountsDto of(GenerationPlan.Counts c) {
             return new CountsDto(c.testFolders(), c.testsPerFolder(), c.requirements(), c.requirementDepth(),
                     c.requirementFanout(), c.releaseFolders(), c.releasesPerFolder(), c.cyclesPerRelease(),
-                    c.milestonesPerRelease(), c.designStepsPerTest(), c.parametersPerTest(), c.defects());
+                    c.milestonesPerRelease(), c.designStepsPerTest(), c.parametersPerTest(), c.defects(),
+                    c.testSetFolders(), c.testSetsPerFolder(), c.instancesPerSet());
         }
 
         GenerationPlan.Counts toCounts() {
             return new GenerationPlan.Counts(or0(testFolders), or0(testsPerFolder), or0(requirements),
                     requirementDepth == null ? 1 : requirementDepth, or0(requirementFanout),
                     or0(releaseFolders), or0(releasesPerFolder), or0(cyclesPerRelease),
-                    or0(milestonesPerRelease), or0(designStepsPerTest), or0(parametersPerTest), or0(defects));
+                    or0(milestonesPerRelease), or0(designStepsPerTest), or0(parametersPerTest), or0(defects),
+                    or0(testSetFolders), or0(testSetsPerFolder), or0(instancesPerSet));
         }
 
         private static int or0(Integer v) {

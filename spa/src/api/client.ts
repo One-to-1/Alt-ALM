@@ -1403,6 +1403,10 @@ export interface GenerationCounts {
   designStepsPerTest?: number
   parametersPerTest?: number
   defects?: number
+  /** P4b: test-set folders, sets per folder, and distinct generated tests placed in every set. */
+  testSetFolders?: number
+  testSetsPerFolder?: number
+  instancesPerSet?: number
 }
 
 export interface GenerationDensity {

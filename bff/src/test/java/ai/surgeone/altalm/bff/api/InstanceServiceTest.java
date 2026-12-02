@@ -67,6 +67,24 @@ class InstanceServiceTest {
     }
 
     @Test
+    @DisplayName("review #15: a caller that knows the test's type (the generator) costs no read")
+    void knownTypeSkipsRead() {
+        RecordService records = mock(RecordService.class);
+        AlmEntityClient reads = mock(AlmEntityClient.class);
+        AlmMetadataCatalog metadata = mock(AlmMetadataCatalog.class);
+        when(metadata.types(any(), eq("test-instance"))).thenReturn(TYPES);
+        AlmProjectRef p = new AlmProjectRef("DOM", "PROJ");
+
+        new InstanceService(records, reads, metadata).add(p, "501", "44", "EXTERNAL-TEST");
+
+        verify(reads, never()).page(any(), any(), any());
+        verify(records).create(p, "test-instances",
+                Map.of("cycle-id", List.of("501"), "test-id", List.of("44"),
+                        "subtype-id", List.of("hp.qc.test-instance.external-test")),
+                Map.of("cycle-id", "501", "test-id", "44"));
+    }
+
+    @Test
     @DisplayName("bad ids are refused before anything is read or written")
     void badIds() {
         RecordService records = mock(RecordService.class);

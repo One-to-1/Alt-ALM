@@ -42,6 +42,7 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -497,6 +498,22 @@ class GeneratorCleanerTest {
                 .doesNotContain("tests/20", "test-folders/10", "design-steps/99");
         assertThat(preview.refused()).anyMatch(r -> r.startsWith("tests/20"))
                 .anyMatch(r -> r.startsWith("test-folders/10"));
+    }
+
+    @Test
+    @DisplayName("P4b review: a generated test that sits in somebody else's test set stays, with its folder")
+    void heldOpenByForeignInstance() {
+        seedS7();
+        // Instance 77 of our test 20, in a set this run did not create (500): deleting test 20 would delete or
+        // orphan it and its runs. Found through test-instances' test-id, not parent-id.
+        put("test-instances", "77", "test-id", "20", "cycle-id", "500");
+
+        CleanupPreview preview = cleaner.previewSweep(SANDBOX, RUN);
+
+        // ALM 500s a group-by on an id-valued field (live, 2026-12-02): the check must not use one.
+        org.mockito.Mockito.verify(entities, org.mockito.Mockito.never()).groups(any(), anyString(), anyString());
+        assertThat(refs(preview)).contains("tests/21").doesNotContain("tests/20", "test-folders/10");
+        assertThat(preview.refused()).anyMatch(r -> r.startsWith("tests/20"));
     }
 
     // ---------------------------------------------------------------------------------- the gate

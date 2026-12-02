@@ -55,15 +55,35 @@ public record GenerationPlan(String domain, String project, Long seed, Counts co
      * @param parametersPerTest    test-parameters defined on every generated test (Route A: a direct
      *                             create, no {@code <<<token>>>} in any step - tokens are P5)
      * @param defects              defects, which have no parent and no tree
+     * @param testSetFolders       P4b: test-set folders directly under the discovered test-set root
+     * @param testSetsPerFolder    test sets in <em>each</em> of those folders (never at the root, like tests)
+     * @param instancesPerSet      tests placed in every test set, each a distinct generated test - a second
+     *                             instance of one test in one set over REST is UNVERIFIED, so it is never planned
      */
     public record Counts(int testFolders, int testsPerFolder, int requirements, int requirementDepth,
                          int requirementFanout, int releaseFolders, int releasesPerFolder,
                          int cyclesPerRelease, int milestonesPerRelease, int designStepsPerTest,
-                         int parametersPerTest, int defects) {
+                         int parametersPerTest, int defects, int testSetFolders, int testSetsPerFolder,
+                         int instancesPerSet) {
 
         public Counts {
             // 0 is what an absent JSON member deserialises to; a flat list is what it has always meant.
             requirementDepth = requirementDepth == 0 ? 1 : requirementDepth;
+        }
+
+        /** S7's counts: no Test Lab branch. */
+        public Counts(int testFolders, int testsPerFolder, int requirements, int requirementDepth,
+                      int requirementFanout, int releaseFolders, int releasesPerFolder,
+                      int cyclesPerRelease, int milestonesPerRelease, int designStepsPerTest,
+                      int parametersPerTest, int defects) {
+            this(testFolders, testsPerFolder, requirements, requirementDepth, requirementFanout, releaseFolders,
+                    releasesPerFolder, cyclesPerRelease, milestonesPerRelease, designStepsPerTest, parametersPerTest,
+                    defects, 0, 0, 0);
+        }
+
+        /** Test sets in the whole run. */
+        public long testSets() {
+            return (long) testSetFolders * testSetsPerFolder;
         }
 
         /** S6's counts: no test chain, no defects. */

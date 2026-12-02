@@ -2873,3 +2873,41 @@ pins what Test Lab's UI depends on. Every claim judged on a read-back.
 - **Through the SPA** (Firefox, instance 12): Start run -> exactly one new run (29); step 1 Passed, step 2 Failed with
   a two-line actual result; run verdict Failed -> instance reads `Failed`, run-step 1110's `actual` stored as
   `Error banner shown<br />instead of the result`.
+
+## Probe 50 - a group-by on an id-valued field is HTTP 500 (P4b live run, read-only, 2026-12-02)
+
+**Origin**: the first live run of the generator's Test Lab branch (PR #15). The run itself finished 7/7, but its
+cleanup preview failed with `alm-unavailable`: the review fix had asked ALM for
+`test-instances/groups/test-id` to find which generated tests hold an instance.
+
+**Observation** (sandbox, through the BFF's `GET /api/groups/{collection}/{field}`, each after the BFF's own
+5xx retries):
+
+| collection | field | result |
+|---|---|---|
+| test-instances | `status` | 200 |
+| test-instances | `subtype-id` | 200 |
+| test-instances | `cycle-id` | **500** |
+| test-instances | `test-id` | **500** |
+| test-sets | `assign-rcyc` | 200 |
+| test-sets | `status` | 200 |
+| test-sets | `parent-id` | **500** |
+| requirements | `parent-id` | **500** |
+| tests | `parent-id` | 200 |
+| test-set-folders | `parent-id` | 404 |
+| design-steps | `parent-id` | 400 (refused by ALM as a read) |
+
+**Reading**: grouping by an id-valued field that points at another entity's row 500s on most collections;
+`tests` by `parent-id` is the exception, and `assign-rcyc` (a Reference to `release-cycles`) groups fine. The
+rule that separates them is UNVERIFIED - the field metadata of the failing and working fields has not been
+compared. Repeatable within the session (each request already retried by the BFF).
+
+**Consequence**: never use a group-by to ask "which of these ids have a child". The cleaner reads the children
+with an OR filter over the ids instead (`filterAnyOf`, the shape probe 20 verified), as its `parent-id` check
+already did. A unit test cannot catch this - only a live run has both halves.
+
+**Live run, same session**: plan of 1 test folder, 2 tests (MANUAL), 1 test-set folder, 1 test set, 2
+instances per set. FINISHED 7/7 with no halt; both instances read back in the generated set, each pointing at a
+different generated test, subtype `hp.qc.test-instance.MANUAL`, status `No Run`. The REPLAY cleanup preview
+listed all 7 rows, instances before their set and tests. Records kept (no cleanup executed).
+

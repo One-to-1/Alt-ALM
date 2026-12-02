@@ -210,6 +210,29 @@ class GeneratorGateTest {
                 new GenerationPlan.Density(0, 0, stepParams, defectLinks), GenerationPlan.Options.defaults());
     }
 
+    private static GenerationPlan lab(int folders, int tests, int setFolders, int setsPer, int perSet) {
+        return new GenerationPlan("DOM", "SANDBOX", 1L,
+                new GenerationPlan.Counts(folders, tests, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, setFolders, setsPer, perSet),
+                new GenerationPlan.Density(0), GenerationPlan.Options.defaults());
+    }
+
+    @Test
+    @DisplayName("P4b: sets need a folder, instances need sets, and never more per set than the run has tests")
+    void checkPlanTestLab() {
+        GeneratorGate g = gate(List.of(), false, false);
+        g.checkPlan(lab(1, 3, 1, 2, 3));
+        g.checkPlan(lab(0, 0, 2, 0, 0));
+        java.util.Map<GenerationPlan, String> bad = new java.util.LinkedHashMap<>();
+        bad.put(lab(1, 3, 0, 2, 0), "testSetsPerFolder needs at least one test-set folder");
+        bad.put(lab(1, 3, 1, 0, 2), "instancesPerSet needs at least one test set");
+        bad.put(lab(1, 2, 1, 1, 3), "instancesPerSet cannot exceed the run's tests");
+        bad.put(lab(1, 2, -1, 0, 0), "testSetFolders is negative");
+        bad.forEach((plan, reason) -> assertThatThrownBy(() -> g.checkPlan(plan))
+                .isInstanceOf(GeneratorRefusedException.class).hasMessageContaining(reason));
+        // 1 folder + 3 tests, 1 set folder + 2 sets, 2 x 3 instances
+        assertThat(GeneratorGate.worstCaseRows(lab(1, 3, 1, 2, 3).counts(), 0, 0, 0, 0)).isEqualTo(1 + 3 + 1 + 2 + 6);
+    }
+
     @Test
     @DisplayName("S7: the test chain and defects are accepted when each has what it hangs on")
     void checkPlanS7Accepts() {

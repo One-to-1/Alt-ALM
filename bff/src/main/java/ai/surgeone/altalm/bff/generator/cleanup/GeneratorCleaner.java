@@ -20,6 +20,7 @@ import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -109,7 +110,10 @@ public class GeneratorCleaner {
                     "test", GenEntity.TEST), "defect-link"),
             GenEntity.STEP_PARAMETER, new LinkEnds("parent-id", GenEntity.TEST_PARAMETER, "used-by-owner-id", null,
                     "used-by-owner-type", Map.of("design-step", GenEntity.DESIGN_STEP, "test", GenEntity.TEST),
-                    "step-parameter"));
+                    "step-parameter"),
+            // P4b: an instance's ends are its set (cycle-id, ALM's legacy name) and its test.
+            GenEntity.TEST_INSTANCE, new LinkEnds("cycle-id", GenEntity.TEST_SET, "test-id", GenEntity.TEST,
+                    "test instance"));
 
     /**
      * Named entities with no {@code parent-id} field at all. ⚠️ ALM refuses a whole read that names a
@@ -126,11 +130,13 @@ public class GeneratorCleaner {
     static final List<GenEntity> SWEEP_DELETE_ORDER = List.of(
             GenEntity.DESIGN_STEP, GenEntity.TEST_PARAMETER, GenEntity.TEST, GenEntity.TEST_FOLDER,
             GenEntity.REQUIREMENT, GenEntity.MILESTONE, GenEntity.RELEASE_CYCLE, GenEntity.RELEASE,
-            GenEntity.RELEASE_FOLDER, GenEntity.DEFECT);
+            GenEntity.RELEASE_FOLDER, GenEntity.DEFECT, GenEntity.TEST_SET, GenEntity.TEST_SET_FOLDER);
 
     /** Nameless entities, in the order the sweep deletes them — before any named row. */
     static final List<GenEntity> SWEEP_LINK_ORDER = List.of(
-            GenEntity.STEP_PARAMETER, GenEntity.DEFECT_LINK, GenEntity.REQ_COVERAGE, GenEntity.REQ_TRACE);
+            GenEntity.STEP_PARAMETER, GenEntity.DEFECT_LINK, GenEntity.REQ_COVERAGE, GenEntity.REQ_TRACE,
+            // P4b: before its set - a set deleted before its instances orphans them (no cascade).
+            GenEntity.TEST_INSTANCE);
 
     /**
      * Container → the entities that sit in it by {@code parent-id}. A container holding a child this
@@ -143,7 +149,8 @@ public class GeneratorCleaner {
             GenEntity.TEST, List.of(GenEntity.DESIGN_STEP, GenEntity.TEST_PARAMETER),
             GenEntity.REQUIREMENT, List.of(GenEntity.REQUIREMENT),
             GenEntity.RELEASE_FOLDER, List.of(GenEntity.RELEASE, GenEntity.RELEASE_FOLDER),
-            GenEntity.RELEASE, List.of(GenEntity.RELEASE_CYCLE, GenEntity.MILESTONE));
+            GenEntity.RELEASE, List.of(GenEntity.RELEASE_CYCLE, GenEntity.MILESTONE),
+            GenEntity.TEST_SET_FOLDER, List.of(GenEntity.TEST_SET, GenEntity.TEST_SET_FOLDER));
 
     /** A generated container's own parent entity, when that parent may also be the run's. */
     static final Map<GenEntity, GenEntity> PARENT_OF = Map.of(
@@ -151,7 +158,9 @@ public class GeneratorCleaner {
             GenEntity.TEST, GenEntity.TEST_FOLDER,
             GenEntity.REQUIREMENT, GenEntity.REQUIREMENT,
             GenEntity.RELEASE_FOLDER, GenEntity.RELEASE_FOLDER,
-            GenEntity.RELEASE, GenEntity.RELEASE_FOLDER);
+            GenEntity.RELEASE, GenEntity.RELEASE_FOLDER,
+            GenEntity.TEST_SET_FOLDER, GenEntity.TEST_SET_FOLDER,
+            GenEntity.TEST_SET, GenEntity.TEST_SET_FOLDER);
 
     private final GeneratorGate gate;
     private final GeneratorWriter writer;
@@ -473,6 +482,7 @@ public class GeneratorCleaner {
                         ours.getOrDefault(child, Map.of()).keySet(), c.getKey()));
             }
         }
+        kept.addAll(holdersOfForeignInstances(project, items, ours));
         // A kept row keeps its parent, up the tree, within the run's own rows.
         boolean grew = true;
         while (grew) {
@@ -506,16 +516,55 @@ public class GeneratorCleaner {
         return out;
     }
 
+    /**
+     * P4b: test instances hang off a set by {@code cycle-id} and off a test by {@code test-id}, not by
+     * {@code parent-id}, so {@link #CHILDREN_OF} cannot see them. A generated set somebody added a real test to,
+     * or a generated test somebody placed in their own set, holds an instance (and its runs) this run did not
+     * create; deleting the container would delete or orphan it.
+     *
+     * <p>⚠️ Read with an OR filter over our containers' ids, NOT a group-by: ALM answers a group-by on an
+     * id-valued field ({@code cycle-id}, {@code test-id}, {@code parent-id}) with HTTP 500 on test-instances,
+     * test-sets and requirements, while {@code status}/{@code subtype-id} group fine (live, 2026-12-02 - the
+     * first version of this method did exactly that and broke every cleanup preview).
+     */
+    static final Map<GenEntity, String> INSTANCE_HOLDERS = Map.of(GenEntity.TEST_SET, "cycle-id", GenEntity.TEST, "test-id");
+
+    private Set<String> holdersOfForeignInstances(AlmProjectRef project, List<CleanupPreview.Item> items,
+                                                  Map<GenEntity, Map<String, String>> ours) {
+        Set<String> ourInstances = new HashSet<>();
+        for (CleanupPreview.Item i : items) {
+            if (i.collection().equals(GenEntity.TEST_INSTANCE.collection())) {
+                ourInstances.add(i.id());
+            }
+        }
+        Set<String> out = new LinkedHashSet<>();
+        for (Map.Entry<GenEntity, String> h : INSTANCE_HOLDERS.entrySet()) {
+            Set<String> mine = ours.getOrDefault(h.getKey(), Map.of()).keySet();
+            if (mine.isEmpty()) {
+                continue;
+            }
+            out.addAll(holdersOfForeign(project, GenEntity.TEST_INSTANCE, h.getValue(), mine, ourInstances,
+                    h.getKey()));
+        }
+        return out;
+    }
+
     /** {@code container/id} for every container in {@code parentIds} with a child not in {@code ourChildIds}. */
     private Set<String> parentsOfForeignChildren(AlmProjectRef project, GenEntity child, Set<String> parentIds,
                                                  Set<String> ourChildIds, GenEntity container) {
+        return holdersOfForeign(project, child, "parent-id", parentIds, ourChildIds, container);
+    }
+
+    /** {@code container/id} for every id in {@code holderIds} that {@code field} of a foreign {@code child} names. */
+    private Set<String> holdersOfForeign(AlmProjectRef project, GenEntity child, String field, Set<String> holderIds,
+                                        Set<String> ourChildIds, GenEntity container) {
         Set<String> out = new LinkedHashSet<>();
-        for (List<String> chunk : chunks(List.copyOf(parentIds))) {
+        for (List<String> chunk : chunks(List.copyOf(holderIds))) {
             for (AlmEntityPage.AlmEntity row : entities.pageAll(project, child.collection(),
-                    AlmQuery.none().filterAnyOf("parent-id", chunk).fields("id", "parent-id"), MAX_ROWS)) {
+                    AlmQuery.none().filterAnyOf(field, chunk).fields("id", field), MAX_ROWS)) {
                 String id = row.id().orElse("");
                 if (!ourChildIds.contains(id)) {
-                    row.first("parent-id").ifPresent(p -> out.add(container.collection() + "/" + p));
+                    row.first(field).ifPresent(p -> out.add(container.collection() + "/" + p));
                 }
             }
         }

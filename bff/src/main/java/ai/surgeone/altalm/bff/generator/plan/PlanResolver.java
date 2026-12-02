@@ -92,6 +92,7 @@ public final class PlanResolver {
     static final String TRACE_TAG = "TRC";
     static final String STEP_PARAMETER_TAG = "SPAR";
     static final String DEFECT_LINK_TAG = "DLNK";
+    static final String INSTANCE_TAG = "TINS";
 
     /** The subtype name ALM's one nesting rule is phrased in (probe 43b). */
     static final String FOLDER_TYPE_NAME = "Folder";
@@ -311,6 +312,7 @@ public final class PlanResolver {
         }
 
         planTestChain(plan, runId, rng, testKeys, nodes);
+        planTestLab(plan, context, runId, rng, testKeys, nodes, unverified);
         planDefects(plan, context, runId, rng, requirementKeys, testKeys, nodes, problems, unverified);
 
         SortedCounts sorted = new SortedCounts();
@@ -319,6 +321,74 @@ public final class PlanResolver {
         String digest = CanonicalJson.digest(nodes, context.fingerprint(), plan.options().dateAnchor());
         return new ResolvedRun(runId, seed, plan.options().dateAnchor(), digest, nodes,
                 sorted.counts, unverified, problems);
+    }
+
+    /** ALM's built-in test-set type (probe 5 created sets with it); the only one the generator writes. */
+    static final String TEST_SET_SUBTYPE = "hp.qc.test-set.default";
+
+    /**
+     * P4b: test-set folders under the discovered root (level 0), test sets in them (level 1), and in every set
+     * {@code instancesPerSet} distinct generated tests (level 2). An instance's {@code cycle-id} is the TEST SET
+     * (ALM's legacy name, data-model §2.7) and its type is derived from the test's at write time
+     * ({@code InstanceService}), so the plan holds only the two ends. Its own random stream: a plan without a
+     * Test Lab branch resolves exactly as before, digest included.
+     */
+    private void planTestLab(GenerationPlan plan, ProjectContext context, String runId, SplitMix64 rng,
+                             List<String> testKeys, List<GenNode> nodes, List<String> unverified) {
+        GenerationPlan.Counts counts = plan.counts();
+        if (counts.testSetFolders() <= 0) {
+            return;
+        }
+        // The root as a LITERAL id, not FieldValue.root(): the context fingerprint does not sign this root
+        // (ProjectContext#fingerprintModel), so the digest must - a resume against a root that moved, or that
+        // discovery now answers differently (probe 15), is refused as a changed plan instead of writing there.
+        String root = context.rootIds().get(ProjectContext.TEST_SET_FOLDERS);
+        if (root == null) {
+            throw new ai.surgeone.altalm.bff.generator.GeneratorRefusedException(
+                    ai.surgeone.altalm.bff.generator.Refusal.Code.ROOT_UNRESOLVED,
+                    "this project's test-set root could not be found, so the plan's test sets have nowhere to go");
+        }
+        if (counts.testSetsPerFolder() > 0) {
+            unverified.add("test sets are created with ALM's built-in type " + TEST_SET_SUBTYPE
+                    + " (probe 5), which is not checked against this project's test-set types");
+        }
+        List<String> setKeys = new ArrayList<>();
+        int setOrdinal = 0;
+        for (int i = 1; i <= counts.testSetFolders(); i++) {
+            String folderKey = key(GenEntity.TEST_SET_FOLDER.code(), i);
+            nodes.add(named(folderKey, GenEntity.TEST_SET_FOLDER, 0, runId, i,
+                    FieldValue.literal(root), List.of(), new LinkedHashMap<>()));
+            for (int s = 0; s < Math.max(0, counts.testSetsPerFolder()); s++) {
+                String setKey = key(GenEntity.TEST_SET.code(), ++setOrdinal);
+                setKeys.add(setKey);
+                nodes.add(named(setKey, GenEntity.TEST_SET, 1, runId, setOrdinal, FieldValue.ref(folderKey),
+                        List.of(folderKey), single("subtype-id", FieldValue.literal(TEST_SET_SUBTYPE))));
+            }
+        }
+        int perSet = Math.min(Math.max(0, counts.instancesPerSet()), testKeys.size());
+        if (perSet == 0) {
+            return;
+        }
+        SplitMix64 instRng = rng.stream(INSTANCE_TAG);
+        int n = 0;
+        for (String setKey : setKeys) {
+            // A partial shuffle: perSet distinct tests, deterministic for the seed.
+            List<String> pool = new ArrayList<>(testKeys);
+            for (int i = 0; i < perSet; i++) {
+                int j = i + instRng.nextInt(pool.size() - i);
+                String picked = pool.get(j);
+                pool.set(j, pool.get(i));
+                pool.set(i, picked);
+                SequencedMap<String, List<FieldValue>> fields = new LinkedHashMap<>();
+                fields.put("cycle-id", List.of(FieldValue.ref(setKey)));
+                fields.put("test-id", List.of(FieldValue.ref(picked)));
+                SequencedMap<String, FieldValue> identity = new LinkedHashMap<>();
+                identity.put("cycle-id", FieldValue.ref(setKey));
+                identity.put("test-id", FieldValue.ref(picked));
+                nodes.add(new GenNode(key(INSTANCE_TAG, ++n), GenEntity.TEST_INSTANCE, 2, fields, identity,
+                        List.of(setKey, picked)));
+            }
+        }
     }
 
     /**

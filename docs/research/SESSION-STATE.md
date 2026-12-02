@@ -178,6 +178,23 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   bars = accent tint, a narrow bar's name sits beside it on a chip (never bare on dots); milestones not drawn (no
   REST read) and the caption says so. ✅ **P3 COMPLETE (2026-12-02).** 1376 BFF + 272 SPA. **Next: P4b** (generator:
   test sets -> instances -> Fast_Run runs, over RunService/InstanceService's verified routes).
+  ✅ **P4b S1 (PR #15, verified live 2026-12-02)**: Counts gain `testSetFolders`,
+  `testSetsPerFolder`, `instancesPerSet` (0 by default; gate: sets need a folder, instances need sets, never more per
+  set than the run's tests). Entities TEST_SET_FOLDER (SFLD), TEST_SET (TSET, `hp.qc.test-set.default`, probe 5),
+  TEST_INSTANCE (VALUE row, ends `cycle-id`=set + `test-id`; written through `InstanceService` so the subtype is
+  derived; cleanup sweeps it before its set). ⚠️ The test-set root is discovered but NOT in the context fingerprint
+  (and optional) so every pre-P4b run keeps its digest; goldens gained only 3 zero counts, digests unchanged.
+  **Review fixes (same PR):** the root goes into each test-set folder node as a LITERAL id, so a plan with test sets
+  signs it in its digest and a missing root is refused at resolve (not mid-run); only "no single root" is tolerated
+  (a transient failure still fails the load); cleanup keeps a generated set/test that holds an instance this run did
+  not make (`INSTANCE_HOLDERS`: set by `cycle-id`, test by `test-id`; an OR-filtered read - ⚠️ NOT a group-by, see
+  probe 50); the default
+  set type is stated as UNVERIFIED per project; a writer without Test Lab support settles the row. Deferred from the
+  review, now done: an instance of a generated test passes the plan's test subtype, so it costs no read. **Live run
+  (probe 50):** 1 test folder, 2 tests, 1 set folder, 1 set, 2 instances - FINISHED 7/7, both instances read back in
+  the set with the derived `hp.qc.test-instance.MANUAL`, status `No Run`; REPLAY cleanup preview lists all 7,
+  instances first. The live run caught the review fix's group-by 500ing every cleanup preview. Runs (S2: a
+  `Not Completed` PUT per instance via RunService, then a verdict on the run) not started. 1385 BFF + 272 SPA.
   ✅ **#61 RESOLVED (2026-12-02, PR #13)**: the test-set -> cycle field is `assign-rcyc` ("Target Cycle"), a writable
   REFERENCE whose choices resolve to `release-cycles`; `PUT test-sets/501 {assign-rcyc: 1018}` committed and read
   back, and `filter=assign-rcyc:1018` finds the set. The generic editor already offers it as a cycle picker; the

@@ -47,6 +47,9 @@ final class ManifestCodec {
                 m.put("designStepsPerTest", h.counts().designStepsPerTest());
                 m.put("parametersPerTest", h.counts().parametersPerTest());
                 m.put("defects", h.counts().defects());
+                m.put("testSetFolders", h.counts().testSetFolders());
+                m.put("testSetsPerFolder", h.counts().testSetsPerFolder());
+                m.put("instancesPerSet", h.counts().instancesPerSet());
                 m.put("coveragePerRequirement", h.density().coveragePerRequirement());
                 m.put("tracesPerRequirement", h.density().tracesPerRequirement());
                 m.put("stepParameterDensity", h.density().stepParameterDensity());
@@ -141,7 +144,10 @@ final class ManifestCodec {
                             integer(n, "requirementFanout", 0), integer(n, "releaseFolders", 0),
                             integer(n, "releasesPerFolder", 0), integer(n, "cyclesPerRelease", 0),
                             integer(n, "milestonesPerRelease", 0), integer(n, "designStepsPerTest", 0),
-                            integer(n, "parametersPerTest", 0), integer(n, "defects", 0)),
+                            integer(n, "parametersPerTest", 0), integer(n, "defects", 0),
+                            // P4b: absent in every earlier manifest, and absent means none.
+                            integer(n, "testSetFolders", 0), integer(n, "testSetsPerFolder", 0),
+                            integer(n, "instancesPerSet", 0)),
                     new GenerationPlan.Density(number(n, "coveragePerRequirement"),
                             number(n, "tracesPerRequirement", 0), number(n, "stepParameterDensity", 0),
                             number(n, "defectLinkDensity", 0)),

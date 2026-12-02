@@ -257,6 +257,19 @@ public class GeneratorGate {
         nonNegative(problems, "designStepsPerTest", c.designStepsPerTest());
         nonNegative(problems, "parametersPerTest", c.parametersPerTest());
         nonNegative(problems, "defects", c.defects());
+        nonNegative(problems, "testSetFolders", c.testSetFolders());
+        nonNegative(problems, "testSetsPerFolder", c.testSetsPerFolder());
+        nonNegative(problems, "instancesPerSet", c.instancesPerSet());
+        if (c.testSetsPerFolder() > 0 && c.testSetFolders() <= 0) {
+            problems.add("testSetsPerFolder needs at least one test-set folder: ALM's root holds folders, not sets");
+        }
+        if (c.instancesPerSet() > 0 && Math.max(0, c.testSets()) == 0) {
+            problems.add("instancesPerSet needs at least one test set");
+        }
+        if (c.instancesPerSet() > 0 && c.instancesPerSet() > Math.max(0, c.tests())) {
+            problems.add("instancesPerSet cannot exceed the run's tests: every instance in a set is a different "
+                    + "generated test (a second instance of one test over REST is UNVERIFIED)");
+        }
         if ((c.designStepsPerTest() > 0 || c.parametersPerTest() > 0) && Math.max(0, c.tests()) == 0) {
             problems.add("designStepsPerTest and parametersPerTest need at least one test");
         }
@@ -368,6 +381,10 @@ public class GeneratorGate {
         sum = add(sum, stepParameters > 0
                 ? mul(tests, mul(Math.max(0, c.designStepsPerTest()), Math.max(0, c.parametersPerTest())))
                 : 0);
+        long sets = Math.max(0, c.testSets());
+        sum = add(sum, Math.max(0, c.testSetFolders()));
+        sum = add(sum, sets);
+        sum = add(sum, mul(sets, Math.min(Math.max(0, c.instancesPerSet()), tests)));
         long defects = Math.max(0, c.defects());
         sum = add(sum, defects);
         sum = add(sum, defectLinks > 0 ? mul(defects, PlanResolver.MAX_LINKS_PER_DEFECT) : 0);

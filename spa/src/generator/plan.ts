@@ -32,6 +32,10 @@ export const DEFAULT_DRAFT: PlanDraft = {
     designStepsPerTest: 2,
     parametersPerTest: 2,
     defects: 3,
+    // P4b: off by default, so a default plan creates exactly what it did before the Test Lab branch existed.
+    testSetFolders: 0,
+    testSetsPerFolder: 0,
+    instancesPerSet: 0,
   },
   density: {
     coveragePerRequirement: 0.6,

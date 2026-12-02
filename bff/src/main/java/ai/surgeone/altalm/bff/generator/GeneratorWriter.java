@@ -5,6 +5,7 @@ import ai.surgeone.altalm.bff.alm.read.AlmProjectRef;
 import ai.surgeone.altalm.bff.alm.read.AlmReadRetry;
 import ai.surgeone.altalm.bff.alm.write.AlmWriteValidator;
 import ai.surgeone.altalm.bff.api.LinkService;
+import ai.surgeone.altalm.bff.api.InstanceService;
 import ai.surgeone.altalm.bff.api.RecordService;
 import ai.surgeone.altalm.bff.api.TabDto;
 import ai.surgeone.altalm.bff.api.WriteDto;
@@ -50,11 +51,38 @@ public class GeneratorWriter {
     private final GeneratorGate gate;
     private final RecordService records;
     private final LinkService links;
+    private final InstanceService instances;
 
-    public GeneratorWriter(GeneratorGate gate, RecordService records, LinkService links) {
+    @org.springframework.beans.factory.annotation.Autowired
+    public GeneratorWriter(GeneratorGate gate, RecordService records, LinkService links, InstanceService instances) {
         this.gate = gate;
         this.records = records;
         this.links = links;
+        this.instances = instances;
+    }
+
+    /** Pre-P4b wiring, for tests that write no Test Lab rows. */
+    public GeneratorWriter(GeneratorGate gate, RecordService records, LinkService links) {
+        this(gate, records, links, null);
+    }
+
+    /**
+     * P4b: adds one generated test to one generated test set, through {@link InstanceService} — the same path,
+     * subtype derivation and verification as the Execution Grid's "Add tests".
+     */
+    public RowOutcome createInstance(WritePermit permit, String testSetId, String testId, String testType) {
+        Objects.requireNonNull(permit, "permit");
+        try {
+            if (instances == null) {
+                // Inside the try: the executor has already written the row's Intent line, so this must
+                // settle as an outcome - a throw would leave the manifest with no Settled or Halted line.
+                throw new IllegalStateException("this writer was built without Test Lab support");
+            }
+            gate.requireExecutable(permit);
+            return classify(instances.add(permit.project(), testSetId, testId, testType), permit.project());
+        } catch (RuntimeException e) {
+            return fromException(e, permit.project());
+        }
     }
 
     /**
