@@ -205,7 +205,10 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   (probe 51): runs are never deleted, they cascade with the instance; REPLAY keeps an instance holding a run it
   did not start, with its set, test and the test's own parts (`PARTS_OF` - this also changed S7: a test held
   open by a foreign step now keeps its generated steps/params instead of losing them). The deferred review item
-  is done: `send()` is one switch. Live: 15/15, one run per instance, verdict stored, instance follows. 1397 BFF + 272 SPA. Runs (S2: a
+  is done: `send()` is one switch. Live: 15/15, one run per instance, verdict stored, instance follows. 1397 BFF + 272 SPA.
+  ✅ **P4b COMPLETE.** 🟡 **P5 STARTED (2026-12-02)** - phase-start probe 52 done: REST image uploads (JPEG 585 KB,
+  PNG 1.8 MB, memo `ref-subtype=1` and plain) come back byte-identical, so `IMAGE_COMPRESSION_LEVEL` does not touch
+  them. Next in P5: the memo editor (#26/#191), embedded-image authoring, `<<<param>>>` tokens, generator rich text. Runs (S2: a
   `Not Completed` PUT per instance via RunService, then a verdict on the run) not started. 1386 BFF + 272 SPA.
   ✅ **#61 RESOLVED (2026-12-02, PR #13)**: the test-set -> cycle field is `assign-rcyc` ("Target Cycle"), a writable
   REFERENCE whose choices resolve to `release-cycles`; `PUT test-sets/501 {assign-rcyc: 1018}` committed and read
