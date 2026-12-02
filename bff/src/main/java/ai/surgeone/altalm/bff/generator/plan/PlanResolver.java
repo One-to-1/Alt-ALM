@@ -93,6 +93,17 @@ public final class PlanResolver {
     static final String STEP_PARAMETER_TAG = "SPAR";
     static final String DEFECT_LINK_TAG = "DLNK";
     static final String INSTANCE_TAG = "TINS";
+    static final String RUN_TAG = "RUN";
+    /**
+     * P4b S2: a started run's verdict - the spec's pass/fail mix (Passed 65 / Failed 20 / Blocked 5), with its
+     * "No Run" 10% as {@code Not Completed}: a run that exists has been started, and an instance the plan does
+     * not run is what {@code runsPerInstance = 0} is for.
+     */
+    static final String NOT_COMPLETED = "Not Completed";
+
+    static String verdict(int percentile) {
+        return percentile < 65 ? "Passed" : percentile < 85 ? "Failed" : percentile < 90 ? "Blocked" : NOT_COMPLETED;
+    }
 
     /** The subtype name ALM's one nesting rule is phrased in (probe 43b). */
     static final String FOLDER_TYPE_NAME = "Folder";
@@ -371,6 +382,7 @@ public final class PlanResolver {
         }
         SplitMix64 instRng = rng.stream(INSTANCE_TAG);
         int n = 0;
+        List<String> instanceKeys = new ArrayList<>();
         for (String setKey : setKeys) {
             // A partial shuffle: perSet distinct tests, deterministic for the seed.
             List<String> pool = new ArrayList<>(testKeys);
@@ -385,9 +397,27 @@ public final class PlanResolver {
                 SequencedMap<String, FieldValue> identity = new LinkedHashMap<>();
                 identity.put("cycle-id", FieldValue.ref(setKey));
                 identity.put("test-id", FieldValue.ref(picked));
-                nodes.add(new GenNode(key(INSTANCE_TAG, ++n), GenEntity.TEST_INSTANCE, 2, fields, identity,
+                String instanceKey = key(INSTANCE_TAG, ++n);
+                instanceKeys.add(instanceKey);
+                nodes.add(new GenNode(instanceKey, GenEntity.TEST_INSTANCE, 2, fields, identity,
                         List.of(setKey, picked)));
             }
+        }
+        if (counts.runsPerInstance() <= 0) {
+            return;
+        }
+        // S2: one run per instance (the gate caps it at 1). Its own stream, so adding runs to a plan moves
+        // nothing that was planned before them. Identity is the instance alone: on resume, the one run on
+        // a generated instance is ours (a second one halts as ambiguous rather than being guessed at).
+        SplitMix64 runRng = rng.stream(RUN_TAG);
+        int r = 0;
+        for (String instanceKey : instanceKeys) {
+            SequencedMap<String, List<FieldValue>> fields = new LinkedHashMap<>();
+            fields.put("testcycl-id", List.of(FieldValue.ref(instanceKey)));
+            fields.put("status", List.of(FieldValue.literal(verdict(runRng.nextInt(100)))));
+            SequencedMap<String, FieldValue> identity = new LinkedHashMap<>();
+            identity.put("testcycl-id", FieldValue.ref(instanceKey));
+            nodes.add(new GenNode(key(RUN_TAG, ++r), GenEntity.RUN, 3, fields, identity, List.of(instanceKey)));
         }
     }
 

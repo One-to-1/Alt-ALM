@@ -88,6 +88,48 @@ class TestLabPlanTest {
         });
     }
 
+    private ResolvedRun resolveRuns(int runsPerInstance, long seed) {
+        GenerationPlan.Counts counts = new GenerationPlan.Counts(2, 3, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 3, 4,
+                runsPerInstance);
+        GenerationPlan plan = new GenerationPlan("DOM", "SANDBOX", seed, counts, new GenerationPlan.Density(0),
+                new GenerationPlan.Options("MANUAL", ANCHOR));
+        return resolver.resolve(plan, ctx, "000000", seed);
+    }
+
+    @Test
+    @DisplayName("S2: one run per instance, after it, found by its instance alone, with a verdict from the mix")
+    void runs() {
+        ResolvedRun run = resolveRuns(1, 7L);
+        List<GenNode> instances = of(run, GenEntity.TEST_INSTANCE);
+        List<GenNode> runs = of(run, GenEntity.RUN);
+        assertThat(runs).hasSize(instances.size());
+        Set<String> verdicts = new HashSet<>();
+        runs.forEach(r -> {
+            assertThat(r.level()).isEqualTo(3);
+            assertThat(r.identity()).containsOnlyKeys("testcycl-id");
+            assertThat(r.dependsOn()).hasSize(1).allSatisfy(d -> assertThat(d).startsWith("TINS-"));
+            verdicts.add(r.single("status").toString());
+        });
+        assertThat(runs.stream().map(r -> r.dependsOn().getFirst()).distinct()).hasSize(instances.size());
+        assertThat(verdicts).allSatisfy(v -> assertThat(v).containsAnyOf("Passed", "Failed", "Blocked", "Not Completed"));
+        // The mix (65/20/5/10), on the percentile alone.
+        assertThat(PlanResolver.verdict(0)).isEqualTo("Passed");
+        assertThat(PlanResolver.verdict(64)).isEqualTo("Passed");
+        assertThat(PlanResolver.verdict(65)).isEqualTo("Failed");
+        assertThat(PlanResolver.verdict(85)).isEqualTo("Blocked");
+        assertThat(PlanResolver.verdict(90)).isEqualTo("Not Completed");
+    }
+
+    @Test
+    @DisplayName("S2: adding runs leaves every earlier node as it was, and no runs is S1's digest")
+    void runsMoveNothingElse() {
+        ResolvedRun without = resolveRuns(0, 9L);
+        ResolvedRun with = resolveRuns(1, 9L);
+        assertThat(with.nodes().stream().filter(n -> n.entity() != GenEntity.RUN).toList())
+                .isEqualTo(without.nodes());
+        assertThat(without.digest()).isEqualTo(resolve(1, 3, 4, 9L).digest());
+    }
+
     @Test
     @DisplayName("instancesPerSet above the run's tests is capped at the tests there are")
     void capped() {

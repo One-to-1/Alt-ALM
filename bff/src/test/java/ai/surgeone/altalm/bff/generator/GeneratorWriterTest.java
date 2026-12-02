@@ -134,6 +134,70 @@ class GeneratorWriterTest {
         }
 
         @Test
+        @DisplayName("P4b S2: a run is STARTED on its instance, then its verdict goes to the RUN - never the instance")
+        void runStartsThenTakesItsVerdict() {
+            ai.surgeone.altalm.bff.api.RunService runs = mock(ai.surgeone.altalm.bff.api.RunService.class);
+            GeneratorWriter runWriter = new GeneratorWriter(gate, records, links, null, runs);
+            when(runs.start(SANDBOX, "14")).thenReturn(response("COMMITTED", "40", false));
+            when(records.update(eq(SANDBOX), eq("runs"), eq("40"), anyMap(), anyMap()))
+                    .thenReturn(response("COMMITTED", "40", false));
+
+            RowOutcome out = runWriter.startRun(permit, "14", "Failed");
+
+            assertThat(out.kind()).isEqualTo(RowOutcome.Kind.COMMITTED);
+            assertThat(out.id()).isEqualTo("40");
+            org.mockito.Mockito.verify(records).update(SANDBOX, "runs", "40", Map.of("status", List.of("Failed")), Map.of());
+            org.mockito.Mockito.verify(records, org.mockito.Mockito.never())
+                    .update(any(), eq("test-instances"), anyString(), anyMap(), anyMap());
+        }
+
+        @Test
+        @DisplayName("P4b S2: a Not Completed verdict is the start's own status - one write, no second")
+        void notCompletedIsOneWrite() {
+            ai.surgeone.altalm.bff.api.RunService runs = mock(ai.surgeone.altalm.bff.api.RunService.class);
+            GeneratorWriter runWriter = new GeneratorWriter(gate, records, links, null, runs);
+            when(runs.start(SANDBOX, "14")).thenReturn(response("COMMITTED", "40", false));
+
+            assertThat(runWriter.startRun(permit, "14", "Not Completed").settled()).isTrue();
+            verifyNoInteractions(records);
+        }
+
+        @Test
+        @DisplayName("P4b S2: a verdict that did not store halts WITH the run's id; no run at all halts without one")
+        void verdictFailureHalts() {
+            ai.surgeone.altalm.bff.api.RunService runs = mock(ai.surgeone.altalm.bff.api.RunService.class);
+            GeneratorWriter runWriter = new GeneratorWriter(gate, records, links, null, runs);
+            when(runs.start(SANDBOX, "14")).thenReturn(response("COMMITTED", "40", false));
+            when(records.update(eq(SANDBOX), eq("runs"), eq("40"), anyMap(), anyMap()))
+                    .thenReturn(response("UNKNOWN", null, false));
+            RowOutcome out = runWriter.startRun(permit, "14", "Passed");
+            assertThat(out.settled()).isFalse();
+            assertThat(out.id()).isEqualTo("40");
+            assertThat(out.detail()).contains("verdict was not stored");
+
+            when(runs.start(SANDBOX, "15")).thenReturn(response("UNKNOWN", null, false));
+            assertThat(runWriter.startRun(permit, "15", "Passed").settled()).isFalse();
+            assertThat(writer.startRun(permit, "14", "Passed").settled())
+                    .as("a writer without run support settles the row as a failure, never crashes").isFalse();
+        }
+
+        @Test
+        @DisplayName("P4b S2: a run is found by its instance through RunService - one is FOUND, two are AMBIGUOUS")
+        void runLookup() {
+            ai.surgeone.altalm.bff.api.RunService runs = mock(ai.surgeone.altalm.bff.api.RunService.class);
+            GeneratorWriter runWriter = new GeneratorWriter(gate, records, links, null, runs);
+            when(runs.runsOf(SANDBOX, "14")).thenReturn(List.of("40"));
+            when(runs.runsOf(SANDBOX, "15")).thenReturn(List.of("41", "42"));
+            when(runs.runsOf(SANDBOX, "16")).thenReturn(List.of());
+            assertThat(runWriter.find(permit, GenEntity.RUN, Map.of("testcycl-id", "14")).id()).isEqualTo("40");
+            assertThat(runWriter.find(permit, GenEntity.RUN, Map.of("testcycl-id", "15")).state())
+                    .isEqualTo(GeneratorWriter.Lookup.State.AMBIGUOUS);
+            assertThat(runWriter.find(permit, GenEntity.RUN, Map.of("testcycl-id", "16")).state())
+                    .isEqualTo(GeneratorWriter.Lookup.State.ABSENT);
+            verifyNoInteractions(records);
+        }
+
+        @Test
         @DisplayName("S7: a value row is created through the record path with its identity, and settles")
         void valueRowCreates() {
             Map<String, List<String>> sp = new java.util.LinkedHashMap<>();

@@ -59,16 +59,30 @@ public record GenerationPlan(String domain, String project, Long seed, Counts co
      * @param testSetsPerFolder    test sets in <em>each</em> of those folders (never at the root, like tests)
      * @param instancesPerSet      tests placed in every test set, each a distinct generated test - a second
      *                             instance of one test in one set over REST is UNVERIFIED, so it is never planned
+     * @param runsPerInstance      P4b S2: runs started on every generated instance, 0 or 1 - one run per instance
+     *                             is what makes a run findable again by its instance alone on resume, because
+     *                             every status write on an instance creates another run (probe 49)
      */
     public record Counts(int testFolders, int testsPerFolder, int requirements, int requirementDepth,
                          int requirementFanout, int releaseFolders, int releasesPerFolder,
                          int cyclesPerRelease, int milestonesPerRelease, int designStepsPerTest,
                          int parametersPerTest, int defects, int testSetFolders, int testSetsPerFolder,
-                         int instancesPerSet) {
+                         int instancesPerSet, int runsPerInstance) {
 
         public Counts {
             // 0 is what an absent JSON member deserialises to; a flat list is what it has always meant.
             requirementDepth = requirementDepth == 0 ? 1 : requirementDepth;
+        }
+
+        /** P4b S1's counts: no runs. */
+        public Counts(int testFolders, int testsPerFolder, int requirements, int requirementDepth,
+                      int requirementFanout, int releaseFolders, int releasesPerFolder,
+                      int cyclesPerRelease, int milestonesPerRelease, int designStepsPerTest,
+                      int parametersPerTest, int defects, int testSetFolders, int testSetsPerFolder,
+                      int instancesPerSet) {
+            this(testFolders, testsPerFolder, requirements, requirementDepth, requirementFanout, releaseFolders,
+                    releasesPerFolder, cyclesPerRelease, milestonesPerRelease, designStepsPerTest, parametersPerTest,
+                    defects, testSetFolders, testSetsPerFolder, instancesPerSet, 0);
         }
 
         /** S7's counts: no Test Lab branch. */

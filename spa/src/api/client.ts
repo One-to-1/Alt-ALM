@@ -1407,6 +1407,8 @@ export interface GenerationCounts {
   testSetFolders?: number
   testSetsPerFolder?: number
   instancesPerSet?: number
+  /** P4b S2: 0 or 1 - a run started on every instance, with a verdict from the pass/fail mix. */
+  runsPerInstance?: number
 }
 
 export interface GenerationDensity {

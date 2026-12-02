@@ -130,7 +130,12 @@ public final class GeneratorFixtures {
                 Map.entry("test-parameter", FIXTURES.resolve("write-probe/r4-test-parameter-fields.json")),
                 Map.entry("step-parameter", FIXTURES.resolve("write-probe/customization-fields-step-parameter.json")),
                 Map.entry("defect", FIXTURES.resolve("customization-fields-defect.json")),
-                Map.entry("defect-link", FIXTURES.resolve("write-probe/customization-fields-defect-link.json")));
+                Map.entry("defect-link", FIXTURES.resolve("write-probe/customization-fields-defect-link.json")),
+                // P4b: the Test Lab chain, captured from the sandbox like the rest.
+                Map.entry("test-set-folder", FIXTURES.resolve("customization-fields-test-set-folder.json")),
+                Map.entry("test-set", FIXTURES.resolve("customization-fields-test-set.json")),
+                Map.entry("test-instance", FIXTURES.resolve("customization-fields-test-instance.json")),
+                Map.entry("run", FIXTURES.resolve("customization-fields-run.json")));
         files.forEach((entity, file) -> {
             List<FieldDescriptor> fields = parse(file);
             when(catalog.fields(any(), eq(entity))).thenReturn(fields);

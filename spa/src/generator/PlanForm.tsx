@@ -2,7 +2,7 @@ import type { GenerationCounts, GenerationDensity } from '../api/client.ts'
 import type { PlanDraft } from './plan.ts'
 import { InfoTip } from '../shell/InfoTip.tsx'
 
-const COUNT_FIELDS: { key: keyof GenerationCounts; label: string; group: string }[] = [
+const COUNT_FIELDS: { key: keyof GenerationCounts; label: string; group: string; max?: number }[] = [
   { key: 'testFolders', label: 'Test folders', group: 'Test plan' },
   { key: 'testsPerFolder', label: 'Tests per folder', group: 'Test plan' },
   { key: 'designStepsPerTest', label: 'Design steps per test', group: 'Test plan' },
@@ -18,6 +18,9 @@ const COUNT_FIELDS: { key: keyof GenerationCounts; label: string; group: string 
   { key: 'testSetFolders', label: 'Test set folders', group: 'Test Lab' },
   { key: 'testSetsPerFolder', label: 'Test sets per folder', group: 'Test Lab' },
   { key: 'instancesPerSet', label: 'Tests in each set', group: 'Test Lab' },
+  // At most one: every status write on an instance creates another run (probe 49), so a second run could not
+  // be told apart from the first when a halted run resumes. The server refuses more; the input says so first.
+  { key: 'runsPerInstance', label: 'Runs per instance (0 or 1)', group: 'Test Lab', max: 1 },
 ]
 
 const DENSITY_FIELDS: { key: keyof GenerationDensity; label: string }[] = [
@@ -52,14 +55,13 @@ export function PlanForm({ draft, onChange, disabled }: Props) {
                 className="field"
                 type="number"
                 min={0}
+                max={f.max}
                 step={1}
                 value={draft.counts[f.key]}
-                onChange={(e) =>
-                  onChange({
-                    ...draft,
-                    counts: { ...draft.counts, [f.key]: Math.max(0, Math.trunc(Number(e.target.value) || 0)) },
-                  })
-                }
+                onChange={(e) => {
+                  const n = Math.max(0, Math.trunc(Number(e.target.value) || 0))
+                  onChange({ ...draft, counts: { ...draft.counts, [f.key]: f.max === undefined ? n : Math.min(f.max, n) } })
+                }}
               />
             </label>
           ))}

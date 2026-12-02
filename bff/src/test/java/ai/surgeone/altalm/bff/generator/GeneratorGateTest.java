@@ -234,6 +234,25 @@ class GeneratorGateTest {
     }
 
     @Test
+    @DisplayName("P4b S2: runsPerInstance is 0 or 1, needs instances, and counts one row per instance")
+    void checkPlanRuns() {
+        GeneratorGate g = gate(List.of(), false, false);
+        java.util.function.IntFunction<GenerationPlan> runs = n -> new GenerationPlan("DOM", "SANDBOX", 1L,
+                new GenerationPlan.Counts(1, 3, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, n),
+                new GenerationPlan.Density(0), GenerationPlan.Options.defaults());
+        g.checkPlan(runs.apply(1));
+        assertThatThrownBy(() -> g.checkPlan(runs.apply(2))).isInstanceOf(GeneratorRefusedException.class)
+                .hasMessageContaining("0 or 1");
+        GenerationPlan noInstances = new GenerationPlan("DOM", "SANDBOX", 1L,
+                new GenerationPlan.Counts(1, 3, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 0, 1),
+                new GenerationPlan.Density(0), GenerationPlan.Options.defaults());
+        assertThatThrownBy(() -> g.checkPlan(noInstances)).isInstanceOf(GeneratorRefusedException.class)
+                .hasMessageContaining("runsPerInstance needs instances");
+        // 1 folder + 3 tests, 1 set folder + 2 sets, 6 instances, 6 runs
+        assertThat(GeneratorGate.worstCaseRows(runs.apply(1).counts(), 0, 0, 0, 0)).isEqualTo(1 + 3 + 1 + 2 + 6 + 6);
+    }
+
+    @Test
     @DisplayName("S7: the test chain and defects are accepted when each has what it hangs on")
     void checkPlanS7Accepts() {
         GeneratorGate g = gate(List.of(), false, false);

@@ -46,7 +46,7 @@ public final class PreviewRenderer {
             }
             // Coverage always answers 5xx and commits on this deployment (probes 38, 39), so each
             // coverage row is a POST plus the verify read that settles it.
-            requests += node.entity() == GenEntity.REQ_COVERAGE ? 2 : 1;
+            requests += requestsFor(node);
             anyTyped |= node.fields().containsKey("type-id");
 
             List<String> order = wireOrder(node);
@@ -102,6 +102,20 @@ public final class PreviewRenderer {
             case FieldValue.Literal l -> l.value();
             case FieldValue.Ref r -> ID_PLACEHOLDER;
             case FieldValue.Root r -> ID_PLACEHOLDER;
+        };
+    }
+
+    /**
+     * Requests one row costs. Coverage: the POST plus the verify read that settles it. An instance: the test's
+     * type is the plan's, so only the POST. A run (S2): the newest run read before and after the start, the
+     * start itself, and the verdict unless it is the start's own {@code Not Completed}.
+     */
+    static int requestsFor(GenNode node) {
+        return switch (node.entity()) {
+            case REQ_COVERAGE -> 2;
+            case RUN -> node.single("status") instanceof ai.surgeone.altalm.bff.generator.plan.FieldValue.Literal l
+                    && GeneratorWriter.RUN_STARTED.equals(l.value()) ? 3 : 4;
+            default -> 1;
         };
     }
 }

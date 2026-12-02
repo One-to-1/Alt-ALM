@@ -194,7 +194,18 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   (probe 50):** 1 test folder, 2 tests, 1 set folder, 1 set, 2 instances - FINISHED 7/7, both instances read back in
   the set with the derived `hp.qc.test-instance.MANUAL`, status `No Run`; REPLAY cleanup preview lists all 7,
   instances first. The live run caught the review fix's group-by 500ing every cleanup preview. Probe 50: ALM 500s
-  a group-by on any field its metadata marks non-`groupable`; `GridService.groups` now refuses those with a 400 (PR #16). Runs (S2: a
+  a group-by on any field its metadata marks non-`groupable`; `GridService.groups` now refuses those with a 400 (PR #16).
+  ✅ **P4b S2 - runs (PR #17, live-verified 2026-12-02)**: `runsPerInstance` (0 or 1 - the gate refuses more,
+  because a second run on one instance could not be told from the first on resume). A RUN node (level 3,
+  identity `testcycl-id` = its instance) is STARTED via `RunService.start` (one `Not Completed` instance PUT),
+  then its verdict goes to the RUN (`PUT runs/{id}`), never the instance. Verdict mix Passed 65 / Failed 20 /
+  Blocked 5 / Not Completed 10 (the spec's "No Run" is an unrun instance - `runsPerInstance 0`); own RNG stream,
+  so earlier nodes and every pre-S2 digest are unchanged. Resume: an attempted run is found by its instance
+  (`RunService.runsOf`; two runs halt AMBIGUOUS) and its verdict is re-sent - never a second start. Cleanup
+  (probe 51): runs are never deleted, they cascade with the instance; REPLAY keeps an instance holding a run it
+  did not start, with its set, test and the test's own parts (`PARTS_OF` - this also changed S7: a test held
+  open by a foreign step now keeps its generated steps/params instead of losing them). The deferred review item
+  is done: `send()` is one switch. Live: 15/15, one run per instance, verdict stored, instance follows. 1397 BFF + 272 SPA. Runs (S2: a
   `Not Completed` PUT per instance via RunService, then a verdict on the run) not started. 1386 BFF + 272 SPA.
   ✅ **#61 RESOLVED (2026-12-02, PR #13)**: the test-set -> cycle field is `assign-rcyc` ("Target Cycle"), a writable
   REFERENCE whose choices resolve to `release-cycles`; `PUT test-sets/501 {assign-rcyc: 1018}` committed and read

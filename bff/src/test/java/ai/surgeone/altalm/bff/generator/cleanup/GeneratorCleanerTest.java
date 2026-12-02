@@ -487,15 +487,18 @@ class GeneratorCleanerTest {
     }
 
     @Test
-    @DisplayName("S7: a test holding somebody else's design step stays, and so does its folder")
+    @DisplayName("S7: a test holding somebody else's design step stays, with its folder and (S2) its own parts")
     void heldOpenTest() {
         seedS7();
         put("design-steps", "99", "name", "Real step", "parent-id", "20");
 
         CleanupPreview preview = cleaner.previewSweep(SANDBOX, RUN);
 
-        assertThat(refs(preview)).contains("design-steps/90", "tests/21")
-                .doesNotContain("tests/20", "test-folders/10", "design-steps/99");
+        // P4b S2 (PARTS_OF): a kept test keeps its generated step 90, parameter 91 and step-parameter 92 too -
+        // before S2 they were deleted out from under a test somebody was using.
+        assertThat(refs(preview)).contains("tests/21")
+                .doesNotContain("tests/20", "test-folders/10", "design-steps/99", "design-steps/90",
+                        "test-parameters/91", "step-parameters/92");
         assertThat(preview.refused()).anyMatch(r -> r.startsWith("tests/20"))
                 .anyMatch(r -> r.startsWith("test-folders/10"));
     }
@@ -514,6 +517,61 @@ class GeneratorCleanerTest {
         org.mockito.Mockito.verify(entities, org.mockito.Mockito.never()).groups(any(), anyString(), anyString());
         assertThat(refs(preview)).contains("tests/21").doesNotContain("tests/20", "test-folders/10");
         assertThat(preview.refused()).anyMatch(r -> r.startsWith("tests/20"));
+    }
+
+    /** P4b S2: folder 10 > tests 20, 21; set folder 50 > set 51 holding instances 52 (test 20), 53 (test 21); a run on each. */
+    private void seedLabRun() {
+        put("test-folders", "10", "name", P + "TFLD-001", "parent-id", "2");
+        put("tests", "20", "name", P + "TEST-001", "parent-id", "10");
+        put("tests", "21", "name", P + "TEST-002", "parent-id", "10");
+        put("design-steps", "70", "name", P + "STEP-001", "parent-id", "21");
+        put("test-set-folders", "50", "name", P + "SFLD-001", "parent-id", "0");
+        put("test-sets", "51", "name", P + "TSET-001", "parent-id", "50");
+        put("test-instances", "52", "cycle-id", "51", "test-id", "20");
+        put("test-instances", "53", "cycle-id", "51", "test-id", "21");
+        put("runs", "60", "testcycl-id", "52");
+        put("runs", "61", "testcycl-id", "53");
+        var header = new ManifestLine.Header(ManifestLine.VERSION, RUN, 42L, "d", SANDBOX.pseudonym(),
+                "ALTALM-GEN", new GenerationPlan.Counts(1, 2, 0), new GenerationPlan.Density(0),
+                "MANUAL", null, 9, Instant.EPOCH);
+        try (Manifest m = store.create(header)) {
+            String[][] rows = {
+                    {"test-folders", "10", "TFLD-001"}, {"tests", "20", "TEST-001"}, {"tests", "21", "TEST-002"},
+                    {"design-steps", "70", "STEP-001"}, {"test-set-folders", "50", "SFLD-001"}, {"test-sets", "51", "TSET-001"},
+                    {"test-instances", "52", "TINS-001"}, {"test-instances", "53", "TINS-002"},
+                    {"runs", "60", "RUN-001"}, {"runs", "61", "RUN-002"}};
+            for (int i = 0; i < rows.length; i++) {
+                m.append(new ManifestLine.Settled(i + 1, rows[i][2], rows[i][0], RowOutcome.Kind.COMMITTED,
+                        rows[i][1], "COMMITTED", false, false, "", 1, 1, Instant.EPOCH));
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("P4b S2: replay never deletes a run - it goes with its instance (probe 51)")
+    void runsGoWithTheirInstance() {
+        seedLabRun();
+
+        CleanupPreview preview = cleaner.previewReplay(SANDBOX, RUN);
+
+        assertThat(refs(preview)).containsExactly("test-instances/53", "test-instances/52", "test-sets/51",
+                "test-set-folders/50", "design-steps/70", "tests/21", "tests/20", "test-folders/10");
+        assertThat(preview.refused()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("P4b S2: an instance somebody ran by hand stays, with its set, its test and their folders")
+    void heldOpenByForeignRun() {
+        seedLabRun();
+        put("runs", "62", "testcycl-id", "53");
+
+        CleanupPreview preview = cleaner.previewReplay(SANDBOX, RUN);
+
+        assertThat(refs(preview)).containsExactly("test-instances/52", "tests/20");
+        assertThat(preview.refused()).anyMatch(r -> r.startsWith("test-instances/53"))
+                .anyMatch(r -> r.startsWith("test-sets/51")).anyMatch(r -> r.startsWith("tests/21"))
+                .as("a kept test keeps its steps: the foreign run was copied from them")
+                .anyMatch(r -> r.startsWith("design-steps/70"));
     }
 
     // ---------------------------------------------------------------------------------- the gate

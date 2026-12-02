@@ -41,7 +41,13 @@ public enum GenEntity {
     // value row whose provenance is its two ends, a generated test set and a generated test.
     TEST_SET_FOLDER("test-set-folders", "test-set-folder", "SFLD", Kind.NAMED),
     TEST_SET("test-sets", "test-set", "TSET", Kind.NAMED),
-    TEST_INSTANCE("test-instances", "test-instance", null, Kind.VALUE);
+    TEST_INSTANCE("test-instances", "test-instance", null, Kind.VALUE),
+    /**
+     * P4b S2: a run, which cannot be created - only STARTED, by a {@code Not Completed} status write on its
+     * instance (probe 49), then given its verdict by a write to the run itself. Nameless; it is found again by
+     * its instance ({@code testcycl-id}), and goes with its instance on delete (probe 51).
+     */
+    RUN("runs", "run", null, Kind.VALUE);
 
     /** What sort of row an entity is, which decides how it is written and how cleanup recognises it. */
     public enum Kind { NAMED, LINK, VALUE }

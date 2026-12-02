@@ -36,6 +36,7 @@ export const DEFAULT_DRAFT: PlanDraft = {
     testSetFolders: 0,
     testSetsPerFolder: 0,
     instancesPerSet: 0,
+    runsPerInstance: 0,
   },
   density: {
     coveragePerRequirement: 0.6,

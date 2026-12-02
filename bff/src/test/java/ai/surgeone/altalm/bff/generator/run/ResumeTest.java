@@ -113,6 +113,45 @@ class ResumeTest {
     }
 
     @Test
+    @DisplayName("P4b S2: a run whose verdict did not store is recovered by its instance, its verdict sent again - "
+            + "never a second start")
+    void runVerdictResentOnResume() {
+        ProjectContext s = GeneratorFixtures.sandboxContext();
+        Map<String, String> roots = new java.util.HashMap<>(s.rootIds());
+        roots.put(ProjectContext.TEST_SET_FOLDERS, "0");
+        ProjectContext ctx = ProjectContext.of(s.project(), roots, s.requirementTypes(), s.testTypes(), s.lists(),
+                s.linkShapes(), s.unverified(), s.users(), s.defectLookups());
+        ExecutorRig rig = new ExecutorRig(dir, ctx);
+        GenerationPlan plan = new GenerationPlan("DOM", "SANDBOX", 42L,
+                new GenerationPlan.Counts(1, 2, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 1),
+                new GenerationPlan.Density(0), new GenerationPlan.Options("MANUAL", ExecutorRig.ANCHOR));
+        ResolvedRun run = rig.resolve(plan);
+        String firstRun = ExecutorRig.keys(run, GenEntity.RUN).getFirst();
+        String verdict = ((ai.surgeone.altalm.bff.generator.plan.FieldValue.Literal) run.nodes().stream()
+                .filter(n -> n.key().equals(firstRun)).findFirst().orElseThrow().single("status")).value();
+        when(rig.writer.createInstance(any(), anyString(), anyString(), any())).thenAnswer(inv -> rig.committed());
+        when(rig.writer.startRun(any(), anyString(), anyString()))
+                .thenReturn(new RowOutcome(RowOutcome.Kind.UNRESOLVED_UNKNOWN, "40", "COMMITTED", false, false,
+                        "x", "the run started (40) but its verdict was not stored", 4))
+                .thenAnswer(inv -> rig.committed());
+
+        assertThat(rig.executor.execute(rig.permit(run), plan, run, rig.context, null).state())
+                .isEqualTo(RunProgress.State.HALTED);
+        clearInvocations(rig.writer);
+        when(rig.writer.find(any(), eq(GenEntity.RUN), anyMap())).thenReturn(found("40"));
+        when(rig.writer.runVerdict(any(), eq("40"), anyString())).thenReturn(new RowOutcome(
+                RowOutcome.Kind.COMMITTED, "40", "COMMITTED", false, false, "", "ok", 1));
+
+        RunProgress done = rig.executor.resume(rig.permit(run), run, rig.context, null);
+
+        assertThat(done.state()).isEqualTo(RunProgress.State.FINISHED);
+        assertThat(done.ids()).containsEntry(firstRun, "40");
+        verify(rig.writer).runVerdict(any(), eq("40"), eq(verdict));
+        // Only the second run is started; the first is never started again (each start is another run).
+        verify(rig.writer, times(1)).startRun(any(), anyString(), anyString());
+    }
+
+    @Test
     @DisplayName("crashed after an Intent, and the row is NOT there: sent exactly once more")
     void intentOnlyAndAbsent() {
         ExecutorRig rig = new ExecutorRig(dir);
