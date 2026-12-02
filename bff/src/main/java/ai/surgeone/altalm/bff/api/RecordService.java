@@ -62,6 +62,15 @@ public class RecordService {
             // Write-only: no read surface (AlmCollections.writeOnlyEntityOf). Probes 43, 44.
             "milestones", "step-parameters");
 
+    /**
+     * Collections this API will UPDATE but never create or delete. A run is made by a status PUT on its test
+     * instance ({@link RunService}) and its run-steps are copied from the design steps, so neither has a
+     * create here; but once a run exists its verdict and its steps' results are ordinary field writes
+     * (probe 49: {@code PUT runs/{id}} and {@code PUT run-steps/{id}} both store, read back). Deleting a run
+     * is ALM's history, and is left to ALM.
+     */
+    private static final Set<String> UPDATE_ONLY_COLLECTIONS = Set.of("runs", "run-steps");
+
     private final AlmWriteClient writes;
     private final AlmEntityClient reads;
     private final AlmMetadataCatalog metadata;
@@ -156,7 +165,9 @@ public class RecordService {
                                          Map<String, List<String>> fields,
                                          Map<String, List<String>> expectedValues) {
         checkWritable(project);
-        String entity = writableEntityOf(collection);
+        String entity = UPDATE_ONLY_COLLECTIONS.contains(collection)
+                ? AlmCollections.entityOf(collection)
+                : writableEntityOf(collection);
         validator.check(project, entity, fields);
 
         Map<String, List<String>> guarded = new LinkedHashMap<>();

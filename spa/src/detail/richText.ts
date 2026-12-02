@@ -291,6 +291,48 @@ export function sanitizeMemo(html: string, images?: MemoImages): SanitizedMemo {
  * worse than none. `DOMParser` builds a detached document — nothing is executed and nothing enters
  * the live DOM — so this path is safe independently of the sanitiser.
  */
+/**
+ * Plain text → the HTML document a memo field stores. Escapes markup characters and turns each line break
+ * into `<br>`: ALM collapses a raw newline to a space (probe 27), and the BFF refuses plain text with
+ * newlines in a memo rather than guess (AlmWriteValidator). Empty text is an empty string, which clears.
+ */
+export function plainTextToMemo(text: string): string {
+  if (text.trim() === '') return ''
+  const escaped = text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .join('<br>')
+  return `<html><body>${escaped}</body></html>`
+}
+
+/**
+ * A memo as editable lines — the inverse of {@link plainTextToMemo}. Unlike {@link memoToPlainText}, which
+ * flattens for previews, a `<br>` or the end of a block element is a line break here. The newlines ALM puts in
+ * its re-serialised source ("<body>\nText\n<br />\n…") are formatting, not content, and are dropped.
+ */
+export function memoToLines(html: string): string {
+  if (!html || !html.trim()) return ''
+  try {
+    const doc = new DOMParser().parseFromString(html, 'text/html')
+    doc.body.querySelectorAll('script, style, noscript, template').forEach((el) => el.remove())
+    // Private use: NOT whitespace, so the collapse below cannot eat it. (\u2028 is whitespace to `\s`.)
+    const BREAK = '\ue000'
+    doc.body.querySelectorAll('br').forEach((br) => br.replaceWith(BREAK))
+    doc.body.querySelectorAll('p, div, li, tr, h1, h2, h3, h4, h5, h6').forEach((el) => el.append(BREAK))
+    return (doc.body.textContent ?? '')
+      .replace(/\s+/g, ' ')
+      .split(BREAK)
+      .map((line) => line.trim())
+      .join('\n')
+      .replace(/^\n+|\n+$/g, '')
+  } catch {
+    return memoToPlainText(html)
+  }
+}
+
 export function memoToPlainText(html: string): string {
   try {
     const doc = new DOMParser().parseFromString(html, 'text/html')

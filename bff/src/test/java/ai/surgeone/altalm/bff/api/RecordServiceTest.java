@@ -434,6 +434,20 @@ class RecordServiceTest {
         }
 
         @Test
+        @DisplayName("a run's verdict and its steps' results are updates (probe 49) - but neither is creatable or deletable")
+        void runsAreUpdateOnly() {
+            when(metadata.fields(any(), eq("run-step"))).thenReturn(List.of(
+                    descriptor("id", AlmFieldType.NUMBER), descriptor("status", AlmFieldType.STRING)));
+            assertThat(service.update(SANDBOX, "run-steps", "1105", body("status", "Passed"), Map.of()).outcome())
+                    .isEqualTo("COMMITTED");
+            verify(writes).update(any(), eq("run-steps"), eq("1105"), any());
+            assertThatThrownBy(() -> service.create(SANDBOX, "run-steps", body("status", "Passed")))
+                    .isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> service.delete(SANDBOX, "runs", "26"))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @Test
         @DisplayName("attachments are not a JSON entity, so this API does not pretend they are")
         void attachmentsAreNotWritable() {
             assertThatThrownBy(() -> service.create(SANDBOX, "attachments", body("name", "x")))

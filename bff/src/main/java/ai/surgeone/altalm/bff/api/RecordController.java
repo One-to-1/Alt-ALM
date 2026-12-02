@@ -70,15 +70,18 @@ public class RecordController {
     private final AttachmentService attachments;
     private final ParameterService parameters;
     private final RbtService rbt;
+    private final RunService runs;
     private final AlmCredentials credentials;
 
     public RecordController(RecordService records, LinkService links, AttachmentService attachments,
-                            ParameterService parameters, RbtService rbt, AlmCredentials credentials) {
+                            ParameterService parameters, RbtService rbt, RunService runs,
+                            AlmCredentials credentials) {
         this.records = records;
         this.links = links;
         this.attachments = attachments;
         this.parameters = parameters;
         this.rbt = rbt;
+        this.runs = runs;
         this.credentials = credentials;
     }
 
@@ -92,6 +95,17 @@ public class RecordController {
     public ResponseEntity<RbtService.ApplyResult> applyRiskAnalysis(@PathVariable String id,
                                                                     @RequestParam(required = false) String project) {
         return ResponseEntity.ok(rbt.apply(resolve(project), id));
+    }
+
+    /**
+     * Starts a manual run of a test instance (P3): one status PUT on the instance, which makes ALM synthesize a
+     * run (probe 6). 201 with {@code id} = the new run's id. ⚠️ Every call creates another run (probe 49) — the
+     * verdict afterwards is a PUT on {@code runs/{id}}, never another call here.
+     */
+    @PostMapping("/test-instances/{id}/runs")
+    public ResponseEntity<WriteDto.WriteResponse> startRun(@PathVariable String id,
+                                                           @RequestParam(required = false) String project) {
+        return respond(runs.start(resolve(project), id), HttpStatus.CREATED);
     }
 
     /** Creates one record. 201 on a committed write. */

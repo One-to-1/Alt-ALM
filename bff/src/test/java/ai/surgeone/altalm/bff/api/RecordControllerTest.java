@@ -82,6 +82,24 @@ class RecordControllerTest {
     @MockitoBean
     private RbtService rbt;
 
+    @MockitoBean
+    private RunService runs;
+
+    @Nested
+    @DisplayName("manual runs")
+    class Runs {
+
+        @Test
+        @DisplayName("starting one is a POST on the instance's runs, 201 with the new run's id")
+        void start() throws Exception {
+            when(runs.start(any(), eq("11"))).thenReturn(committed("26"));
+
+            mvc.perform(post("/api/records/test-instances/11/runs"))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.id").value("26"));
+        }
+    }
+
     @Nested
     @DisplayName("test parameters")
     class Parameters {
