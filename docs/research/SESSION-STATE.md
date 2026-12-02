@@ -154,6 +154,13 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   🎨 **Risk heat grid (PR #8)** — Analyze returns `policyGrid` (risk x complexity -> testing level, + level order); the
   Risk panel draws it with `--heat-0..3`, counts/hours per cell, custom-level rows marked. **Rail (PR #9)** — one glyph
   per module key (`shell/icons.tsx`), accent wash under the grain, width 204px (measured no-wrap). 1365 BFF + 249 SPA.
+  🟡 **P3 STARTED (2026-12-02) - S1 manual run (PR #10)**: probe 49 (each instance status PUT = a NEW run; the
+  instance follows its LATEST run; steps copied `No Run`; run/run-step PUTs store and create nothing). BFF:
+  `POST /api/records/test-instances/{id}/runs` (`RunService`: one `Not Completed` PUT, answers the NEW run id);
+  `runs`/`run-steps` are UPDATE-ONLY in `RecordService`. SPA: `detail/RunPanel.tsx` = the "Run" tab on a test
+  instance (latest run, Start run, per-step status + actual, run verdict) and "Run Steps" on a run (continue).
+  `richText.memoToLines`/`plainTextToMemo` round-trip line breaks. 1371 BFF + 258 SPA. **Next in P3:** add tests
+  to a test set (instance create picker), releases/cycles/milestones module, test-set -> cycle assignment (#61).
   Live generator tests: `./mvnw test -Pcontract -Dtest=GeneratorRunContractTest
   -Daltalm.generator.manifestDir=<dir off OneDrive>`, BFF stopped.
   **User decisions (2026-11-30), binding for S5+:** (1) execute is **ON** on the office server — dev/test

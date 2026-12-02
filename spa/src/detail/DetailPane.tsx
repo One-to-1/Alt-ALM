@@ -23,6 +23,7 @@ import { memoToPlainText, sanitizeMemo, type MemoImages } from './richText.ts'
 import { RelatedRows } from './RelatedRows.tsx'
 import { HistoryPanel } from './HistoryPanel.tsx'
 import { RiskPanel } from './RiskPanel.tsx'
+import { RunPanel } from './RunPanel.tsx'
 import { RecordEditor } from './RecordEditor.tsx'
 import { CommentBox } from './CommentBox.tsx'
 import { DeleteRecord } from './DeleteRecord.tsx'
@@ -116,6 +117,9 @@ const HEADER_FIELDS = ['id', 'name', 'type-id']
 
 /** Probe 21: the `active && !visibleInWebUI` group — ALM's own Risk Analysis tab. */
 const RISK_TAB = 'risk'
+
+/** P3: run a test instance, or continue a run — Alt-ALM's own tab, not an ALM field group. */
+const RUN_TAB = 'run'
 
 /**
  * Related-entity tab ids are namespaced.
@@ -457,6 +461,7 @@ export function DetailPane({
     tab === ALL ||
     tab === HISTORY ||
     (tab === RISK_TAB && (parts?.risk.length ?? 0) > 0) ||
+    (tab === RUN_TAB && (collection === 'test-instances' || collection === 'runs')) ||
     (parts?.memos.some((c) => c.name === tab) ?? false) ||
     related.some((t) => tabKeyOf(t) === tab)
   useEffect(() => {
@@ -527,6 +532,9 @@ export function DetailPane({
     })),
     ...(risk.length > 0
       ? [{ id: RISK_TAB, label: 'Risk Analysis', icon: <Warning />, filled: risk.some(hasValue) }]
+      : []),
+    ...(collection === 'test-instances' || collection === 'runs'
+      ? [{ id: RUN_TAB, label: collection === 'runs' ? 'Run Steps' : 'Run', icon: <Play /> }]
       : []),
     ...related.map((rel) => ({
       id: tabKeyOf(rel),
@@ -681,6 +689,18 @@ export function DetailPane({
           ) : (
             <FieldTable columns={risk} row={row} showEmpty />
           ))}
+
+        {tab === RUN_TAB && entityId && (collection === 'test-instances' || collection === 'runs') && (
+          <RunPanel
+            // Remount per record so one instance's run never shows under another while loading.
+            key={`${collection}:${entityId}`}
+            project={project}
+            collection={collection}
+            entityId={entityId}
+            writable={data.writable}
+            onChanged={() => setReloadToken((n) => n + 1)}
+          />
+        )}
 
         {activeRelated && entityId && (
           <RelatedRows

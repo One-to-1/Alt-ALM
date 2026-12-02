@@ -2850,3 +2850,26 @@ sandbox's 170 requirements carried any RBT value before this.
   3-Basic / 4 h -> kept; Functional C unassessed -> reported, not written. Every result read back from ALM, with
   `rbt-last-analysis-date` and `rbt-analysis-parent-req-id` = 517; the folder got its own date.
 
+
+## Probe 49 - the manual-run flow, status PUT by status PUT (P3, 2026-12-02)
+
+`scripts/probe/probe-run-flow.py`, sandbox, run **twice** (tests 43/44, sets 401/501, instances 11/12, runs 23-28;
+kept, attributed by snapshot diff). Probe 6 proved a status PUT on a test instance synthesizes a `Fast_Run`; this
+pins what Test Lab's UI depends on. Every claim judged on a read-back.
+
+- **H1 holds - `Not Completed` starts a run.** The instance PUT to `Not Completed` created run 23/26 with status
+  `Not Completed`: a run can exist before any verdict.
+- ⚠️ **H2 holds - EVERY instance status PUT creates ANOTHER run.** `Not Completed` -> `Passed` -> `Failed` left
+  **three** runs (`Not Completed`, `Passed`, `Failed`), reproduced 2/2. So the instance must be written once, to
+  start; a verdict written to the instance afterwards silently adds a run each time.
+- **H3 holds - run-steps are copied from the design steps, each `No Run`** (2 <-> 2), and
+  `PUT runs/{r}/run-steps/{s}` stores `status` and `actual` (memo, re-serialised as HTML). The top-level forms work
+  too: `GET run-steps?query={parent-id[r]}` and `PUT run-steps/{s}` (checked on run 26).
+- **H4 holds - `PUT runs/{id}` with a status stores it, and creates no run.**
+- **H4b holds - the instance follows its LATEST run only**: setting an older run's status left the instance alone;
+  setting the newest run's moved it (`Failed` -> `Passed`).
+- **H5 holds - a run-step's status does not move the run's** (from a `Not Completed` run, the case the UI starts
+  from; probe 6 had checked it from a `Passed` one).
+- **Through the SPA** (Firefox, instance 12): Start run -> exactly one new run (29); step 1 Passed, step 2 Failed with
+  a two-line actual result; run verdict Failed -> instance reads `Failed`, run-step 1110's `actual` stored as
+  `Error banner shown<br />instead of the result`.

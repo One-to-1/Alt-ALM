@@ -1210,6 +1210,19 @@ export function editTestParameter(
  */
 export type FieldValue = string | string[]
 
+/**
+ * Starts a manual run of a test instance: ALM synthesizes a run (`Fast_Run_…`) with its steps copied from the
+ * design steps. On success `id` is the NEW RUN's id. ⚠️ Every call creates another run (probe 49) — set the
+ * verdict afterwards with `updateRecord(project, 'runs', runId, { status })`, never by calling this again.
+ */
+export function startRun(project: string, instanceId: string): Promise<WriteResult> {
+  return apiWrite(
+    `/api/records/test-instances/${encodeURIComponent(instanceId)}/runs${projectQuery(project)}`,
+    'POST',
+    {},
+  )
+}
+
 /** Creates one record. `fields` is logical field name → value; order is irrelevant. */
 export function createRecord(
   project: string,
