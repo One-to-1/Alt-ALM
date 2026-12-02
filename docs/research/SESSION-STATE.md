@@ -173,7 +173,11 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   ALTALM-P3-20261202-CYC + milestone ALTALM-P3-20261202-MS (count 2 -> 3). 1376 BFF + 268 SPA.
   ⚠️ Vite's watcher can miss edits on this OneDrive folder - if the browser serves stale source, restart `npm run dev`.
   **P3 exit criteria**: manual run flow done; release/cycle/milestone create with pre-validation done (edit/delete via
-  the generic record routes). **Left in P3:** Master Plan timeline (#144).
+  the generic record routes). ✅ **#144 Master Plan (PR #14)**: `detail/ReleaseTimeline` in
+  the Release Plan - release window, month ticks, a bar per cycle, today marker; track = dot canvas (empty canvas),
+  bars = accent tint, a narrow bar's name sits beside it on a chip (never bare on dots); milestones not drawn (no
+  REST read) and the caption says so. ✅ **P3 COMPLETE (2026-12-02).** 1376 BFF + 272 SPA. **Next: P4b** (generator:
+  test sets -> instances -> Fast_Run runs, over RunService/InstanceService's verified routes).
   ✅ **#61 RESOLVED (2026-12-02, PR #13)**: the test-set -> cycle field is `assign-rcyc` ("Target Cycle"), a writable
   REFERENCE whose choices resolve to `release-cycles`; `PUT test-sets/501 {assign-rcyc: 1018}` committed and read
   back, and `filter=assign-rcyc:1018` finds the set. The generic editor already offers it as a cycle picker; the

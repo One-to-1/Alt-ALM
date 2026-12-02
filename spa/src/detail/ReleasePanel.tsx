@@ -4,6 +4,7 @@ import { ApiError, createRecord, fetchGrid, fetchGroups } from '../api/client.ts
 import { EmptyState } from '../shell/EmptyState.tsx'
 import { InfoTip } from '../shell/InfoTip.tsx'
 import { releaseWindowProblem } from './releaseDates.ts'
+import { ReleaseTimeline } from './ReleaseTimeline.tsx'
 import { outcomeMessage } from './writeOutcome.ts'
 import './RunPanel.css'
 
@@ -95,6 +96,13 @@ export function ReleasePanel({
       )}
       {phase === 'ready' && cycles.length === 0 && (
         <EmptyState size="inline" title="No cycles in this release yet" />
+      )}
+      {phase === 'ready' && (
+        <ReleaseTimeline
+          start={releaseStart}
+          end={releaseEnd}
+          cycles={cycles.map((c) => ({ id: c.id, name: one(c, 'name'), start: one(c, 'start-date'), end: one(c, 'end-date') }))}
+        />
       )}
       {phase === 'ready' && cycles.length > 0 && (
         <table className="run-table">

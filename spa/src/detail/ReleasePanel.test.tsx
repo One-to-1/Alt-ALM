@@ -66,7 +66,7 @@ describe('ReleasePanel', () => {
   it('lists the release’s cycles (parent-id = the release) and its milestone count', async () => {
     const calls = serve()
     render(<ReleasePanel project="D/P" entityId="1019" values={RELEASE} writable onChanged={() => {}} />)
-    await screen.findByText('Sprint 1')
+    await screen.findByRole('cell', { name: 'Sprint 1' })
     expect(screen.getByText(/2 milestones/)).toBeTruthy()
     expect(calls[0].url).toContain('filter=parent-id%3A1019')
     // test sets targeting each cycle: one group-by on assign-rcyc (#61)
@@ -76,7 +76,7 @@ describe('ReleasePanel', () => {
   it('a date outside the window disables Add and says why; nothing is sent', async () => {
     const calls = serve()
     render(<ReleasePanel project="D/P" entityId="1019" values={RELEASE} writable onChanged={() => {}} />)
-    await screen.findByText('Sprint 1')
+    await screen.findByRole('cell', { name: 'Sprint 1' })
     await userEvent.type(screen.getByLabelText('Name'), 'Late')
     const end = screen.getByLabelText('End')
     await userEvent.clear(end)
@@ -90,7 +90,7 @@ describe('ReleasePanel', () => {
     const calls = serve()
     const onChanged = vi.fn()
     render(<ReleasePanel project="D/P" entityId="1019" values={RELEASE} writable onChanged={onChanged} />)
-    await screen.findByText('Sprint 1')
+    await screen.findByRole('cell', { name: 'Sprint 1' })
     await userEvent.selectOptions(screen.getByLabelText('What to add'), 'milestones')
     await userEvent.type(screen.getByLabelText('Name'), 'Code freeze')
     await userEvent.click(screen.getByRole('button', { name: 'Add milestone' }))
@@ -105,7 +105,7 @@ describe('ReleasePanel', () => {
   it('read-only: no form', async () => {
     serve()
     render(<ReleasePanel project="D/P" entityId="1019" values={RELEASE} writable={false} onChanged={() => {}} />)
-    await screen.findByText('Sprint 1')
+    await screen.findByRole('cell', { name: 'Sprint 1' })
     expect(screen.queryByRole('form')).toBeNull()
     expect(screen.queryByLabelText('Name')).toBeNull()
   })
