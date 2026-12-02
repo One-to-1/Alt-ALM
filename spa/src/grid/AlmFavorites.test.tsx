@@ -23,6 +23,9 @@ describe('AlmFavorites', () => {
     const select = await waitFor(() => screen.getByLabelText('Apply an ALM favorite') as HTMLSelectElement)
     fireEvent.change(select, { target: { value: '7' } })
     expect(onApply).toHaveBeenCalledWith({ filters: { status: 'Open' }, sort: 'id', desc: true }, ['id', 'name'])
+    // Skipped fields are named, never dropped silently: 'gone' (filter + column) and 'priority' (a forbidden char).
+    expect(screen.getByRole('status').textContent).toContain('2 fields from the favorite skipped')
+    expect(screen.getByRole('status').getAttribute('title')).toBe('gone, priority')
   })
 
   it('renders nothing when the module has no favorites', async () => {

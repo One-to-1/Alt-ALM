@@ -16,10 +16,13 @@ interface Props {
  */
 export function AlmFavorites({ project, collection, columns, onApply }: Props) {
   const [favorites, setFavorites] = useState<AlmFavorite[]>([])
+  // What the last applied favorite named that this grid could not take - said, never silently dropped.
+  const [skipped, setSkipped] = useState<string[]>([])
 
   useEffect(() => {
     let cancelled = false
     setFavorites([])
+    setSkipped([])
     if (!project) return
     fetchFavorites(project, collection)
       .then((f) => !cancelled && setFavorites(f))
@@ -37,10 +40,15 @@ export function AlmFavorites({ project, collection, columns, onApply }: Props) {
     if (!f) return
     const names = new Set(columns.map((c) => c.name))
     const filters: Record<string, string> = {}
+    const dropped = new Set<string>()
     for (const [field, value] of Object.entries(f.filters)) {
       if (names.has(field) && !forbiddenCharIn(value)) filters[field] = value
+      else dropped.add(field)
     }
     const shown = f.columns.filter((c) => names.has(c))
+    for (const c of f.columns) if (!names.has(c)) dropped.add(c)
+    if (f.sort && !names.has(f.sort)) dropped.add(f.sort)
+    setSkipped([...dropped])
     onApply(
       { filters, sort: f.sort && names.has(f.sort) ? f.sort : 'id', desc: f.sort ? f.desc : false },
       shown.length > 0 ? shown : null,
@@ -48,6 +56,7 @@ export function AlmFavorites({ project, collection, columns, onApply }: Props) {
   }
 
   return (
+    <>
     <select
       className="field grid-favorites"
       aria-label="Apply an ALM favorite"
@@ -62,5 +71,12 @@ export function AlmFavorites({ project, collection, columns, onApply }: Props) {
         </option>
       ))}
     </select>
+    {skipped.length > 0 && (
+      <span className="groupbar-note" role="status" title={skipped.join(', ')}>
+        {skipped.length} {skipped.length === 1 ? 'field' : 'fields'} from the favorite skipped (not in this grid, or a
+        filter this grid cannot send)
+      </span>
+    )}
+    </>
   )
 }
