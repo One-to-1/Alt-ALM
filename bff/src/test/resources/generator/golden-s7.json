@@ -13,7 +13,10 @@
       "requirements": 2,
       "step-parameters": 8,
       "test-folders": 1,
+      "test-instances": 0,
       "test-parameters": 4,
+      "test-set-folders": 0,
+      "test-sets": 0,
       "tests": 2
     },
     "dateAnchor": "2026-01-01",
@@ -271,7 +274,10 @@
       "requirements": 2,
       "step-parameters": 8,
       "test-folders": 1,
+      "test-instances": 0,
       "test-parameters": 4,
+      "test-set-folders": 0,
+      "test-sets": 0,
       "tests": 2
     },
     "dateAnchor": "2026-01-01",

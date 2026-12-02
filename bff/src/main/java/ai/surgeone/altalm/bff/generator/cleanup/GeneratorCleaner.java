@@ -109,7 +109,10 @@ public class GeneratorCleaner {
                     "test", GenEntity.TEST), "defect-link"),
             GenEntity.STEP_PARAMETER, new LinkEnds("parent-id", GenEntity.TEST_PARAMETER, "used-by-owner-id", null,
                     "used-by-owner-type", Map.of("design-step", GenEntity.DESIGN_STEP, "test", GenEntity.TEST),
-                    "step-parameter"));
+                    "step-parameter"),
+            // P4b: an instance's ends are its set (cycle-id, ALM's legacy name) and its test.
+            GenEntity.TEST_INSTANCE, new LinkEnds("cycle-id", GenEntity.TEST_SET, "test-id", GenEntity.TEST,
+                    "test instance"));
 
     /**
      * Named entities with no {@code parent-id} field at all. ⚠️ ALM refuses a whole read that names a
@@ -126,11 +129,13 @@ public class GeneratorCleaner {
     static final List<GenEntity> SWEEP_DELETE_ORDER = List.of(
             GenEntity.DESIGN_STEP, GenEntity.TEST_PARAMETER, GenEntity.TEST, GenEntity.TEST_FOLDER,
             GenEntity.REQUIREMENT, GenEntity.MILESTONE, GenEntity.RELEASE_CYCLE, GenEntity.RELEASE,
-            GenEntity.RELEASE_FOLDER, GenEntity.DEFECT);
+            GenEntity.RELEASE_FOLDER, GenEntity.DEFECT, GenEntity.TEST_SET, GenEntity.TEST_SET_FOLDER);
 
     /** Nameless entities, in the order the sweep deletes them — before any named row. */
     static final List<GenEntity> SWEEP_LINK_ORDER = List.of(
-            GenEntity.STEP_PARAMETER, GenEntity.DEFECT_LINK, GenEntity.REQ_COVERAGE, GenEntity.REQ_TRACE);
+            GenEntity.STEP_PARAMETER, GenEntity.DEFECT_LINK, GenEntity.REQ_COVERAGE, GenEntity.REQ_TRACE,
+            // P4b: before its set - a set deleted before its instances orphans them (no cascade).
+            GenEntity.TEST_INSTANCE);
 
     /**
      * Container → the entities that sit in it by {@code parent-id}. A container holding a child this
@@ -143,7 +148,8 @@ public class GeneratorCleaner {
             GenEntity.TEST, List.of(GenEntity.DESIGN_STEP, GenEntity.TEST_PARAMETER),
             GenEntity.REQUIREMENT, List.of(GenEntity.REQUIREMENT),
             GenEntity.RELEASE_FOLDER, List.of(GenEntity.RELEASE, GenEntity.RELEASE_FOLDER),
-            GenEntity.RELEASE, List.of(GenEntity.RELEASE_CYCLE, GenEntity.MILESTONE));
+            GenEntity.RELEASE, List.of(GenEntity.RELEASE_CYCLE, GenEntity.MILESTONE),
+            GenEntity.TEST_SET_FOLDER, List.of(GenEntity.TEST_SET, GenEntity.TEST_SET_FOLDER));
 
     /** A generated container's own parent entity, when that parent may also be the run's. */
     static final Map<GenEntity, GenEntity> PARENT_OF = Map.of(
@@ -151,7 +157,9 @@ public class GeneratorCleaner {
             GenEntity.TEST, GenEntity.TEST_FOLDER,
             GenEntity.REQUIREMENT, GenEntity.REQUIREMENT,
             GenEntity.RELEASE_FOLDER, GenEntity.RELEASE_FOLDER,
-            GenEntity.RELEASE, GenEntity.RELEASE_FOLDER);
+            GenEntity.RELEASE, GenEntity.RELEASE_FOLDER,
+            GenEntity.TEST_SET_FOLDER, GenEntity.TEST_SET_FOLDER,
+            GenEntity.TEST_SET, GenEntity.TEST_SET_FOLDER);
 
     private final GeneratorGate gate;
     private final GeneratorWriter writer;

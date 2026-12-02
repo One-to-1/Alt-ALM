@@ -94,6 +94,13 @@ public class ProjectContextLoader {
         for (String tree : List.of(REQUIREMENTS, TEST_FOLDERS, RELEASE_FOLDERS)) {
             rootIds.put(tree, rootOf(roots, tree, who));
         }
+        // P4b: optional. A project whose test-set root cannot be resolved can still run every plan without a
+        // Test Lab branch; one WITH it is refused when a node asks for the missing root (ProjectContext#rootId).
+        try {
+            rootIds.put(ProjectContext.TEST_SET_FOLDERS, rootOf(roots, ProjectContext.TEST_SET_FOLDERS, who));
+        } catch (RuntimeException e) {
+            unverified.add("the test-set root could not be resolved, so a plan with test sets cannot run");
+        }
 
         List<AlmEntityType> requirementTypes = types(project, "requirement", who);
         if (requirementTypes.isEmpty()) {

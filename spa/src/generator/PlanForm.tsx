@@ -15,6 +15,9 @@ const COUNT_FIELDS: { key: keyof GenerationCounts; label: string; group: string 
   { key: 'cyclesPerRelease', label: 'Cycles per release', group: 'Releases' },
   { key: 'milestonesPerRelease', label: 'Milestones per release', group: 'Releases' },
   { key: 'defects', label: 'Defects', group: 'Defects' },
+  { key: 'testSetFolders', label: 'Test set folders', group: 'Test Lab' },
+  { key: 'testSetsPerFolder', label: 'Test sets per folder', group: 'Test Lab' },
+  { key: 'instancesPerSet', label: 'Tests in each set', group: 'Test Lab' },
 ]
 
 const DENSITY_FIELDS: { key: keyof GenerationDensity; label: string }[] = [

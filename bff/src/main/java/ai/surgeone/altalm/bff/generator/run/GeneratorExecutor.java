@@ -326,6 +326,11 @@ public class GeneratorExecutor {
         if (node.entity().named()) {
             return writer.create(permit, node.entity(), body.fields(), body.identity());
         }
+        if (node.entity() == GenEntity.TEST_INSTANCE) {
+            // P4b: the instance's subtype is derived from its test's at write time (InstanceService).
+            return writer.createInstance(permit, body.fields().get("cycle-id").getFirst(),
+                    body.fields().get("test-id").getFirst());
+        }
         if (node.entity().kind() == GenEntity.Kind.VALUE) {
             return writer.createValue(permit, node.entity(), body.fields(), body.identity());
         }

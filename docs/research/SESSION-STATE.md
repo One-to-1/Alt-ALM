@@ -178,6 +178,13 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   bars = accent tint, a narrow bar's name sits beside it on a chip (never bare on dots); milestones not drawn (no
   REST read) and the caption says so. ✅ **P3 COMPLETE (2026-12-02).** 1376 BFF + 272 SPA. **Next: P4b** (generator:
   test sets -> instances -> Fast_Run runs, over RunService/InstanceService's verified routes).
+  🟡 **P4b S1 (PR #15, OPEN - needs a live generator run before merge)**: Counts gain `testSetFolders`,
+  `testSetsPerFolder`, `instancesPerSet` (0 by default; gate: sets need a folder, instances need sets, never more per
+  set than the run's tests). Entities TEST_SET_FOLDER (SFLD), TEST_SET (TSET, `hp.qc.test-set.default`, probe 5),
+  TEST_INSTANCE (VALUE row, ends `cycle-id`=set + `test-id`; written through `InstanceService` so the subtype is
+  derived; cleanup sweeps it before its set). ⚠️ The test-set root is discovered but NOT in the context fingerprint
+  (and optional) so every pre-P4b run keeps its digest; goldens gained only 3 zero counts, digests unchanged. Runs
+  (S2: a `Not Completed` PUT per instance via RunService, then a verdict on the run) not started. 1382 BFF + 272 SPA.
   ✅ **#61 RESOLVED (2026-12-02, PR #13)**: the test-set -> cycle field is `assign-rcyc` ("Target Cycle"), a writable
   REFERENCE whose choices resolve to `release-cycles`; `PUT test-sets/501 {assign-rcyc: 1018}` committed and read
   back, and `filter=assign-rcyc:1018` finds the set. The generic editor already offers it as a cycle picker; the

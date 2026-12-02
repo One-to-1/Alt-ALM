@@ -36,7 +36,12 @@ public enum GenEntity {
     TEST_PARAMETER("test-parameters", "test-parameter", "PARAM", Kind.NAMED),
     STEP_PARAMETER("step-parameters", "step-parameter", null, Kind.VALUE),
     DEFECT("defects", "defect", "DEF", Kind.NAMED),
-    DEFECT_LINK("defect-links", "defect-link", null, Kind.LINK);
+    DEFECT_LINK("defect-links", "defect-link", null, Kind.LINK),
+    // P4b (probes 5, 49): the Test Lab branch. An instance is nameless - ALM names it "<test> [n]" - so it is a
+    // value row whose provenance is its two ends, a generated test set and a generated test.
+    TEST_SET_FOLDER("test-set-folders", "test-set-folder", "SFLD", Kind.NAMED),
+    TEST_SET("test-sets", "test-set", "TSET", Kind.NAMED),
+    TEST_INSTANCE("test-instances", "test-instance", null, Kind.VALUE);
 
     /** What sort of row an entity is, which decides how it is written and how cleanup recognises it. */
     public enum Kind { NAMED, LINK, VALUE }

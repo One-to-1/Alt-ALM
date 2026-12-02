@@ -110,6 +110,9 @@ public record ProjectContext(AlmProjectRef project, Map<String, String> rootIds,
                 List.of(), Map.of());
     }
 
+    /** P4b's tree; see {@link #fingerprintModel} for why it is not signed. */
+    public static final String TEST_SET_FOLDERS = "test-set-folders";
+
     /** The root id of one tree. */
     public String rootId(String collection) {
         String id = rootIds.get(collection);
@@ -136,7 +139,12 @@ public record ProjectContext(AlmProjectRef project, Map<String, String> rootIds,
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("domain", project.domain());
         m.put("project", project.project());
-        m.put("rootIds", new TreeMap<>(rootIds));
+        // ⚠️ The test-set root (P4b) is left OUT of the fingerprint on purpose: every run planned before it
+        // existed was signed without it, and adding it would refuse to resume all of them. It is still
+        // discovered (probe 15's rule), and a root that moved would make ALM refuse the folder create.
+        TreeMap<String, String> signedRoots = new TreeMap<>(rootIds);
+        signedRoots.remove(TEST_SET_FOLDERS);
+        m.put("rootIds", signedRoots);
         m.put("requirementTypes", types(requirementTypes));
         m.put("testTypes", types(testTypes));
         List<Object> ls = new ArrayList<>();

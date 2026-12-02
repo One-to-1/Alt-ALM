@@ -119,6 +119,20 @@ class GeneratorWriterTest {
         }
 
         @Test
+        @DisplayName("P4b: an instance goes through InstanceService (derived subtype), gated, and settles")
+        void instanceCreates() {
+            ai.surgeone.altalm.bff.api.InstanceService instances = mock(ai.surgeone.altalm.bff.api.InstanceService.class);
+            GeneratorWriter labWriter = new GeneratorWriter(gate, records, links, instances);
+            when(instances.add(SANDBOX, "501", "44")).thenReturn(response("COMMITTED", "13", false));
+            RowOutcome out = labWriter.createInstance(permit, "501", "44");
+            assertThat(out.kind()).isEqualTo(RowOutcome.Kind.COMMITTED);
+            assertThat(out.id()).isEqualTo("13");
+            assertThatThrownBy(() -> writer.createInstance(permit, "501", "44"))
+                    .as("a writer built without Test Lab support refuses rather than guessing a body")
+                    .isInstanceOf(IllegalStateException.class);
+        }
+
+        @Test
         @DisplayName("S7: a value row is created through the record path with its identity, and settles")
         void valueRowCreates() {
             Map<String, List<String>> sp = new java.util.LinkedHashMap<>();
