@@ -96,6 +96,8 @@ public final class PlanResolver {
     static final String RUN_TAG = "RUN";
     /** P5: the stream rich-text decoration draws from, so plain content is the same with it on or off. */
     static final String RICH_TAG = "RICH";
+    /** P6: links from a defect to a failed run - their own key series, so earlier defect links keep theirs. */
+    static final String RUN_DEFECT_TAG = "DLRUN";
     static final List<String> ENVIRONMENTS = List.of("DEV", "QA", "UAT", "Staging");
     /**
      * P4b S2: a started run's verdict - the spec's pass/fail mix (Passed 65 / Failed 20 / Blocked 5), with its
@@ -328,6 +330,7 @@ public final class PlanResolver {
         planTestChain(plan, runId, rng, testKeys, nodes);
         planTestLab(plan, context, runId, rng, testKeys, nodes, unverified);
         planDefects(plan, context, runId, rng, requirementKeys, testKeys, nodes, problems, unverified);
+        planFailedRunDefects(plan, context, rng, nodes, unverified);
 
         SortedCounts sorted = new SortedCounts();
         nodes.forEach(node -> sorted.add(node.entity()));
@@ -669,6 +672,42 @@ public final class PlanResolver {
             int level = Math.max(levelOf.get(ends[0]), levelOf.get(ends[1])) + 1;
             nodes.add(link(key(DEFECT_LINK_TAG, ++n), GenEntity.DEFECT_LINK, level, shapeOf.get(e.collection()),
                     ends[0], ends[1]));
+        }
+    }
+
+    /**
+     * P6 (probe 54): every FAILED run is linked to one generated defect - what a tester files when a step fails.
+     * Only when the plan asks for defect links at all ({@code defectLinkDensity > 0}) and has both defects and
+     * runs, so no plan resolved before this changes. The defect is drawn from its own stream; each run is linked
+     * once, so no pair repeats (ALM refuses a duplicate with a 500, probe 54 H5).
+     */
+    private void planFailedRunDefects(GenerationPlan plan, ProjectContext context, SplitMix64 rng,
+                                      List<GenNode> nodes, List<String> unverified) {
+        if (plan.density().defectLinkDensity() <= 0) {
+            return;
+        }
+        List<String> defects = nodes.stream().filter(n -> n.entity() == GenEntity.DEFECT).map(GenNode::key).toList();
+        List<GenNode> failed = nodes.stream()
+                .filter(n -> n.entity() == GenEntity.RUN)
+                .filter(n -> n.single("status") instanceof FieldValue.Literal l && "Failed".equals(l.value()))
+                .toList();
+        if (defects.isEmpty() || failed.isEmpty()) {
+            return;
+        }
+        TabDto.Link shape = context.linkShapes().get(ProjectContext.defectLinkKey(ProjectContext.RUNS));
+        if (shape == null) {
+            unverified.add("this project's relation metadata offers no defect-link shape towards runs, so the "
+                    + failed.size() + " failed run(s) get no linked defect");
+            return;
+        }
+        Map<String, Integer> levelOf = new java.util.HashMap<>();
+        nodes.forEach(nd -> levelOf.put(nd.key(), nd.level()));
+        SplitMix64 pick = rng.stream(RUN_DEFECT_TAG);
+        int n = 0;
+        for (GenNode run : failed) {
+            String defect = defects.get(pick.nextInt(defects.size()));
+            int level = Math.max(levelOf.get(defect), levelOf.get(run.key())) + 1;
+            nodes.add(link(key(RUN_DEFECT_TAG, ++n), GenEntity.DEFECT_LINK, level, shape, defect, run.key()));
         }
     }
 

@@ -110,6 +110,9 @@ public record ProjectContext(AlmProjectRef project, Map<String, String> rootIds,
                 List.of(), Map.of());
     }
 
+    /** P6's defect-link far end; see {@link #fingerprintModel} for why its shape is not signed. */
+    public static final String RUNS = "runs";
+
     /** P4b's tree; see {@link #fingerprintModel} for why it is not signed. */
     public static final String TEST_SET_FOLDERS = "test-set-folders";
 
@@ -161,6 +164,10 @@ public record ProjectContext(AlmProjectRef project, Map<String, String> rootIds,
         m.put("lists", ls);
         Map<String, Object> shapes = new TreeMap<>();
         linkShapes.forEach((k, v) -> shapes.put(k, shape(v)));
+        // ⚠️ P6: the defect -> run shape is left out for the same reason as the test-set root - every run planned
+        // before it existed was signed without it. It is signed where it is used: each defect -> run link node
+        // carries the shape's fields, so the digest of a plan that links a failed run covers it.
+        shapes.remove(defectLinkKey(RUNS));
         m.put("linkShapes", shapes);
         m.put("unverified", unverified);
         // Only when present, so a context without them fingerprints exactly as it did before S7.

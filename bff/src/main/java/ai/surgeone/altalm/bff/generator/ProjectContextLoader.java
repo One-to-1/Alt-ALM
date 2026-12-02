@@ -175,6 +175,19 @@ public class ProjectContextLoader {
             }
         }
 
+        // P6 (probe 54): a defect may link to a run. Loaded quietly - no unverified note at load time, because
+        // that list is fingerprinted and every run planned before this would then refuse to resume. The
+        // resolver says so instead, and only for a plan that would use it.
+        try {
+            TabDto.Link runShape = links.shapeFor(project, DEFECTS, DEFECT_LINKS, ProjectContext.RUNS,
+                    DEFECT_LINK_OWNER_FIELD);
+            if (runShape != null) {
+                shapes.put(ProjectContext.defectLinkKey(ProjectContext.RUNS), runShape);
+            }
+        } catch (RuntimeException e) {
+            // absent: failed runs get no defect, and the resolver says why
+        }
+
         List<String> users;
         try {
             users = catalog.usersStrict(project).stream()
