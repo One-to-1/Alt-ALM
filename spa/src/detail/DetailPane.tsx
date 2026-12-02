@@ -24,6 +24,8 @@ import { MemoEditor } from './MemoEditor.tsx'
 import { RelatedRows } from './RelatedRows.tsx'
 import { HistoryPanel } from './HistoryPanel.tsx'
 import { VersionsPanel } from './VersionsPanel.tsx'
+import { VersionControlBar } from './VersionControlBar.tsx'
+import { vcCheckedIn } from './versionControl.ts'
 import { RiskPanel } from './RiskPanel.tsx'
 import { RunPanel } from './RunPanel.tsx'
 import { TestSetPanel } from './TestSetPanel.tsx'
@@ -596,6 +598,10 @@ export function DetailPane({
               type="button"
               className="detail-edit"
               onClick={() => setEditing(true)}
+              // P6 #177: a version-controlled record is edited between check-out and check-in, as ALM's
+              // reference recommends - so a checked-in one offers "Check out to edit" in the bar below instead.
+              disabled={vcCheckedIn(row.values)}
+              title={vcCheckedIn(row.values) ? 'Checked in: check it out to edit it' : undefined}
             >
               Edit
             </button>
@@ -616,6 +622,18 @@ export function DetailPane({
           {title}
         </h2>
       </header>
+
+      {versioned && entityId && (collection === 'requirements' || collection === 'tests') && (
+        <VersionControlBar
+          key={`${collection}/${entityId}`}
+          project={project}
+          collection={collection}
+          entityId={entityId}
+          values={row.values}
+          writable={data.writable && !editing}
+          onChanged={() => setReloadToken((n) => n + 1)}
+        />
+      )}
 
       {row.error && (
         <div className="detail-alert" role="status">
@@ -683,7 +701,8 @@ export function DetailPane({
           <>
             {/* P5: a memo is edited as a whole document - except the comment field, whose only write is
                 an append (CommentBox), because a memo PUT replaces the field (probe 30). */}
-            {data.writable && activeMemo.writable && activeMemo.name !== commentField && entityId && (
+            {data.writable && activeMemo.writable && activeMemo.name !== commentField && entityId &&
+              !vcCheckedIn(row.values) && (
               <div className="detail-memo-edit">
                 <button type="button" onClick={() => setEditingMemo(activeMemo.name)}>
                   Edit {(activeMemo.label || activeMemo.name).toLowerCase()}

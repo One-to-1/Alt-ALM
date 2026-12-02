@@ -88,6 +88,25 @@ class RecordControllerTest {
     @MockitoBean
     private InstanceService instances;
 
+    @MockitoBean
+    private VersionControlService versionControl;
+
+    @Test
+    @DisplayName("P6 #177: a version-control POST reaches the service with its operation and comment")
+    void versionControlRoute() throws Exception {
+        org.mockito.Mockito.when(versionControl.apply(org.mockito.ArgumentMatchers.any(),
+                        org.mockito.ArgumentMatchers.eq("tests"), org.mockito.ArgumentMatchers.eq("57"),
+                        org.mockito.ArgumentMatchers.eq("check-in"), org.mockito.ArgumentMatchers.eq("done")))
+                .thenReturn(new WriteDto.WriteResponse("COMMITTED", "57", false, false, "", "checked in", java.util.List.of()));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .post("/api/records/tests/57/versions/check-in")
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("{\"comment\":\"done\"}"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.outcome")
+                        .value("COMMITTED"));
+    }
+
     @Nested
     @DisplayName("manual runs")
     class Runs {

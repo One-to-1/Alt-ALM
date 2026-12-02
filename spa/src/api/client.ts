@@ -669,6 +669,27 @@ export interface History {
 }
 
 /** A record's change history — the History tab's Audit Log. */
+/** P6 #177: the three version-control operations ALM's REST reference documents. */
+export type VcOperation = 'check-out' | 'check-in' | 'undo-check-out'
+
+/**
+ * Checks a version-controlled record out or in, or undoes its check-out. A check-in always makes a NEW version
+ * (the BFF never sends OverrideLastVersion true). An unknown outcome is verified by re-reading `vc-status`.
+ */
+export function versionControl(
+  project: string,
+  collection: string,
+  id: string,
+  op: VcOperation,
+  comment?: string,
+): Promise<WriteResult> {
+  return apiWrite(
+    `/api/records/${encodeURIComponent(collection)}/${encodeURIComponent(id)}/versions/${op}` + projectQuery(project),
+    'POST',
+    { comment: comment ?? '' },
+  )
+}
+
 /** One version of a record in a version-controlled project (P6, #174). Strings as ALM sends them. */
 export interface RecordVersion {
   number: string
