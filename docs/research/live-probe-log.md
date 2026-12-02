@@ -2897,10 +2897,23 @@ cleanup preview failed with `alm-unavailable`: the review fix had asked ALM for
 | test-set-folders | `parent-id` | 404 |
 | design-steps | `parent-id` | 400 (refused by ALM as a read) |
 
-**Reading**: grouping by an id-valued field that points at another entity's row 500s on most collections;
-`tests` by `parent-id` is the exception, and `assign-rcyc` (a Reference to `release-cycles`) groups fine. The
-rule that separates them is UNVERIFIED - the field metadata of the failing and working fields has not been
-compared. Repeatable within the session (each request already retried by the BFF).
+**Reading - resolved the same session: ALM's own `Groupable` metadata flag predicts every row.** The four
+fields that 500 are all `groupable=false`; the six that answer 200 are all `groupable=true` - including
+`tests.parent-id`, which had looked like an exception to an "id-valued fields fail" rule. (`test-set-folders` and
+`design-steps` refused differently and were not in the metadata comparison.) So the failure is ALM refusing an
+aggregation its metadata already says it does not offer, answered as a 500 rather than a 400. Repeatable within
+the session (each request already retried by the BFF).
+
+| field | groupable | group-by |
+|---|---|---|
+| test-instances `cycle-id`, `test-id` | false | 500 |
+| test-sets `parent-id`, requirements `parent-id` | false | 500 |
+| test-instances `status`, `subtype-id` | true | 200 |
+| test-sets `assign-rcyc`, `status` | true | 200 |
+| tests `parent-id` | true | 200 |
+
+**Guard**: `GridService.groups` now refuses a non-Groupable field with a 400 before asking ALM, instead of
+retrying a 5xx into a 502. The SPA's GroupBar already offers only Groupable fields, so no user path hit this.
 
 **Consequence**: never use a group-by to ask "which of these ids have a child". The cleaner reads the children
 with an OR filter over the ids instead (`filterAnyOf`, the shape probe 20 verified), as its `parent-id` check

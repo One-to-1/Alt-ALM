@@ -37,7 +37,7 @@ class GridServiceTest {
 
     private static FieldDescriptor field(String name, AlmFieldType type) {
         return new FieldDescriptor(name, "RQ_" + name.toUpperCase(), type, name + " label",
-                false, true, true, false, false, true, true, false, 0, 255);
+                false, true, true, false, false, true, true, true, 0, 255);
     }
 
     private static AlmEntityPage page(int totalResults, AlmEntityPage.AlmEntity... rows) {
@@ -284,6 +284,19 @@ class GridServiceTest {
                 .hasMessageContaining("one to 3");
         assertThatThrownBy(() -> service.groups(READONLY, "requirements", "status,nope"))
                 .hasMessageContaining("unknown group-by field 'nope'");
+        verify(entities, never()).groups(any(), any(), org.mockito.ArgumentMatchers.<List<String>>any());
+    }
+
+    @Test
+    @DisplayName("probe 50: a field metadata marks non-Groupable is refused before ALM is asked (ALM would 500)")
+    void ungroupableFieldIsRefused() {
+        when(metadata.fields(any(), eq("requirement"))).thenReturn(List.of(field("status", AlmFieldType.LOOKUP_LIST),
+                new FieldDescriptor("parent-id", "RQ_FATHER_ID", AlmFieldType.NUMBER, "Parent",
+                        false, true, true, false, false, true, true, false, 0, 10)));
+
+        assertThatThrownBy(() -> service.groups(READONLY, "requirements", "status,parent-id"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("not groupable");
         verify(entities, never()).groups(any(), any(), org.mockito.ArgumentMatchers.<List<String>>any());
     }
 
