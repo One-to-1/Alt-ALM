@@ -260,7 +260,11 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   is linked to one generated defect (DLRUN-* key series, own RNG stream; probe 54's shape, derived from the defect's
   tab strip). The defect->run shape is loaded quietly and kept OUT of the context fingerprint (signed through the
   link nodes), so every earlier run still resumes. Cleanup recognises `run` as a defect link's far end. Live: seed
-  6102, 21/21, DLRUN-001 linked a generated defect to the one Failed run. 1413 BFF + 294 SPA. Runs (S2: a
+  6102, 21/21, DLRUN-001 linked a generated defect to the one Failed run. 1413 BFF + 294 SPA.
+  🚀 **DEPLOYED (PR #26, 2026-12-02)** to the office server next to the ADO UI: `http://<server>:8080/`, `C:\AltALM`,
+  task `AltALM`, firewall `AltALM (company LAN)` 192.168.0.0/16; secrets copied once with the user's OK. Layout and
+  redeploy: `docs/deploy.md`, `scripts/deploy/redeploy.sh`. **Open, for the user**: VC-project edit policy; OTA
+  sidecar language; a stock-client favorite on the sandbox (to learn the favorites format). Runs (S2: a
   `Not Completed` PUT per instance via RunService, then a verdict on the run) not started. 1386 BFF + 272 SPA.
   ✅ **#61 RESOLVED (2026-12-02, PR #13)**: the test-set -> cycle field is `assign-rcyc` ("Target Cycle"), a writable
   REFERENCE whose choices resolve to `release-cycles`; `PUT test-sets/501 {assign-rcyc: 1018}` committed and read
