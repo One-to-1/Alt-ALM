@@ -243,7 +243,13 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   name ALM may rename) and no cleanup - it is in the plan, signed by the digest. ⚠️ This changed `richText`'s output,
   so a richText run resolved before PR #22 no longer matches its digest (the only one, live run 5454, FINISHED).
   Live: 2 defects, the PNG survived the memo write intact (header + IEND) and renders 120x48 in the read view.
-  GENERATED attached images stay deferred. 🟢 **P5 COMPLETE** except that deferral. 1408 BFF + 290 SPA. **Next: P6.** Runs (S2: a
+  GENERATED attached images stay deferred. 🟢 **P5 COMPLETE** except that deferral. 1408 BFF + 290 SPA. **Next: P6.**
+  🟡 **P6 STARTED.** Favorites: readable (`favorites`, `favorite-folders` - 28 module roots on the sandbox, 0
+  favorites); their `filter`/`layout` are memos in the stock client's own format, and with no stock-made favorite to
+  read, writing compatible ones would be invention - parked until one exists. ✅ **Probe 54 + PR #23**: defects
+  link to test instances, runs and run steps (201); the far-end query rolls links up (instance <- runs <- steps), a
+  type filter alone is ignored; rolled-up rows on a run/instance tab read "on its run-step" instead of Unlink
+  (`linkedBelow.ts`). 1408 BFF + 292 SPA. Runs (S2: a
   `Not Completed` PUT per instance via RunService, then a verdict on the run) not started. 1386 BFF + 272 SPA.
   ✅ **#61 RESOLVED (2026-12-02, PR #13)**: the test-set -> cycle field is `assign-rcyc` ("Target Cycle"), a writable
   REFERENCE whose choices resolve to `release-cycles`; `PUT test-sets/501 {assign-rcyc: 1018}` committed and read
