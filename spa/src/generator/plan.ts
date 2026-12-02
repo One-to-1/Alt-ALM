@@ -10,6 +10,8 @@ export interface PlanDraft {
   containerTypeId: string
   /** Comma-separated; empty means the server's default (severity, priority). */
   defectLookupFields: string
+  /** P5: formatted memos, and design steps that name their test's parameters as tokens. */
+  richText: boolean
 }
 
 /**
@@ -47,6 +49,7 @@ export const DEFAULT_DRAFT: PlanDraft = {
   testSubtypeId: 'MANUAL',
   containerTypeId: '',
   defectLookupFields: '',
+  richText: false,
 }
 
 /** The form's draft as the plan the BFF takes. */
@@ -66,6 +69,7 @@ export function toPlan(project: Project, draft: PlanDraft): GenerationPlan {
       dateAnchor: null,
       containerTypeId: draft.containerTypeId.trim() || null,
       defectLookupFields: lookups.length > 0 ? lookups : null,
+      richText: draft.richText,
     },
   }
 }

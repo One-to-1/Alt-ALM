@@ -41,6 +41,7 @@ public sealed interface ManifestLine
      * @param testSubtypeId    the plan's test subtype option
      * @param containerTypeId  the plan's requirement container subtype option, or null
      * @param defectLookupFields the plan's defect lookup fields option, or null for the default
+     * @param richText         P5: the plan's rich-text option (absent in earlier manifests, which is false)
      * @param dateAnchor       the plan's stamped "today", or null
      * @param totalRows        rows in the resolved run
      * @param startedAt        when the run started
@@ -48,7 +49,7 @@ public sealed interface ManifestLine
     record Header(int version, String runId, long seed, String digest, String projectPseudonym,
                   String prefix, GenerationPlan.Counts counts, GenerationPlan.Density density,
                   String testSubtypeId, String containerTypeId, java.util.List<String> defectLookupFields,
-                  LocalDate dateAnchor, int totalRows, Instant startedAt)
+                  boolean richText, LocalDate dateAnchor, int totalRows, Instant startedAt)
             implements ManifestLine {
 
         public Header {
@@ -57,6 +58,15 @@ public sealed interface ManifestLine
             Objects.requireNonNull(projectPseudonym, "projectPseudonym");
             Objects.requireNonNull(counts, "counts");
             Objects.requireNonNull(density, "density");
+        }
+
+        /** An S7-shaped header: plain memo text. */
+        public Header(int version, String runId, long seed, String digest, String projectPseudonym,
+                      String prefix, GenerationPlan.Counts counts, GenerationPlan.Density density,
+                      String testSubtypeId, String containerTypeId, java.util.List<String> defectLookupFields,
+                      LocalDate dateAnchor, int totalRows, Instant startedAt) {
+            this(version, runId, seed, digest, projectPseudonym, prefix, counts, density, testSubtypeId,
+                    containerTypeId, defectLookupFields, false, dateAnchor, totalRows, startedAt);
         }
 
         /** An S6-shaped header: the default defect lookups. */
@@ -82,7 +92,8 @@ public sealed interface ManifestLine
          */
         public GenerationPlan planFor(AlmProjectRef project) {
             return new GenerationPlan(project.domain(), project.project(), seed, counts, density,
-                    new GenerationPlan.Options(testSubtypeId, dateAnchor, containerTypeId, defectLookupFields));
+                    new GenerationPlan.Options(testSubtypeId, dateAnchor, containerTypeId, defectLookupFields,
+                            richText));
         }
     }
 

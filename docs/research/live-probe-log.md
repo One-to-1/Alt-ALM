@@ -2968,3 +2968,27 @@ does not matter to Alt-ALM, which never goes through it. The setting's value on 
 with it set differently could behave differently, so the generator's byte-comparison test stays a live check,
 not an assumption. Closes open item #10's `IMAGE_COMPRESSION_LEVEL` round-trip.
 
+## Probe 53 - a `<<<parameter>>>` token next to a directly-created parameter (P5, 2026-12-02)
+
+`scripts/probe/probe-param-tokens.py`, sandbox, run twice (tests 51 and 52, kept). P5 makes the generator write
+tokens into design-step text while it keeps creating every parameter directly (Route A, probe 9). Every claim
+read back; both runs agreed.
+
+- **H1 - a token for a parameter that EXISTS binds to it**: no second parameter; its `ref-count` goes 0 -> 1. No
+  `step-parameters` row is created by the token.
+- **H2 - a token for a parameter that does NOT exist REGISTERS it** (Route B, ref-count 1), and a direct create of
+  that name afterwards is refused: **500 `Duplicate Test Parameter: 'pwd'`** (probe 41's duplicate rule). So a
+  writer that uses both routes must create parameters BEFORE the steps that name them.
+- **H3 - the stored step text keeps the token entity-encoded** (`&lt;&lt;&lt;user&gt;&gt;&gt;`), never a raw `<<<`.
+- **H4 - ⚠️ tests have no `has-params` field** on this version: `400 Entity: test doesn't have a field named
+  'has-params'`. data-model §6's "flips has-params" is wrong for tests here (it may live on another entity) - not
+  relied on.
+- **H5 - a generator-shaped name works as a token**: `ALTALM-PROBE-...-PARAM-001` (upper case, digits, hyphens)
+  bound to its Route A parameter, ref-count 1, no extra parameter.
+
+**Generator, same session (PR #21)**: with `richText` on, parameters are planned first and each step names its own
+test's parameters. Live: 2 tests x 2 params x 2 steps - FINISHED 13/13; each test has exactly its 2 generated
+parameters, each `ref-count 2` (one per step); every token stored encoded; `<b>/<i>/<u>` survived; defect
+descriptions kept `<ol>` and `<table>` (ALM inserted the `<tbody>`, as spec §6 predicts). P5's exit criterion
+"generator rich text survives the sanitiser without token mangling" is met on this deployment.
+

@@ -60,7 +60,13 @@ public final class GeneratorDto {
      * @param containerTypeId the requirement subtype of a tree's internal nodes; null for the default
      */
     public record OptionsDto(String testSubtypeId, String dateAnchor, String containerTypeId,
-                             java.util.List<String> defectLookupFields) {
+                             java.util.List<String> defectLookupFields, Boolean richText) {
+
+        public OptionsDto(String testSubtypeId, String dateAnchor, String containerTypeId,
+                          java.util.List<String> defectLookupFields) {
+            this(testSubtypeId, dateAnchor, containerTypeId, defectLookupFields, null);
+        }
+
 
         /** The pre-S7 form: default defect lookups. */
         public OptionsDto(String testSubtypeId, String dateAnchor, String containerTypeId) {
@@ -132,7 +138,7 @@ public final class GeneratorDto {
             return new PlanDto(p.domain(), p.project(), p.seed() == null ? null : Long.toString(p.seed()),
                     CountsDto.of(p.counts()), DensityDto.of(p.density()), new OptionsDto(p.options().testSubtypeId(),
                     p.options().dateAnchor() == null ? null : p.options().dateAnchor().toString(),
-                    p.options().containerTypeId(), p.options().defectLookupFields()));
+                    p.options().containerTypeId(), p.options().defectLookupFields(), p.options().richText()));
         }
 
         GenerationPlan toPlan() {
@@ -153,7 +159,8 @@ public final class GeneratorDto {
                     density == null ? null : density.toDensity(),
                     new GenerationPlan.Options(options == null ? null : options.testSubtypeId(), anchor,
                             options == null ? null : options.containerTypeId(),
-                            options == null ? null : options.defectLookupFields()));
+                            options == null ? null : options.defectLookupFields(),
+                            options != null && Boolean.TRUE.equals(options.richText())));
         }
     }
 

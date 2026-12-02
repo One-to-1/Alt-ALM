@@ -58,6 +58,7 @@ final class ManifestCodec {
                 m.put("testSubtypeId", h.testSubtypeId());
                 m.put("containerTypeId", h.containerTypeId());
                 m.put("defectLookupFields", h.defectLookupFields());
+                m.put("richText", h.richText());
                 m.put("dateAnchor", h.dateAnchor() == null ? null : h.dateAnchor().toString());
                 m.put("totalRows", h.totalRows());
                 m.put("startedAt", str(h.startedAt()));
@@ -153,6 +154,8 @@ final class ManifestCodec {
                             number(n, "tracesPerRequirement", 0), number(n, "stepParameterDensity", 0),
                             number(n, "defectLinkDensity", 0)),
                     text(n, "testSubtypeId"), text(n, "containerTypeId"), texts(n, "defectLookupFields"),
+                    // P5: absent in every earlier manifest, and absent means plain text.
+                    n.has("richText") && n.get("richText").asBoolean(false),
                     text(n, "dateAnchor") == null ? null : LocalDate.parse(text(n, "dateAnchor")),
                     integer(n, "totalRows"), instant(n, "startedAt"));
             case "resumed" -> new ManifestLine.Resumed(instant(n, "at"));
