@@ -162,10 +162,12 @@ but never at the cost of legibility.
   the input — place it after the control or use `htmlFor`. Its bubble is `aria-live`, not `role="status"`.
 - **Texture has a vocabulary of three, one meaning each** (2026-12-02; tokens in `index.css`): the dot grid
   (`--texture-canvas`) marks **empty canvas** only — below the last row, behind an empty state; grain
-  (`--texture-grain`) marks **chrome** only — top bar, module rail; the contour mark belongs to a **panel-level empty
+  (`--texture-grain`) marks **chrome** only — top bar, module rail (the rail adds an `--accent-bg` wash fading down,
+  and one `icons.tsx` glyph per module **key**, never per label); the contour mark belongs to a **panel-level empty
   state**, which is always `shell/EmptyState` (errors are not empty states and must not look like one). Never put a
   texture under data or text; layer it over an opaque colour (`background: var(--texture-canvas), var(--surface)`).
-  No images, no animation; both tokens become `none` under forced-colors and print.
+  No images, no animation; both tokens become `none` under forced-colors and print. **Heat** (`--heat-0..3`) is
+  data, not texture: one hue, darker = more, every cell also labelled in words (Risk panel's policy grid).
 - Target **WCAG 2.1 AA** contrast for text and UI boundaries.
 
 ---

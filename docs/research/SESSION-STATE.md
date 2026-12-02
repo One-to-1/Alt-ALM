@@ -151,6 +151,9 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   `--texture-canvas` = empty canvas (grid/tree scroll below the last row, empty states), grain `--texture-grain` =
   chrome (top bar, module rail), contour mark = panel-level empty state (`shell/EmptyState.tsx`, used by grid no-rows,
   detail idle/not-found, History empty). Errors keep their own look. Off under forced-colors and print. 1364 BFF + 244 SPA.
+  🎨 **Risk heat grid (PR #8)** — Analyze returns `policyGrid` (risk x complexity -> testing level, + level order); the
+  Risk panel draws it with `--heat-0..3`, counts/hours per cell, custom-level rows marked. **Rail (PR #9)** — one glyph
+  per module key (`shell/icons.tsx`), accent wash under the grain, width 204px (measured no-wrap). 1365 BFF + 249 SPA.
   Live generator tests: `./mvnw test -Pcontract -Dtest=GeneratorRunContractTest
   -Daltalm.generator.manifestDir=<dir off OneDrive>`, BFF stopped.
   **User decisions (2026-11-30), binding for S5+:** (1) execute is **ON** on the office server — dev/test
