@@ -1,0 +1,17 @@
+# Alt-ALM on this server: the BFF (Spring Boot) serving the built SPA from C:\AltALM\spa on port 8080.
+# Started at boot by the scheduled task "AltALM" (SYSTEM); restarts the app if it ever exits.
+$root = 'C:\AltALM'
+$javaArgs = @(
+  '-jar', "$root\app\bff.jar",
+  '--server.port=8080',
+  "--spring.config.additional-location=file:$root/Secrets/local.properties",
+  "--alt-alm.alm.credentials-file=$root/Secrets/ALM_API_credentials.json",
+  "--alt-alm.generator.manifest-dir=$root/generator-runs",
+  "--alt-alm.rbt.policy-dir=$root/rbt-policy",
+  "--spring.web.resources.static-locations=file:$root/spa/",
+  "--logging.file.name=$root/logs/altalm.log"
+)
+while ($true) {
+  & "$root\jre\bin\java.exe" @javaArgs *> $null
+  Start-Sleep -Seconds 15
+}
