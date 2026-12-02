@@ -72,10 +72,12 @@ public class GeneratorWriter {
      */
     public RowOutcome createInstance(WritePermit permit, String testSetId, String testId) {
         Objects.requireNonNull(permit, "permit");
-        if (instances == null) {
-            throw new IllegalStateException("this writer was built without Test Lab support");
-        }
         try {
+            if (instances == null) {
+                // Inside the try: the executor has already written the row's Intent line, so this must
+                // settle as an outcome - a throw would leave the manifest with no Settled or Halted line.
+                throw new IllegalStateException("this writer was built without Test Lab support");
+            }
             gate.requireExecutable(permit);
             return classify(instances.add(permit.project(), testSetId, testId), permit.project());
         } catch (RuntimeException e) {

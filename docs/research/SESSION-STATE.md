@@ -183,7 +183,13 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   set than the run's tests). Entities TEST_SET_FOLDER (SFLD), TEST_SET (TSET, `hp.qc.test-set.default`, probe 5),
   TEST_INSTANCE (VALUE row, ends `cycle-id`=set + `test-id`; written through `InstanceService` so the subtype is
   derived; cleanup sweeps it before its set). ⚠️ The test-set root is discovered but NOT in the context fingerprint
-  (and optional) so every pre-P4b run keeps its digest; goldens gained only 3 zero counts, digests unchanged. Runs
+  (and optional) so every pre-P4b run keeps its digest; goldens gained only 3 zero counts, digests unchanged.
+  **Review fixes (same PR):** the root goes into each test-set folder node as a LITERAL id, so a plan with test sets
+  signs it in its digest and a missing root is refused at resolve (not mid-run); only "no single root" is tolerated
+  (a transient failure still fails the load); cleanup keeps a generated set/test that holds an instance this run did
+  not make (`INSTANCE_HOLDERS`: set by `cycle-id`, test by `test-id`; one group-by per field first); the default
+  set type is stated as UNVERIFIED per project; a writer without Test Lab support settles the row. Deferred from the
+  review: an instance costs one extra test read (subtype derivation) - derive once per test subtype later. Runs
   (S2: a `Not Completed` PUT per instance via RunService, then a verdict on the run) not started. 1382 BFF + 272 SPA.
   ✅ **#61 RESOLVED (2026-12-02, PR #13)**: the test-set -> cycle field is `assign-rcyc` ("Target Cycle"), a writable
   REFERENCE whose choices resolve to `release-cycles`; `PUT test-sets/501 {assign-rcyc: 1018}` committed and read

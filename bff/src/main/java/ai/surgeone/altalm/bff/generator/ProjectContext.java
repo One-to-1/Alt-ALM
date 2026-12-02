@@ -140,8 +140,9 @@ public record ProjectContext(AlmProjectRef project, Map<String, String> rootIds,
         m.put("domain", project.domain());
         m.put("project", project.project());
         // ⚠️ The test-set root (P4b) is left OUT of the fingerprint on purpose: every run planned before it
-        // existed was signed without it, and adding it would refuse to resume all of them. It is still
-        // discovered (probe 15's rule), and a root that moved would make ALM refuse the folder create.
+        // existed was signed without it, and adding it would refuse to resume all of them. It is signed where
+        // it is used instead: the resolver writes its id INTO each test-set folder node as a literal, so a plan
+        // with test sets carries it in its digest and a moved root changes that digest (review, PR #15).
         TreeMap<String, String> signedRoots = new TreeMap<>(rootIds);
         signedRoots.remove(TEST_SET_FOLDERS);
         m.put("rootIds", signedRoots);

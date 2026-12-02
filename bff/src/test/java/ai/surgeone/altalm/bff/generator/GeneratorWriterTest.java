@@ -127,9 +127,10 @@ class GeneratorWriterTest {
             RowOutcome out = labWriter.createInstance(permit, "501", "44");
             assertThat(out.kind()).isEqualTo(RowOutcome.Kind.COMMITTED);
             assertThat(out.id()).isEqualTo("13");
-            assertThatThrownBy(() -> writer.createInstance(permit, "501", "44"))
-                    .as("a writer built without Test Lab support refuses rather than guessing a body")
-                    .isInstanceOf(IllegalStateException.class);
+            assertThat(writer.createInstance(permit, "501", "44").kind())
+                    .as("a writer without Test Lab support settles the row (review #15) instead of crashing the run")
+                    .isNotEqualTo(RowOutcome.Kind.COMMITTED);
+            verifyNoInteractions(records, links);
         }
 
         @Test

@@ -20,9 +20,25 @@ class TestLabPlanTest {
 
     private static final LocalDate ANCHOR = LocalDate.of(2026, 1, 1);
     private final PlanResolver resolver = new PlanResolver("ALTALM-GEN");
-    private final ProjectContext ctx = GeneratorFixtures.sandboxContext();
+    private final ProjectContext ctx = withTestSetRoot(GeneratorFixtures.sandboxContext(), "0");
+
+    /** The fixture context plus a test-set root (or none, for null). */
+    static ProjectContext withTestSetRoot(ProjectContext c, String root) {
+        Map<String, String> roots = new java.util.HashMap<>(c.rootIds());
+        if (root == null) {
+            roots.remove(ProjectContext.TEST_SET_FOLDERS);
+        } else {
+            roots.put(ProjectContext.TEST_SET_FOLDERS, root);
+        }
+        return ProjectContext.of(c.project(), roots, c.requirementTypes(), c.testTypes(), c.lists(), c.linkShapes(),
+                c.unverified(), c.users(), c.defectLookups());
+    }
 
     private ResolvedRun resolve(int setFolders, int setsPerFolder, int instancesPerSet, long seed) {
+        return resolve(setFolders, setsPerFolder, instancesPerSet, seed, ctx);
+    }
+
+    private ResolvedRun resolve(int setFolders, int setsPerFolder, int instancesPerSet, long seed, ProjectContext ctx) {
         GenerationPlan.Counts counts = new GenerationPlan.Counts(2, 3, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0,
                 setFolders, setsPerFolder, instancesPerSet);
         GenerationPlan plan = new GenerationPlan("DOM", "SANDBOX", seed, counts, new GenerationPlan.Density(0),
@@ -47,6 +63,7 @@ class TestLabPlanTest {
             assertThat(n.dependsOn()).hasSize(1).allSatisfy(d -> assertThat(d).startsWith("SFLD-"));
         });
         assertThat(of(run, GenEntity.TEST_INSTANCE)).isEmpty();
+        assertThat(run.unverified()).anySatisfy(u -> assertThat(u).contains("hp.qc.test-set.default"));
     }
 
     @Test
@@ -86,5 +103,24 @@ class TestLabPlanTest {
         assertThat(resolver.resolve(plan, ctx, "000000", 42L).digest())
                 .isEqualTo(resolve(0, 0, 0, 42L).digest());
         assertThat(resolve(1, 1, 1, 42L).digest()).isNotEqualTo(resolve(0, 0, 0, 42L).digest());
+    }
+
+    @Test
+    @DisplayName("review #15: the test-set root is signed through the nodes - a moved root changes the digest")
+    void rootSignedInNodes() {
+        assertThat(resolve(1, 1, 0, 42L, withTestSetRoot(GeneratorFixtures.sandboxContext(), "7")).digest())
+                .isNotEqualTo(resolve(1, 1, 0, 42L).digest());
+        assertThat(of(resolve(1, 0, 0, 42L), GenEntity.TEST_SET_FOLDER).getFirst().single("parent-id").toString())
+                .contains("0");
+    }
+
+    @Test
+    @DisplayName("review #15: a plan with test sets and no test-set root is refused at resolve, not mid-run")
+    void missingRootRefused() {
+        ProjectContext none = withTestSetRoot(GeneratorFixtures.sandboxContext(), null);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> resolve(1, 1, 0, 42L, none))
+                .isInstanceOf(ai.surgeone.altalm.bff.generator.GeneratorRefusedException.class)
+                .hasMessageContaining("test-set root");
+        assertThat(resolve(0, 0, 0, 42L, none).problems()).as("no Test Lab branch, no need for the root").isEmpty();
     }
 }

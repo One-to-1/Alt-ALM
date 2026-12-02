@@ -312,7 +312,7 @@ public final class PlanResolver {
         }
 
         planTestChain(plan, runId, rng, testKeys, nodes);
-        planTestLab(plan, runId, rng, testKeys, nodes);
+        planTestLab(plan, context, runId, rng, testKeys, nodes, unverified);
         planDefects(plan, context, runId, rng, requirementKeys, testKeys, nodes, problems, unverified);
 
         SortedCounts sorted = new SortedCounts();
@@ -333,18 +333,31 @@ public final class PlanResolver {
      * ({@code InstanceService}), so the plan holds only the two ends. Its own random stream: a plan without a
      * Test Lab branch resolves exactly as before, digest included.
      */
-    private void planTestLab(GenerationPlan plan, String runId, SplitMix64 rng, List<String> testKeys,
-                             List<GenNode> nodes) {
+    private void planTestLab(GenerationPlan plan, ProjectContext context, String runId, SplitMix64 rng,
+                             List<String> testKeys, List<GenNode> nodes, List<String> unverified) {
         GenerationPlan.Counts counts = plan.counts();
         if (counts.testSetFolders() <= 0) {
             return;
+        }
+        // The root as a LITERAL id, not FieldValue.root(): the context fingerprint does not sign this root
+        // (ProjectContext#fingerprintModel), so the digest must - a resume against a root that moved, or that
+        // discovery now answers differently (probe 15), is refused as a changed plan instead of writing there.
+        String root = context.rootIds().get(ProjectContext.TEST_SET_FOLDERS);
+        if (root == null) {
+            throw new ai.surgeone.altalm.bff.generator.GeneratorRefusedException(
+                    ai.surgeone.altalm.bff.generator.Refusal.Code.ROOT_UNRESOLVED,
+                    "this project's test-set root could not be found, so the plan's test sets have nowhere to go");
+        }
+        if (counts.testSetsPerFolder() > 0) {
+            unverified.add("test sets are created with ALM's built-in type " + TEST_SET_SUBTYPE
+                    + " (probe 5), which is not checked against this project's test-set types");
         }
         List<String> setKeys = new ArrayList<>();
         int setOrdinal = 0;
         for (int i = 1; i <= counts.testSetFolders(); i++) {
             String folderKey = key(GenEntity.TEST_SET_FOLDER.code(), i);
             nodes.add(named(folderKey, GenEntity.TEST_SET_FOLDER, 0, runId, i,
-                    FieldValue.root(GenEntity.TEST_SET_FOLDER.collection()), List.of(), new LinkedHashMap<>()));
+                    FieldValue.literal(root), List.of(), new LinkedHashMap<>()));
             for (int s = 0; s < Math.max(0, counts.testSetsPerFolder()); s++) {
                 String setKey = key(GenEntity.TEST_SET.code(), ++setOrdinal);
                 setKeys.add(setKey);

@@ -20,6 +20,7 @@ import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -481,6 +482,7 @@ public class GeneratorCleaner {
                         ours.getOrDefault(child, Map.of()).keySet(), c.getKey()));
             }
         }
+        kept.addAll(holdersOfForeignInstances(project, items, ours));
         // A kept row keeps its parent, up the tree, within the run's own rows.
         boolean grew = true;
         while (grew) {
@@ -509,6 +511,52 @@ public class GeneratorCleaner {
                         + ": it holds records this run did not create, so it is left in place");
             } else {
                 out.add(i);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * P4b: test instances hang off a set by {@code cycle-id} and off a test by {@code test-id}, not by
+     * {@code parent-id}, so {@link #CHILDREN_OF} cannot see them. A generated set somebody added a real test to,
+     * or a generated test somebody placed in their own set, holds an instance (and its runs) this run did not
+     * create; deleting the container would delete or orphan it. One group-by per field finds which of our
+     * containers have any instance at all, and only those are read row by row.
+     */
+    static final Map<GenEntity, String> INSTANCE_HOLDERS = Map.of(GenEntity.TEST_SET, "cycle-id", GenEntity.TEST, "test-id");
+
+    private Set<String> holdersOfForeignInstances(AlmProjectRef project, List<CleanupPreview.Item> items,
+                                                  Map<GenEntity, Map<String, String>> ours) {
+        Set<String> ourInstances = new HashSet<>();
+        for (CleanupPreview.Item i : items) {
+            if (i.collection().equals(GenEntity.TEST_INSTANCE.collection())) {
+                ourInstances.add(i.id());
+            }
+        }
+        Set<String> out = new LinkedHashSet<>();
+        for (Map.Entry<GenEntity, String> h : INSTANCE_HOLDERS.entrySet()) {
+            Set<String> mine = ours.getOrDefault(h.getKey(), Map.of()).keySet();
+            if (mine.isEmpty()) {
+                continue;
+            }
+            Set<String> withInstances = new HashSet<>();
+            for (ai.surgeone.altalm.bff.alm.read.AlmGroup g
+                    : entities.groups(project, GenEntity.TEST_INSTANCE.collection(), h.getValue())) {
+                if (g.size() > 0) {
+                    withInstances.add(g.value());
+                }
+            }
+            for (String id : mine) {
+                if (!withInstances.contains(id)) {
+                    continue;
+                }
+                for (AlmEntityPage.AlmEntity row : entities.pageAll(project, GenEntity.TEST_INSTANCE.collection(),
+                        AlmQuery.none().filter(h.getValue(), id).fields("id"), MAX_ROWS)) {
+                    if (!ourInstances.contains(row.id().orElse(""))) {
+                        out.add(h.getKey().collection() + "/" + id);
+                        break;
+                    }
+                }
             }
         }
         return out;
