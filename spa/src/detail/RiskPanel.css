@@ -130,3 +130,78 @@
   color: var(--text-muted);
   font-size: var(--text-xs);
 }
+
+/* ---- testing-policy heat grid: one hue, --heat-0 (least testing) .. --heat-3 (most) ---- */
+
+.risk-heat {
+  margin: var(--space-2) 0 var(--space-3);
+}
+
+.risk-heat-table {
+  border-collapse: separate;
+  border-spacing: 2px; /* the surface gap between fills */
+  font-size: var(--text-sm);
+}
+
+.risk-heat-table caption {
+  caption-side: top;
+  padding-bottom: var(--space-1);
+  color: var(--text-muted);
+  font-weight: 600;
+  text-align: left;
+}
+
+.risk-heat-table th {
+  padding: 2px 8px;
+  color: var(--text-muted);
+  font-weight: 600;
+  text-align: center;
+}
+
+.risk-heat-corner {
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.risk-heat-cell {
+  min-width: 84px;
+  padding: 5px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-alt);
+  color: var(--text-h); /* text wears text tokens; every step clears 4.5:1 against it */
+  text-align: center;
+  vertical-align: middle;
+}
+
+.risk-heat-cell.heat-0 { background: var(--heat-0); }
+.risk-heat-cell.heat-1 { background: var(--heat-1); }
+.risk-heat-cell.heat-2 { background: var(--heat-2); }
+.risk-heat-cell.heat-3 { background: var(--heat-3); }
+
+.risk-heat-level {
+  display: block;
+  font-weight: 600;
+}
+
+.risk-heat-count {
+  display: block;
+  font-size: var(--text-xs);
+}
+
+/* No muted ink for an empty cell: --text-muted drops below 4.5:1 on the two darker steps (computed,
+   2026-12-02), so the dash alone says "none here". */
+.risk-heat-count.is-zero {
+  font-weight: 400;
+}
+
+.risk-heat-custom {
+  display: block;
+  font-size: var(--text-xs);
+  font-style: italic;
+}
+
+@media (forced-colors: active) {
+  .risk-heat-cell {
+    border: 1px solid CanvasText;
+  }
+}

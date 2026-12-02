@@ -61,6 +61,33 @@ public final class RbtAnalysis {
                          double requiredTestingHours, double requiredDevelopmentHours) {
     }
 
+    /**
+     * The testing policy as labels — for each risk level (rows, in the risk list's order) and functional
+     * complexity level (columns), the testing level the policy assigns. What the Risk panel draws as its
+     * heat grid, so the user sees the whole policy and not only the cells their requirements fall in.
+     * A cell whose level the project's list does not have is null, never a guessed label. {@code levels} is
+     * the testing-level list in ALM's order (first = most testing), which is what the shading follows.
+     */
+    public record PolicyGrid(List<String> risk, List<String> complexity, List<List<String>> testingLevel,
+                             List<String> levels) {
+    }
+
+    public static PolicyGrid policyGrid(RbtPolicy policy, Levels levels) {
+        List<String> risk = levels.risk() == null ? List.of() : levels.risk().stream().limit(3).toList();
+        List<String> fc = levels.functionalComplexity() == null ? List.of()
+                : levels.functionalComplexity().stream().limit(3).toList();
+        List<List<String>> grid = new ArrayList<>();
+        for (int r = 1; r <= risk.size(); r++) {
+            List<String> row = new ArrayList<>();
+            for (int c = 1; c <= fc.size(); c++) {
+                row.add(label(levels.testingLevel(), policy.testingLevel(r, c)));
+            }
+            grid.add(java.util.Collections.unmodifiableList(row));
+        }
+        List<String> all = levels.testingLevel() == null ? List.of() : List.copyOf(levels.testingLevel());
+        return new PolicyGrid(risk, fc, List.copyOf(grid), all);
+    }
+
     public static Result analyze(List<Input> inputs, RbtPolicy policy, Levels levels) {
         List<Row> rows = new ArrayList<>(inputs.size());
         double testing = 0;
