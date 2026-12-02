@@ -588,6 +588,8 @@ public final class PlanResolver {
                 blocks.add(HtmlText.table(List.of(
                         List.of("Environment", ENVIRONMENTS.get(rr.nextInt(ENVIRONMENTS.size()))),
                         List.of("Build", "1." + rr.nextInt(10) + "." + rr.nextInt(100)))));
+                // And the picture a reporter attaches: an inline PNG (InlineImage says why not an attachment).
+                blocks.add(HtmlText.image(rr, "Response times before and after the failure"));
                 extra.put("description", FieldValue.literal(HtmlText.document(blocks)));
             } else {
                 extra.put("description", FieldValue.literal(HtmlText.paragraphs(symptoms)));

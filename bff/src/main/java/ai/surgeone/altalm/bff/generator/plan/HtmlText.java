@@ -99,6 +99,16 @@ public final class HtmlText {
         return out.append("</table>").toString();
     }
 
+    /**
+     * A paragraph holding one generated picture ({@link InlineImage}): an inline {@code data:} PNG, which survives
+     * a memo write (spec section 6) and which Alt-ALM's read path renders - the one image source it trusts, since
+     * it carries its own bytes and reaches no host.
+     */
+    public static String image(SplitMix64 r, String alt) {
+        return "<p><img src=\"" + InlineImage.barChart(r) + "\" alt=\"" + encode(alt) + "\" width=\""
+                + InlineImage.WIDTH + "\" height=\"" + InlineImage.HEIGHT + "\"></p>";
+    }
+
     /** A whole memo document from blocks this class built. */
     public static String document(List<String> blocks) {
         return "<html><body>" + String.join("", blocks) + "</body></html>";

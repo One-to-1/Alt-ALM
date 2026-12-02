@@ -80,7 +80,18 @@ class RichTextPlanTest {
     @DisplayName("defects get the symptom, numbered steps to reproduce, and an environment table")
     void richDefects() {
         resolve(true).nodes().stream().filter(n -> n.entity() == GenEntity.DEFECT).forEach(d ->
-                assertThat(text(d, "description")).contains("<ol><li>").contains("<table").contains("Steps to reproduce"));
+                assertThat(text(d, "description")).contains("<ol><li>").contains("<table").contains("Steps to reproduce")
+                        .contains("<img src=\"data:image/png;base64,iVBORw0KGgo"));
+    }
+
+    @Test
+    @DisplayName("a generated picture is a real PNG, the same for the same seed, different for another")
+    void inlineImageDeterministic() {
+        String a = InlineImage.barChart(new SplitMix64(5));
+        assertThat(a).isEqualTo(InlineImage.barChart(new SplitMix64(5))).isNotEqualTo(InlineImage.barChart(new SplitMix64(6)));
+        byte[] png = java.util.Base64.getDecoder().decode(a.substring("data:image/png;base64,".length()));
+        assertThat(png).startsWith((byte) 0x89, (byte) 'P', (byte) 'N', (byte) 'G');
+        assertThat(png.length).isLessThan(4000);
     }
 
     @Test
