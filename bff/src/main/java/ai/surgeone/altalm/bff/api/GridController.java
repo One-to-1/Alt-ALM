@@ -43,17 +43,19 @@ public class GridController {
     private final TreeService trees;
     private final TabService tabs;
     private final HistoryService history;
+    private final VersionService versions;
     private final ModuleService modules;
     private final AlmAccessPolicy policy;
     private final AlmCredentials credentials;
 
     public GridController(GridService grids, TreeService trees, TabService tabs,
-                          HistoryService history, ModuleService modules,
+                          HistoryService history, VersionService versions, ModuleService modules,
                           AlmAccessPolicy policy, AlmCredentials credentials) {
         this.grids = grids;
         this.trees = trees;
         this.tabs = tabs;
         this.history = history;
+        this.versions = versions;
         this.modules = modules;
         this.policy = policy;
         this.credentials = credentials;
@@ -201,6 +203,16 @@ public class GridController {
                                       @PathVariable String id,
                                       @RequestParam(required = false) String project) {
         return history.history(resolve(project), collection, id);
+    }
+
+    /**
+     * One record's versions in a version-controlled project, newest first (P6, #174). Read-only - see
+     * {@link VersionService} for why check-out and check-in are not offered.
+     */
+    @GetMapping("/versions/{collection}/{id}")
+    public List<VersionService.Version> versions(@PathVariable String collection, @PathVariable String id,
+                                                 @RequestParam(required = false) String project) {
+        return versions.versions(resolve(project), collection, id);
     }
 
     /**

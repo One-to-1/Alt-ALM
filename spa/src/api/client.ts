@@ -669,6 +669,24 @@ export interface History {
 }
 
 /** A record's change history — the History tab's Audit Log. */
+/** One version of a record in a version-controlled project (P6, #174). Strings as ALM sends them. */
+export interface RecordVersion {
+  number: string
+  date: string
+  time: string
+  user: string
+  comments: string
+  status: string
+}
+
+/** A record's versions, newest first. Only for a record that carries a `vc-status` - ALM 500s elsewhere. */
+export function fetchVersions(project: string, collection: string, id: string): Promise<RecordVersion[]> {
+  const params = new URLSearchParams({ project })
+  return apiGet<RecordVersion[]>(
+    `/api/versions/${encodeURIComponent(collection)}/${encodeURIComponent(id)}?${params.toString()}`,
+  )
+}
+
 export function fetchHistory(
   project: string,
   collection: string,

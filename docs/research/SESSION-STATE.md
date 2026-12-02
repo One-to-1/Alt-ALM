@@ -249,7 +249,13 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   read, writing compatible ones would be invention - parked until one exists. ✅ **Probe 54 + PR #23**: defects
   link to test instances, runs and run steps (201); the far-end query rolls links up (instance <- runs <- steps), a
   type filter alone is ignored; rolled-up rows on a run/instance tab read "on its run-step" instead of Unlink
-  (`linkedBelow.ts`). 1408 BFF + 292 SPA. Runs (S2: a
+  (`linkedBelow.ts`). 1408 BFF + 292 SPA.
+  ✅ **Versions tab (#174, PR #24, read-only)**: `GET /api/versions/{c}/{id}` -> newest-first `{number, date, time,
+  user, comments, status}`; the tab appears only when the record has a `vc-status`. The sandbox is NOT version-
+  controlled (versions -> 500); PROJECT-1/PROJECT-2 are, verified read-only through the BFF and the SPA. Check-out/in
+  not built (untestable). ⚠️ **OPEN, needs the user**: Edit is offered on the two VC projects' records, and REST
+  update of a checked-in record is untested - options: leave as is, warn on VC records, or refuse edits there.
+  1410 BFF + 294 SPA. Runs (S2: a
   `Not Completed` PUT per instance via RunService, then a verdict on the run) not started. 1386 BFF + 272 SPA.
   ✅ **#61 RESOLVED (2026-12-02, PR #13)**: the test-set -> cycle field is `assign-rcyc` ("Target Cycle"), a writable
   REFERENCE whose choices resolve to `release-cycles`; `PUT test-sets/501 {assign-rcyc: 1018}` committed and read
