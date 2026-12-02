@@ -173,8 +173,11 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   ALTALM-P3-20261202-CYC + milestone ALTALM-P3-20261202-MS (count 2 -> 3). 1376 BFF + 268 SPA.
   ⚠️ Vite's watcher can miss edits on this OneDrive folder - if the browser serves stale source, restart `npm run dev`.
   **P3 exit criteria**: manual run flow done; release/cycle/milestone create with pre-validation done (edit/delete via
-  the generic record routes). **Left in P3:** test-set -> cycle assignment (#61, deferred probe), Master Plan
-  timeline (#144).
+  the generic record routes). **Left in P3:** Master Plan timeline (#144).
+  ✅ **#61 RESOLVED (2026-12-02, PR #13)**: the test-set -> cycle field is `assign-rcyc` ("Target Cycle"), a writable
+  REFERENCE whose choices resolve to `release-cycles`; `PUT test-sets/501 {assign-rcyc: 1018}` committed and read
+  back, and `filter=assign-rcyc:1018` finds the set. The generic editor already offers it as a cycle picker; the
+  Release Plan now counts test sets per cycle (one group-by on `assign-rcyc`). 1376 BFF + 268 SPA.
   Live generator tests: `./mvnw test -Pcontract -Dtest=GeneratorRunContractTest
   -Daltalm.generator.manifestDir=<dir off OneDrive>`, BFF stopped.
   **User decisions (2026-11-30), binding for S5+:** (1) execute is **ON** on the office server — dev/test

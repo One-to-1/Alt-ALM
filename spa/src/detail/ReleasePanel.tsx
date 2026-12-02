@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { GridRow, WriteResult } from '../api/client.ts'
-import { ApiError, createRecord, fetchGrid } from '../api/client.ts'
+import { ApiError, createRecord, fetchGrid, fetchGroups } from '../api/client.ts'
 import { EmptyState } from '../shell/EmptyState.tsx'
 import { InfoTip } from '../shell/InfoTip.tsx'
 import { releaseWindowProblem } from './releaseDates.ts'
@@ -15,6 +15,10 @@ import './RunPanel.css'
  * date outside it with a 500. ⚠️ Milestones have no read surface in REST (AlmCollections write-only), so they
  * can be added but not listed — the release's own "Count of milestone" field is the only trace, and this
  * panel says so rather than showing an empty list that would look like "none".
+ *
+ * Each cycle also shows how many test sets target it — a test set's `assign-rcyc` ("Target Cycle", #61: a
+ * writable Reference to `release-cycles`, verified by a write and read-back 2026-12-02), counted with one
+ * server-side group-by rather than a read per cycle.
  */
 export function ReleasePanel({
   project,
@@ -30,6 +34,8 @@ export function ReleasePanel({
   onChanged: () => void
 }) {
   const [cycles, setCycles] = useState<GridRow[]>([])
+  /** Test sets per cycle id; null when the count could not be read — shown as "?", never as 0. */
+  const [setsPerCycle, setSetsPerCycle] = useState<Map<string, number> | null>(null)
   const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>('loading')
   const releaseStart = values['start-date']?.[0] ?? ''
   const releaseEnd = values['end-date']?.[0] ?? ''
@@ -51,6 +57,12 @@ export function ReleasePanel({
     } catch {
       setPhase('error')
     }
+    try {
+      const buckets = await fetchGroups(project, 'test-sets', ['assign-rcyc'])
+      setSetsPerCycle(new Map(buckets.map((b) => [b.value, b.size])))
+    } catch {
+      setSetsPerCycle(null)
+    }
   }, [project, entityId])
 
   useEffect(() => {
@@ -63,7 +75,8 @@ export function ReleasePanel({
         <h4>
           Release plan{' '}
           <InfoTip label="release plan">
-            The cycles of this release, and adding a cycle or a milestone. Both must fall inside the release’s
+            The cycles of this release, with how many test sets target each (a test set’s Target Cycle, set when
+            editing it), and adding a cycle or a milestone. Both must fall inside the release’s
             dates; a date on the release’s first or last day is allowed, as in ALM. Milestones cannot be listed —
             ALM’s REST API has no way to read them — so only their count shows.
           </InfoTip>
@@ -90,6 +103,7 @@ export function ReleasePanel({
               <th scope="col">Cycle</th>
               <th scope="col">Start</th>
               <th scope="col">End</th>
+              <th scope="col">Test sets</th>
             </tr>
           </thead>
           <tbody>
@@ -98,6 +112,7 @@ export function ReleasePanel({
                 <td>{one(c, 'name')}</td>
                 <td className="run-muted">{one(c, 'start-date') || '—'}</td>
                 <td className="run-muted">{one(c, 'end-date') || '—'}</td>
+                <td className="run-muted">{setsPerCycle === null ? '?' : (setsPerCycle.get(c.id) ?? 0) || '—'}</td>
               </tr>
             ))}
           </tbody>
