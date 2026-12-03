@@ -1742,6 +1742,31 @@ export function fetchRiskAnalysis(project: string, requirementId: string): Promi
  * "Analyze and Apply to Children": the server recomputes from fresh reads (never from a preview sent back)
  * and writes each analyzed requirement's level, hours, date and "based on". One outcome per write.
  */
+/** One match from ALM's Find Similar Defects (#108). Name/status are null when REST did not return the defect. */
+export interface SimilarDefect {
+  id: string
+  name: string | null
+  status: string | null
+  severity: string | null
+}
+
+/** `total` counts every match; `items` the first 50, in ALM's order (it gives no score). */
+export interface SimilarDefects {
+  ratio: number
+  total: number
+  items: SimilarDefect[]
+}
+
+/**
+ * #108 over the OTA sidecar (probe 59): defects similar to this one, itself excluded. `ratio` 1-100, higher is
+ * stricter. 503 = no sidecar on this server.
+ */
+export function fetchSimilarDefects(project: string, defectId: string, ratio: number): Promise<SimilarDefects> {
+  return apiGet<SimilarDefects>(
+    `/api/similar-defects/${encodeURIComponent(defectId)}${projectQuery(project)}&ratio=${ratio}`,
+  )
+}
+
 /**
  * ADR 0003: asks the BFF's OTA sidecar to re-read this project's risk policy from ALM (reads only, in ALM).
  * 503 = no sidecar on this server, 502 = OTA failed (the detail says why, masked).

@@ -15,6 +15,8 @@ namespace AltAlm.OtaSidecar
     ///   GET  /health                               - process bitness and whether the OTA client is registered
     ///   POST /rbt-policy?domain=D&amp;project=P   - read the project's RBQM policy over OTA (read-only in ALM),
     ///                                                write DOMAIN__PROJECT.json into --policy-dir, return it
+    ///   GET  /similar-defects?domain&amp;project&amp;ratio=R&amp;(id=N | text=T)
+    ///                                              - ALM's Find Similar Defects (read-only): {ratio, ids} in ALM's order
     ///
     /// Refuses: a Host other than localhost/127.0.0.1 (DNS rebinding), any request carrying Origin (a browser),
     /// and running as a 64-bit process (the OTA client is 32-bit and would fail later, less clearly).
@@ -107,6 +109,24 @@ namespace AltAlm.OtaSidecar
                     SendRaw(ctx, 200, json);
                     return;
                 }
+                if (req.HttpMethod == "GET" && path == "/similar-defects")
+                {
+                    string domain = req.QueryString["domain"];
+                    string project = req.QueryString["project"];
+                    string id = req.QueryString["id"];
+                    string text = req.QueryString["text"];
+                    int ratio;
+                    bool oneSubject = (id != null) != (text != null);
+                    if (string.IsNullOrEmpty(domain) || string.IsNullOrEmpty(project) || !oneSubject
+                        || (id != null && !IsId(id)) || (text != null && text.Trim().Length == 0)
+                        || !int.TryParse(req.QueryString["ratio"], out ratio) || ratio < 1 || ratio > 100)
+                    {
+                        Send(ctx, 400, new Dictionary<string, object> { { "error", "bad-request" } });
+                        return;
+                    }
+                    Send(ctx, 200, ota.Run(domain, project, td => SimilarDefects.Find(td, id, text, ratio)));
+                    return;
+                }
                 Send(ctx, 404, new Dictionary<string, object> { { "error", "no-route" } });
             }
             catch (Exception e)
@@ -117,6 +137,12 @@ namespace AltAlm.OtaSidecar
                 Console.Error.WriteLine("request failed: " + msg);
                 Send(ctx, 502, new Dictionary<string, object> { { "error", "ota-failed" }, { "detail", msg } });
             }
+        }
+
+        static bool IsId(string s)
+        {
+            int n;
+            return s.Length <= 9 && int.TryParse(s, out n) && n > 0;
         }
 
         static void Send(HttpListenerContext ctx, int status, object body)

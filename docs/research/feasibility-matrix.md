@@ -234,7 +234,7 @@ Evidence citation shorthand: `[probeN]` = `live-probe-log.md` Probe *N*; `[api-r
 | 105 | Find / Find Next / Replace | FULL | client-side search + `PUT` for replace | | |
 | 106 | Update Selected (bulk) | PARTIAL | `PUT .../defects;type=collection` | [api-ref §4.5] mechanism fully documented and structurally consistent with the verified single-write path (deterministic field order applies); **bulk endpoint itself not independently write-probed this session** | Downgraded from the UI inventory's FULL — stricter evidence bar applied here |
 | 107 | Text Search | NO | none | Server FTS index, opt-in, confirmed absent from REST — **reconfirmed** [no-verdict-recheck]: enabling it is a DB-schema-level SQL full-text-index operation, not an application feature; a guessed REST doc path 404'd | |
-| 108 | Find Similar Defects / Similar Text | OTA | none | OTA-only per doc [api-ref §6.5] | |
+| 108 | Find Similar Defects / Similar Text | OTA | OTA sidecar: `Bug.FindSimilarBugs` / `BugFactory.FindSimilarBugs` | OTA-only per doc [api-ref §6.5]; **BUILT 2026-12-03** (probe 59): Similar Defects tab, sidecar-backed | |
 | 109 | Alerts / Clear Alerts | OTA | `TDConnection.AlertManager` | Confirmed absent from REST [probe3]; read-reachable via OTA — `AlertList(<filter>)` works (0 in this sandbox), `GetFilterText()`, `DeleteAlert`, `DeleteAlertsByFilter`, `CleanAllAlerts` all present [probe12 §12.2] | Write/delete capability UNVERIFIED — read-only probe |
 | 110 | Flag for Follow Up | OTA | none | No dedicated source located | |
 | 111 | Pin / Unpin | UNVERIFIED | unknown | No REST surface identified distinct from Favorites | Exp: capture stock-UI traffic on pin action |
