@@ -354,6 +354,10 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   panel draws ALM's stored diagram (EPC connector ends are `<GUID>_<occ>`; units vary ~200 vs ~36,000; frame on shapes
   not lanes). Sandbox has 0 models; PROJECT-5 has 5. Every rail module is now built except My Homepage and Libraries.
   Probe 68: OTA has Library/Baseline factories, but 0 libraries in all 9 projects - nothing to build Libraries against.
+  🧭 **NEXT = P7** (implementation-plan.md, user 2026-12-03): P7a warm frosted-glass design system; P7b My Homepage with
+  all six integration/migration panels (changes-since-T is a LIVE query - deletions need an ids-only marker, since
+  `deleted-asset-infos` is 403 and `event-logs` 405); P7c rotate the API key from the portal (guard = user decision);
+  P7d Libraries built against a sandbox library created over OTA (approved).
   1523 BFF + 338 SPA tests.
   Open: Runs (S2: a
   `Not Completed` PUT per instance via RunService, then a verdict on the run) not started. 1386 BFF + 272 SPA.

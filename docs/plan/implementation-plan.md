@@ -724,6 +724,54 @@ scoped to P4/P5 generator cleanup-path work, not this phase.)*
 
 ---
 
+## P7 — Landing page, warm frosted-glass design, key rotation, Libraries (user, 2026-12-03)
+
+Agreed with the user on 2026-12-03, in this order unless they reorder it. Each item is its own branch and PR.
+
+### P7a — Warm frosted-glass design system
+- **Tokens first** (`index.css`): a warm palette (amber/terracotta accents over warm neutrals), glass surfaces
+  (`--glass-bg`, `--glass-border`, `--glass-highlight`, `--glass-blur`, `--glass-shadow`), light and dark both, all
+  three densities. A subtle warm gradient backdrop behind the panes - frosted glass needs something behind it to blur.
+- **Glass where it reads**: top bar, module rail, detail/preview pane, menus, popovers, dialogs, tooltips/InfoTips.
+  Grids, charts and the BPM diagram stay solid (legibility; blur behind scrolling tables is costly).
+- **Safeguards**: contrast checked against the worst case behind each pane (WCAG AA); `@supports not
+  (backdrop-filter)` and `prefers-reduced-transparency` fall back to solid; a header **Glass / Solid** switch next to the
+  theme switch, persisted per viewer. Re-validate the chart series palette on the new surfaces (dataviz validator).
+- **Sweep**: every component off hard-coded backgrounds onto the tokens; Firefox screenshots in light/dark x 3 densities.
+
+### P7b — My Homepage: integration and migration landing page (all six)
+1. **Project census** - per enrolled project: counts by entity (requirements, tests, test sets, instances, runs,
+   defects), links, attachments, folders; export JSON. The before/after fingerprint of a migration.
+2. **Changes since T** - **live query, no local copy of ALM data** (user's call, 2026-12-03): `last-modified[>=T]` per
+   collection gives what was ADDED or CHANGED since a chosen time, with who and when. ⚠️ **Deletions are not
+   readable over REST** (2026-12-03: `deleted-asset-infos` 403 for this key, `event-logs` 405 - the entity list names
+   both), so "what was REMOVED" needs the id list at T: an optional, ids-only marker per collection (no field values),
+   saved when the user starts a check. Field-level "what changed" comes from audits where ALM records them (partial).
+   Server time vs viewer time must be handled explicitly.
+3. **Recent changes feed** - the same query, last N minutes/hours, across modules: watch an integration write.
+4. **Schema drift / field mapping** - two projects' fields, lists, required rules, UDFs and subtypes side by side.
+5. **Data-quality checks** - orphans (instances without tests, coverage to missing records), duplicate names, empty
+   required fields - before a migration.
+6. **Connection health + generator** - ALM session pool, API key validity, OTA sidecar status, recent ALM 5xx; recent
+   generator runs and a one-click scenario.
+
+### P7c — Rotate the ALM API key from the portal
+Today a rotation means editing `C:\AltALM\Secrets\ALM_API_credentials.json` on the server and restarting both tasks
+(`docs/deploy.md`). Wanted: do it from Alt-ALM itself.
+- `POST /api/admin/credentials` with the new client id + secret: **test-login first**, then write the file atomically,
+  drain and rebuild the session pool, and have the sidecar reload (a reload route, or a restart of `AltALM-OTA`).
+  The secret is never echoed back, logged or returned; the UI shows only "key ending ...xyz works".
+- ⚠️ **There is no Alt-ALM login** (accepted, ADR 0004 Addendum 2), so anyone on the LAN could otherwise swap the key -
+  re-pointing every write at another ALM user, or breaking the server. **Decision needed from the user**: how this one
+  route is guarded - e.g. an admin passphrase whose hash is set once at deploy time, or localhost-only, or "must also
+  present the current secret". Cross-site and DNS-rebinding refusals (`RequestOriginGuard`) apply as for every write.
+
+### P7d — Libraries, built against the sandbox
+Approved 2026-12-03: create a library (and a baseline) in the **sandbox** over OTA (`LibraryFactory`,
+`BaselineFactory`; probe 68 found none in any project), `ALTALM-*` names, kept per the no-deletion rule; then a
+read-only Libraries panel (libraries, their folders' contents, baselines, baseline comparison if OTA exposes it) via
+the sidecar. Rail: NEEDS_SIDECAR -> READABLE panel.
+
 ## Deferred probes — summary map
 
 From `live-probe-log.md` §Open items #10, mapped to the phase executing each (usually the start of
