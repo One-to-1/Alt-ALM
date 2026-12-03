@@ -47,8 +47,10 @@ public final class AlmQuery {
      * {@code requirements.father-name} a double-quoted value answers HTTP 500 even when it has no whitespace,
      * while {@code ^v^} and the bare value both answer 200 with the same count. ALM's own favorites write the
      * field caret-quoted as a backslash path ({@code ^Requirements\Folder^}), and it is a SUBTREE filter: the
-     * path matches every descendant, not only direct children. Which other fields refuse double quotes is
-     * UNVERIFIED - the sandbox holds no multi-word name to test them with.
+     * path matches every descendant, not only direct children. The converse holds on an ordinary field: on
+     * requirement {@code status}, {@code ^v^} is a 500 while {@code "v"} matches the group exactly - carets quote
+     * PATH values only, so double quotes stay the default and a {@code ^...^} value is passed through only because
+     * ALM wrote it that way (a favorite's {@code father-name}, {@code target-rcyc}, {@code target-rel}).
      */
     private static final java.util.Set<String> CARET_QUOTED_FIELDS = java.util.Set.of("father-name");
 

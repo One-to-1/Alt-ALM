@@ -3075,8 +3075,10 @@ caret-quoted, `^<root>\<folder path>^`, and `AlmQuery` wrapped that (it holds a 
   children. A folder with grandchildren (depth 1, 3 children, 4 descendants): `^<root>\<folder>^` -> **4**, the
   bare path -> **4**, `^<folder name>^` alone -> **0**, `^<path>\*^` -> **0**. The stored `father-name` value is the
   parent's NAME, but the query takes the full PATH.
-- **Not tested**: carets on any ordinary field. The sandbox has no multi-word name in requirements, tests, defects,
-  test-sets or releases, so whether `^v^` equals `"v"` elsewhere is **UNVERIFIED** (H1).
+- **H1, answered 2026-12-03: carets are NOT a general quote form.** No name has a space, but a lookup value does:
+  on requirement `status`, for the two multi-word group values, `"v"` -> 200 with exactly the group's size (128; 1),
+  `^v^` -> **500**, and the bare value -> 182 (the whole collection - probe 26 again) or 404. Carets are ALM's quoting
+  for PATH values - `father-name` here, and the `target-rcyc` / `target-rel` favorites that load with 200.
 
 **Consequence**: `AlmQuery` passes a `^...^` value through as already quoted, and quotes `father-name` with carets
 when it needs quoting at all (`CARET_QUOTED_FIELDS`). Every other field keeps double quotes (probe 26).
