@@ -40,7 +40,7 @@ export function AlmFavorites({ project, collection, columns, onApply }: Props) {
     if (!f) return
     const names = new Set(columns.map((c) => c.name))
     const filters: Record<string, string> = {}
-    const dropped = new Set<string>()
+    const dropped = new Set<string>(f.unsentFilters ?? [])
     for (const [field, value] of Object.entries(f.filters)) {
       if (names.has(field) && !forbiddenCharIn(value)) filters[field] = value
       else dropped.add(field)

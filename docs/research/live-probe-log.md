@@ -3080,3 +3080,8 @@ caret-quoted, `^<root>\<folder path>^`, and `AlmQuery` wrapped that (it holds a 
 
 **Consequence**: `AlmQuery` passes a `^...^` value through as already quoted, and quotes `father-name` with carets
 when it needs quoting at all (`CARET_QUOTED_FIELDS`). Every other field keeps double quotes (probe 26).
+
+**Follow-up, same day (PR after #32):** one favorite's filter is an ALM *expression*, `A Or "B C"`. The grid sends
+each value as one literal and quoted it whole, and ALM answered **400** (nested quotes). The BFF now sends only a
+bare token or one fully wrapped literal (`"..."` / `^...^`) and reports any other value as `unsentFilters`, which
+the grid lists as skipped. Expressions are not translated: the grid has no multi-value filter to map them onto.

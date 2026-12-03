@@ -677,6 +677,8 @@ export interface AlmFavorite {
   sort: string
   desc: boolean
   columns: string[]
+  /** Filter fields the BFF will not send: an ALM expression the grid's one-literal route would change. */
+  unsentFilters?: string[]
 }
 
 export function fetchFavorites(project: string, collection: string): Promise<AlmFavorite[]> {
