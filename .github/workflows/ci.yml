@@ -45,6 +45,21 @@ jobs:
           path: bff/target/surefire-reports/
           retention-days: 7
 
+  ota-sidecar:
+    name: OTA sidecar (.NET Framework 4.8 x86)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up .NET SDK 9
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      # Compile only: the sidecar is late-bound COM, so it needs no OTA client to build and cannot run here.
+      - name: Build
+        run: dotnet build ota-sidecar -c Release -nologo
+
   spa:
     name: SPA (React + TypeScript)
     runs-on: ubuntu-latest

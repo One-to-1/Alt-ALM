@@ -296,8 +296,12 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   ✅ **BUILT (PR #41)**: plan option `attachedImages` (needs rich text, off by default - goldens gain only
   `"attachments": 0`, digests unchanged). Live sandbox run 5c84cb: 2 defects + 2 pictures, descriptions point at
   the stored files, image route serves the PNGs; records kept. No executor/writer unit test - live-verified only.
-  NEXT (approved): the OTA sidecar (.NET Framework 4.8 x86).
-  Open: OTA sidecar - .NET recommended, awaiting go-ahead. Runs (S2: a
+  🟡 **OTA sidecar slice 1 (PR #43, `ota-sidecar/`)**: .NET Framework 4.8 x86 console host, loopback HttpListener,
+  `GET /health` + `POST /rbt-policy` (replaces rbt-policy-export.ps1, same `alt-alm.rbt-policy/1` file). Refuses a foreign
+  Host, any Origin, a 64-bit process; OTA runs on an STA thread; COM errors masked. Live: health 200 (32-bit, registered),
+  export -> 502 with the masked 19.00-client vs 20.00-server mismatch - blocked until TDConnect 26.1 is installed (user's OK).
+  Not yet: BFF capability flag / client, the other OTA surfaces (BPT, similar defects, ...). CI builds it on ubuntu.
+  Open: Runs (S2: a
   `Not Completed` PUT per instance via RunService, then a verdict on the run) not started. 1386 BFF + 272 SPA.
   ✅ **#61 RESOLVED (2026-12-02, PR #13)**: the test-set -> cycle field is `assign-rcyc` ("Target Cycle"), a writable
   REFERENCE whose choices resolve to `release-cycles`; `PUT test-sets/501 {assign-rcyc: 1018}` committed and read
