@@ -418,6 +418,30 @@ so the `<img src>` MUST use the name ALM returns, not the name sent.)*
    multipart risk), then reference it via that same absolute URL or a `data:` URI — both confirmed to
    survive intact [api-ref §6.6, data-model §6].
 
+**ATTACHED images — design for the next slice (user-approved 2026-12-02; NOT built as of 2026-12-03).** What
+ships today is inline (`InlineImage`: a seeded PNG as a `data:` URI, inside the defect description; P5). The attached
+variant needs ordering the inline one avoids, because the attachment's address exists only after both the defect
+and the upload:
+
+1. **Row kinds.** A new `Kind.VALUE` entity `MEMO_IMAGE` (collection `attachments`), keyed off its defect node by a
+   `FieldValue.Ref`. Its plan payload is the seed slice only - the PNG is **re-drawn** from the seed at send time
+   (`InlineImage.barChart` is deterministic, no timestamp), so the bytes never enter the plan or its digest.
+2. **Order.** The defect is created WITHOUT the image block; then the `MEMO_IMAGE` row uploads
+   `ALTALM-GEN-<run>-DEF-nnn-chart.png` through `AlmWriteClient.upload` (`ref-subtype=1`, probe 40). Then it does a
+   `PUT` of the description with `<img src>` = the **absolute REST URL of the name ALM STORED** (probe 40 renames
+   duplicates; probe 37 resolves memo images by filename). The executor already has a two-write row, `RUN`.
+3. **Resume/verify.** FOUND = an attachment of the defect whose name starts with the generated name and whose size
+   equals the re-drawn PNG's (the same rule `AttachmentService` uses for a 5xx upload). The memo `PUT` is
+   idempotent, so a resume re-sends it.
+4. **Cleanup** - ⚠️ **UNVERIFIED: whether deleting a defect deletes its attachments.** Probe before building it:
+   sandbox, one `ALTALM-*` defect plus one attachment, delete the defect, then
+   `GET attachments?query={parent-id[<id>];parent-type[defect]}`. If they do not cascade, cleanup must delete each
+   `MEMO_IMAGE` row before its defect.
+5. **Toggle.** A new plan option beside the existing boolean `Options.richText`, e.g. `imageMode: inline | attached`,
+   defaulting to `inline` so existing plans and their digests do not change. ⚠️ Carry it through
+   `GenerationPlan.withDateAnchor`: the P5 live run found a shorter `Options` constructor there silently resetting
+   `richText` on every preview.
+
 **Round-trip validation MUST compare canonicalized HTML, never raw bytes** — implicit `<tbody>`
 insertion and whitespace pretty-printing are expected, not failures [api-ref §7].
 
