@@ -1811,6 +1811,54 @@ export function fetchAnalysisItem(project: string, id: string): Promise<Analysis
   return apiGet<AnalysisDetail>(`/api/analysis/items/${encodeURIComponent(id)}${projectQuery(project)}`)
 }
 
+/** Dashboard View (#125), read over REST (probe 65). Folders share the Analysis View's shape. */
+export interface DashboardPage {
+  id: string
+  name: string | null
+  title: string | null
+  parentId: string | null
+  isPublic: boolean
+  owner: string | null
+  lastModified: string | null
+}
+
+export interface DashboardTree {
+  folders: AnalysisFolder[]
+  pages: DashboardPage[]
+}
+
+/**
+ * One cell of a page's grid, 0-based. `name`/`subType` are null when the analysis item it shows could not be read
+ * (deleted, or someone's private item).
+ */
+export interface DashboardCell {
+  id: string
+  analysisItemId: string | null
+  row: number
+  column: number
+  width: number
+  height: number
+  name: string | null
+  subType: string | null
+}
+
+export interface DashboardPageDetail {
+  page: DashboardPage
+  /** Memo HTML - render through the memo sanitiser, never raw. */
+  description: string | null
+  cells: DashboardCell[]
+}
+
+export function fetchDashboardTree(project: string): Promise<DashboardTree> {
+  return apiGet<DashboardTree>(`/api/analysis/dashboards/tree${projectQuery(project)}`)
+}
+
+export function fetchDashboardPage(project: string, id: string): Promise<DashboardPageDetail> {
+  return apiGet<DashboardPageDetail>(
+    `/api/analysis/dashboards/pages/${encodeURIComponent(id)}${projectQuery(project)}`,
+  )
+}
+
 /** One match from ALM's Find Similar Defects (#108). Name/status are null when REST did not return the defect. */
 export interface SimilarDefect {
   id: string

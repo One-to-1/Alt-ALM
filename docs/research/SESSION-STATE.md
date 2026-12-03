@@ -335,8 +335,12 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   ✅ **Test Resources, read-only (PR #55, probe 64)**: resources + resource-folders read; a create needs `location-type`
   (Local) and a real `owner` beyond metadata's required set, so `AlmCollections.READ_ONLY_MODULES` = {resources}
   (grid/tree writable:false, no New). Sandbox resource 1001 kept.
-  Open next: Business Models (bpm-folders; components OTA-only), Dashboard View (page content not on REST - OTA?),
-  Progress/Trend/Age graphs (need history), a resource create form. 1506 BFF + 319 SPA tests.
+  ✅ **Dashboard View (PR #57, probe 65)**: ⚠️ probe 62 was wrong - `dashboard-pages/{id}/items` reads a page's cells
+  (analysis-item-id + grid position). Panel: folder tree + the page on ALM's grid, each cell via the shared `GraphView`
+  (sandbox: 2 of 4 drawn, Age/Trend say why). `customization/entities` lists all 74 collections with their URLs -
+  read it before guessing names. Business Models: only `bpm-folder` + `bpm-link` exist, no model entity on REST.
+  Open next: Progress/Trend/Age graphs (need history), a resource create form, Business Models (folders only on
+  REST - OTA for models?). 1511 BFF + 323 SPA tests.
   Open: Runs (S2: a
   `Not Completed` PUT per instance via RunService, then a verdict on the run) not started. 1386 BFF + 272 SPA.
   ✅ **#61 RESOLVED (2026-12-02, PR #13)**: the test-set -> cycle field is `assign-rcyc` ("Target Cycle"), a writable

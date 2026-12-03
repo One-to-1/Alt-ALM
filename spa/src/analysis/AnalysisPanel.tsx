@@ -1,28 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { AnalysisDetail, AnalysisFolder, AnalysisGraph, AnalysisItem, AnalysisTree } from '../api/client.ts'
-import { ApiError, fetchAnalysisGraph, fetchAnalysisItem, fetchAnalysisTree } from '../api/client.ts'
+import type { AnalysisDetail, AnalysisFolder, AnalysisTree } from '../api/client.ts'
+import { ApiError, fetchAnalysisItem, fetchAnalysisTree } from '../api/client.ts'
 import { memoToPlainText } from '../detail/richText.ts'
 import { EmptyState } from '../shell/EmptyState.tsx'
 import { InfoTip } from '../shell/InfoTip.tsx'
-import { SummaryChart } from './SummaryChart.tsx'
+import { GraphView } from './GraphView.tsx'
+import { SYSTEM, index, kindOf, systemRoots as systemFolders, userRoots as userFolders } from './folderTree.ts'
 import './AnalysisPanel.css'
 
 interface Props {
   /** `DOMAIN/PROJECT`. */
   project: string
-}
-
-/** ALM's names for an item's kind, as the stock Analysis View labels them. */
-const KIND: Record<string, string> = {
-  SummaryGraph: 'Summary graph',
-  ProgressGraph: 'Progress graph',
-  TrendGraph: 'Trend graph',
-  AgeGraph: 'Age graph',
-  TemplateBasedReport: 'Project report',
-}
-
-function kindOf(item: AnalysisItem): string {
-  return (item.subType && KIND[item.subType]) || item.subType || item.type || 'Item'
 }
 
 /**
@@ -53,7 +41,7 @@ export function AnalysisPanel({ project }: Props) {
     }
   }, [project])
 
-  const children = useMemo(() => index(tree), [tree])
+  const children = useMemo(() => index(tree?.folders ?? [], tree?.items ?? []), [tree])
 
   if (error) {
     return (
@@ -82,17 +70,17 @@ export function AnalysisPanel({ project }: Props) {
 
   const renderFolder = (folder: AnalysisFolder, level: number) => {
     const isOpen = open.has(folder.id)
-    const kids = children.get(folder.id) ?? { folders: [], items: [] }
+    const kids = children.get(folder.id) ?? { folders: [], leaves: [] }
     return (
       <li key={`f${folder.id}`} role="treeitem" aria-expanded={isOpen} aria-level={level}>
         <button type="button" className="analysis-node analysis-folder" onClick={() => toggle(folder.id)}>
           <span aria-hidden="true">{isOpen ? '▾' : '▸'}</span> {folder.name ?? `Folder ${folder.id}`}
-          <span className="analysis-muted"> {kids.folders.length + kids.items.length}</span>
+          <span className="analysis-muted"> {kids.folders.length + kids.leaves.length}</span>
         </button>
-        {isOpen && (kids.folders.length > 0 || kids.items.length > 0) && (
+        {isOpen && (kids.folders.length > 0 || kids.leaves.length > 0) && (
           <ul role="group">
             {kids.folders.map((f) => renderFolder(f, level + 1))}
-            {kids.items.map((i) => (
+            {kids.leaves.map((i) => (
               <li key={`i${i.id}`} role="treeitem" aria-level={level + 1} aria-selected={selected === i.id}>
                 <button
                   type="button"
@@ -213,74 +201,11 @@ function ItemDetail({ project, id }: { project: string; id: string }) {
   )
 }
 
-/** Draws the graph from ALM's own counts, or says plainly why it cannot be drawn faithfully. */
-function GraphView({ project, id }: { project: string; id: string }) {
-  const [graph, setGraph] = useState<AnalysisGraph | null>(null)
-  const [reason, setReason] = useState<string | null>(null)
-
-  useEffect(() => {
-    let cancelled = false
-    fetchAnalysisGraph(project, id).then(
-      (g) => {
-        if (!cancelled) setGraph(g)
-      },
-      (err) => {
-        if (cancelled) return
-        setReason(
-          err instanceof ApiError && err.status === 422 && err.detail
-            ? err.detail
-            : 'The counts for this graph could not be read.',
-        )
-      },
-    )
-    return () => {
-      cancelled = true
-    }
-  }, [project, id])
-
-  if (reason) return <p className="analysis-muted" role="status">{reason}</p>
-  if (!graph) return <p className="analysis-muted" role="status">Counting…</p>
-  return <SummaryChart graph={graph} />
-}
-
-/** The pseudo-folder ALM's own roots are gathered under. Not an id ALM uses (its ids are numbers). */
-const SYSTEM = 'system'
-
-/** The roots a user browses: ALM's Public and Private folders (probe 61). */
-const USER_ROOTS = new Set(['hp.analysis.public', 'hp.analysis.private'])
-
-/** Folders whose parent is not itself a folder - ALM roots them at -1, and the tree should not care which. */
-function roots(tree: AnalysisTree): AnalysisFolder[] {
-  const ids = new Set(tree.folders.map((f) => f.id))
-  return tree.folders.filter((f) => !f.parentId || !ids.has(f.parentId))
-}
-
-/**
- * Public and Private, first. A root with no logical name is a user's own and also belongs here - only ALM's named
- * system roots (each module's Analysis menu, the built-in reports) go under "Built-in menus and reports".
- */
+/** Public and Private first; ALM's own roots fold under "Built-in menus and reports". */
 function userRoots(tree: AnalysisTree): AnalysisFolder[] {
-  return roots(tree).filter((f) => !f.logicalName || USER_ROOTS.has(f.logicalName))
+  return userFolders(tree.folders)
 }
 
 function systemRoots(tree: AnalysisTree): AnalysisFolder[] {
-  return roots(tree).filter((f) => f.logicalName !== null && !USER_ROOTS.has(f.logicalName))
-}
-
-function index(tree: AnalysisTree | null): Map<string, { folders: AnalysisFolder[]; items: AnalysisItem[] }> {
-  const map = new Map<string, { folders: AnalysisFolder[]; items: AnalysisItem[] }>()
-  if (!tree) return map
-  const slot = (id: string) => {
-    let s = map.get(id)
-    if (!s) map.set(id, (s = { folders: [], items: [] }))
-    return s
-  }
-  for (const f of tree.folders) if (f.parentId) slot(f.parentId).folders.push(f)
-  for (const i of tree.items) if (i.parentId) slot(i.parentId).items.push(i)
-  const byName = (a: { name: string | null }, b: { name: string | null }) => (a.name ?? '').localeCompare(b.name ?? '')
-  for (const s of map.values()) {
-    s.folders.sort(byName)
-    s.items.sort(byName)
-  }
-  return map
+  return systemFolders(tree.folders)
 }

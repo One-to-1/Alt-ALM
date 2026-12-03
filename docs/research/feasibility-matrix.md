@@ -258,7 +258,7 @@ Evidence citation shorthand: `[probeN]` = `live-probe-log.md` Probe *N*; `[api-r
 | # | Feature | Verdict | API route(s) | Evidence | Notes |
 |---|---|---|---|---|---|
 | 124 | Analysis View tree (read existing) | FULL | `GET analysis-item-folders`, `GET analysis-items` | **Probe 61 (2026-12-03)**: whole tree over REST - 22 folders, 79 items; a graph's axes are in `filter-data` XML. BUILT: Analysis View panel (tree + item detail). Summary graphs DRAWN from their own definition (PR #51); filtered / summed / Progress / Trend / Age refused with the reason | Create/design NO across all types |
-| 125 | Dashboard View (pages, compose) | FULL* [^clientside] | Client-side dashboard layer built from raw entity-query data | Alt-ALM builds its own dashboard layer; not dependent on ALM's dashboard-authoring API | |
+| 125 | Dashboard View (pages, compose) | FULL* [^clientside] | `GET dashboard-folders`, `GET dashboard-pages`, `GET dashboard-pages/{id}/items` | **Probe 65 (2026-12-03)**: a page's cells (analysis item + row/column/width/height) read over REST - probe 62's "not on REST" had tried only `dashboard-page-items`. BUILT: Dashboard View panel, cells drawn as the Analysis View draws them | Compose/edit not built (POST/PUT advertised by the entity list, untried) |
 | 126 | Entity Graphs (read existing) | UNVERIFIED | `graphs/{ID}/layouts/{name}` | Tech-Preview endpoint 404'd this round | Exp: re-check live Swagger; try `reports/{id}?alt=mime` against an Entity-Graph item |
 | 127 | Create/configure new Entity Graph | FULL* [^clientside] | Client-side rendering from raw entity queries | | |
 | 128 | Composite Graphs | FULL* [^clientside] | Client-side composition of multiple entity queries | | |

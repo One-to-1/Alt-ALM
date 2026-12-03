@@ -38,7 +38,7 @@ public class ModuleService {
      * interpolates a collection into {@code /api/grid/{c}}, and {@code AlmCollections.ENTITY_OF} is a
      * security allowlist, so "generator" stays out of both.
      */
-    public static final java.util.Set<String> PANELS = java.util.Set.of("generator", "analysis-view");
+    public static final java.util.Set<String> PANELS = java.util.Set.of("generator", "analysis-view", "dashboard-view");
 
     /** The rail, in ALM's own order and grouping. */
     public ModuleDto.Rail rail() {
@@ -53,9 +53,9 @@ public class ModuleService {
                         // A panel (see PANELS): probe 61 found the whole Analysis View tree over REST -
                         // analysis-item-folders + analysis-items - which the "OTA only" verdict never tried.
                         new ModuleDto.Item("analysis-view", "Analysis View", "", ModuleDto.Reach.READABLE, ""),
-                        item("dashboard-view", "Dashboard View", "", ModuleDto.Reach.BUILDABLE,
-                                "dashboard-folders and dashboard-pages read over REST (probe 61); "
-                                        + "nothing renders them yet"))),
+                        // A panel too: probe 65 found a page's cells at dashboard-pages/{id}/items.
+                        new ModuleDto.Item("dashboard-view", "Dashboard View", "", ModuleDto.Reach.READABLE,
+                                ""))),
 
                 new ModuleDto.Group("Management", List.of(
                         item("releases", "Releases", "releases", ModuleDto.Reach.READABLE, ""),

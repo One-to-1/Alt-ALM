@@ -595,7 +595,10 @@ the shape that would delete the history cannot be typed into. The thread renders
   payload shapes, probe 42: there are 18). All three were well-argued, and all failed the
   same way: **an unexamined assumption about the shape of the question, not too few attempts.**
   Before writing down any "X is impossible" verdict, re-read the per-instance `resource-list` for
-  sibling collections and confirm every id in the body means what you assume it means.
+  sibling collections and confirm every id in the body means what you assume it means. ⚠️ That list is
+  **`GET customization/entities`** (probe 65): 74 descriptors with each collection's URL and first-level flag —
+  probe 62's "dashboard page content is not on REST" tried the entity's own collection name, which 404s; the
+  page's `items` sub-resource answers.
 - The whole evidence base is **one sandbox, one version**. Re-verify before trusting any probe
   finding on a different instance, especially on-prem.
 - The sanitizer's allowed-HTML set is deployment-specific — re-verify per target.
