@@ -38,7 +38,12 @@ public class AnalysisGraphService {
      * drawn differs from ALM's own rendering, when it does - null when it does not.
      */
     public record Graph(String collection, Axis x, Axis groupBy, List<AppliedFilter> filters,
-                        List<Map<String, Object>> buckets, String note) {
+                        List<Map<String, Object>> buckets, String note, String kind) {
+        public Graph(String collection, Axis x, Axis groupBy, List<AppliedFilter> filters,
+                     List<Map<String, Object>> buckets, String note) {
+            this(collection, x, groupBy, filters, buckets, note, "summary");
+        }
+
         public Graph(String collection, Axis x, Axis groupBy, List<AppliedFilter> filters,
                      List<Map<String, Object>> buckets) {
             this(collection, x, groupBy, filters, buckets, null);
@@ -72,6 +77,9 @@ public class AnalysisGraphService {
         AnalysisService.Item item = detail.item();
         if ("AgeGraph".equals(item.subType())) {
             return age(project, item, detail.graph());
+        }
+        if ("ProgressGraph".equals(item.subType()) || "TrendGraph".equals(item.subType())) {
+            return overTime(project, item, detail.graph(), "TrendGraph".equals(item.subType()) ? "trend" : "progress");
         }
         if (!"SummaryGraph".equals(item.subType())) {
             throw new Unsupported("Only summary graphs are drawn so far; this one is " + kindOf(item.subType()) + ".");
@@ -151,23 +159,8 @@ public class AnalysisGraphService {
         Resolver resolve = new Resolver(project, "defects", fields);
         Axis groupBy = def.groupByField() == null ? null : ownAxis(resolve, def.groupByField(), "splits by");
 
-        Map<String, String> where = new java.util.LinkedHashMap<>();
         List<AppliedFilter> applied = new java.util.ArrayList<>();
-        List<FrecFilter.Condition> conditions;
-        try {
-            conditions = FrecFilter.conditions(def.filter());
-        } catch (IllegalArgumentException e) {
-            throw new Unsupported("This graph has a filter in a form Alt-ALM does not read. Drawing it without the "
-                    + "filter would show different numbers from ALM's.");
-        }
-        for (FrecFilter.Condition c : conditions) {
-            Axis field = ownAxis(resolve, c.column(), "filters on");
-            String column = c.column().toUpperCase(java.util.Locale.ROOT);
-            if (where.putIfAbsent(column, c.logicalFilter()) != null) {
-                throw new Unsupported("This graph filters " + field.label() + " twice, which Alt-ALM does not combine.");
-            }
-            applied.add(new AppliedFilter(field.name(), field.label(), c.logicalFilter()));
-        }
+        Map<String, String> where = conditionsOf(resolve, def.filter(), applied);
 
         OtaSidecarClient.Outcome outcome = ota.ageGraph(project,
                 def.groupByField() == null ? null : def.groupByField().toUpperCase(java.util.Locale.ROOT), where);
@@ -198,7 +191,146 @@ public class AnalysisGraphService {
         String note = grouping == null || "All".equals(grouping) ? null
                 : "ALM groups this graph's ages " + AGE_GROUPING.getOrDefault(grouping, "in custom groups")
                         + "; these are the ungrouped age periods ALM computes, which Alt-ALM does not regroup.";
-        return new Graph("defects", new Axis("age", "Age"), groupBy, List.copyOf(applied), buckets, note);
+        return new Graph("defects", new Axis("age", "Age"), groupBy, List.copyOf(applied), buckets, note, "age");
+    }
+
+    /** The record types ALM's GraphBuilder takes a Progress/Trend graph for (probe 66), by ALM's entity name. */
+    private static final java.util.Set<String> TIME_MODULES = java.util.Set.of("defect", "requirement", "test",
+            "test-instance");
+
+    /** "Last N <unit>" as the stored definitions spell it (probe 65): {@code LastInterval} Day ... Year. */
+    private static final Map<String, java.time.temporal.ChronoUnit> LAST_UNIT = Map.of(
+            "Day", java.time.temporal.ChronoUnit.DAYS, "Week", java.time.temporal.ChronoUnit.WEEKS,
+            "Month", java.time.temporal.ChronoUnit.MONTHS, "Year", java.time.temporal.ChronoUnit.YEARS);
+
+    /** Today, as the graphs' date axis sees it - a seam for tests. */
+    java.time.LocalDate today() {
+        return java.time.LocalDate.now();
+    }
+
+    /**
+     * A Progress or Trend graph, computed by ALM itself through OTA's GraphBuilder (probe 66): a row per day from the
+     * graph's start date, a column per group-by value. Progress is ALM's "Raw Data" - how many records had each value
+     * on each day; Trend counts changes to the group-by field (OpenText help: "the number of changes").
+     *
+     * <p>Refused rather than guessed: summing, "Changes over Time" display, a time resolution other than Auto, a
+     * period other than "Last N days/weeks/months/years", a requirement option Alt-ALM has not verified, and - checked
+     * on the answer, since resolution is not documented - any graph whose rows are not one per day up to today.
+     */
+    private Graph overTime(AlmProjectRef project, AnalysisService.Item item, AnalysisService.GraphDefinition def,
+                           String type) {
+        String what = "trend".equals(type) ? "trend graph" : "progress graph";
+        if (def == null) {
+            throw new Unsupported("This graph's definition could not be read.");
+        }
+        if (def.sumOfField() != null) {
+            throw new Unsupported("This graph adds up a field rather than counting records; Alt-ALM draws counts only.");
+        }
+        String entity = item.module();
+        String collection = entity == null ? null : AlmCollections.moduleOf(entity).orElse(null);
+        if (!TIME_MODULES.contains(entity) || collection == null) {
+            throw new Unsupported("Alt-ALM draws " + what + "s about defects, requirements, tests and test instances; "
+                    + "this one is about " + (entity == null ? "another record type" : entity + "s") + ".");
+        }
+        // The stored "Regular" is taken to be the help's "Raw Data" - the only other option, "Changes over Time",
+        // starts every record at 0 and is not drawn.
+        String display = def.attribute("DisplayOptions");
+        if (display != null && !"Regular".equals(display)) {
+            throw new Unsupported("This " + what + " shows changes over time rather than the counts; Alt-ALM draws "
+                    + "counts only.");
+        }
+        String resolution = def.attribute("TimeResolution");
+        if (resolution != null && !"Auto".equals(resolution)) {
+            throw new Unsupported("This " + what + " sets its own time resolution, which Alt-ALM does not apply.");
+        }
+        if ("True".equalsIgnoreCase(def.attribute("ShowNotCoveredParents"))) {
+            throw new Unsupported("This " + what + " shows not-covered parent requirements, an option Alt-ALM has not "
+                    + "verified.");
+        }
+        java.time.LocalDate since = sinceOf(def, what);
+        if (!ota.configured()) {
+            throw new Unsupported("ALM computes " + what + "s itself, through the OTA sidecar - which this server does "
+                    + "not run.");
+        }
+        List<FieldDescriptor> fields = metadata.fields(project, entity);
+        Resolver resolve = new Resolver(project, collection, fields);
+        Axis groupBy = def.groupByField() == null ? null : ownAxis(resolve, def.groupByField(), "splits by");
+        List<AppliedFilter> applied = new java.util.ArrayList<>();
+        Map<String, String> where = conditionsOf(resolve, def.filter(), applied);
+
+        OtaSidecarClient.Outcome outcome = ota.timeGraph(project, type, entity,
+                def.groupByField() == null ? null : def.groupByField().toUpperCase(java.util.Locale.ROOT), since, where);
+        if (outcome.status() == 0) {
+            throw new Unsupported("The OTA sidecar is not answering, so ALM cannot build this " + what + ".");
+        }
+        if (!outcome.ok()) {
+            throw new Unsupported("ALM could not build this " + what + " over OTA.");
+        }
+        JsonNode body = MAPPER.readTree(outcome.body());
+        List<String> columns = new java.util.ArrayList<>();
+        body.path("columns").forEach(c -> columns.add(c.asString()));
+        List<Map<String, Object>> buckets = new java.util.ArrayList<>();
+        JsonNode rows = body.path("rows");
+        if (rows.size() > 0) {
+            java.time.LocalDate start = java.time.LocalDate.parse(body.path("startDate").asString());
+            int i = 0;
+            for (JsonNode row : rows) {
+                // "0", "*1", "2" ...: the day offset, whatever the undocumented "*" marks.
+                String offset = row.path("name").asString().replace("*", "");
+                if (!offset.equals(String.valueOf(i))) {
+                    throw new Unsupported("ALM built this " + what + " at a time resolution Alt-ALM does not read.");
+                }
+                long size = 0;
+                List<Map<String, Object>> children = new java.util.ArrayList<>();
+                for (int c = 0; c < columns.size(); c++) {
+                    long n = row.path("cells").path(c).asLong();
+                    size += n;
+                    if (groupBy != null) {
+                        children.add(bucket(columns.get(c), n, List.of()));
+                    }
+                }
+                buckets.add(bucket(start.plusDays(i).toString(), size, children));
+                i++;
+            }
+            // One row per day reaches today, give or take a day for the ALM server's clock.
+            long last = java.time.temporal.ChronoUnit.DAYS.between(start.plusDays(rows.size() - 1L), today());
+            if (Math.abs(last) > 1) {
+                throw new Unsupported("ALM built this " + what + " at a time resolution Alt-ALM does not read.");
+            }
+        }
+        return new Graph(collection, new Axis("date", "Date"), groupBy, List.copyOf(applied), buckets, null, type);
+    }
+
+    /** The definition's "Last N units" as a start date; any other period is refused. */
+    private java.time.LocalDate sinceOf(AnalysisService.GraphDefinition def, String what) {
+        String period = def.attribute("DateRange.PeriodType");
+        java.time.temporal.ChronoUnit unit = LAST_UNIT.get(String.valueOf(def.attribute("DateRange.LastInterval")));
+        String count = def.attribute("DateRange.LastCount");
+        if (!"Last".equals(period) || unit == null || count == null || !count.matches("[1-9][0-9]{0,3}")) {
+            throw new Unsupported("This " + what + " covers a period Alt-ALM does not read yet; it reads \"the last N "
+                    + "days, weeks, months or years\".");
+        }
+        return today().minus(Long.parseLong(count), unit);
+    }
+
+    /** The graph's Frec filter as OTA conditions by PHYSICAL column - own fields only, each once. */
+    private static Map<String, String> conditionsOf(Resolver resolve, String frec, List<AppliedFilter> applied) {
+        List<FrecFilter.Condition> conditions;
+        try {
+            conditions = FrecFilter.conditions(frec);
+        } catch (IllegalArgumentException e) {
+            throw new Unsupported("This graph has a filter in a form Alt-ALM does not read. Drawing it without the "
+                    + "filter would show different numbers from ALM's.");
+        }
+        Map<String, String> where = new java.util.LinkedHashMap<>();
+        for (FrecFilter.Condition c : conditions) {
+            Axis field = ownAxis(resolve, c.column(), "filters on");
+            if (where.putIfAbsent(c.column().toUpperCase(java.util.Locale.ROOT), c.logicalFilter()) != null) {
+                throw new Unsupported("This graph filters " + field.label() + " twice, which Alt-ALM does not combine.");
+            }
+            applied.add(new AppliedFilter(field.name(), field.label(), c.logicalFilter()));
+        }
+        return where;
     }
 
     private static Map<String, Object> bucket(String value, long size, List<Map<String, Object>> children) {
@@ -216,7 +348,7 @@ public class AnalysisGraphService {
     private static Axis ownAxis(Resolver resolve, String physical, String verb) {
         Axis a = resolve.axis(physical, verb);
         if (a.name().contains(".")) {
-            throw new Unsupported("This age graph " + verb + " a related record's field, which ALM's age graph "
+            throw new Unsupported("This graph " + verb + " a related record's field, which ALM's OTA graph "
                     + "builder does not take from Alt-ALM.");
         }
         return a;

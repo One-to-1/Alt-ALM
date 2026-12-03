@@ -71,6 +71,24 @@ public class OtaSidecarClient {
                 .timeout(Duration.ofMinutes(2)).GET().build());
     }
 
+    /**
+     * ALM's Progress or Trend graph, built by ALM over OTA's GraphBuilder (probe 66), read-only: {@code {startDate,
+     * columns, rows:[{name, cells}], total}}, a row per day from {@code startDate}. {@code type} is {@code progress} or
+     * {@code trend}; {@code module} one of {@code defect requirement test test-instance}.
+     */
+    public Outcome timeGraph(AlmProjectRef project, String type, String module, String groupBy,
+                             java.time.LocalDate since, java.util.Map<String, String> conditions) {
+        StringBuilder query = new StringBuilder("domain=" + enc(project.domain()) + "&project="
+                + enc(project.project()) + "&type=" + enc(type) + "&module=" + enc(module) + "&since=" + since);
+        if (groupBy != null && !groupBy.isBlank()) {
+            query.append("&groupBy=").append(enc(groupBy));
+        }
+        conditions.forEach((field, cond) -> query.append("&field=").append(enc(field)).append("&cond=")
+                .append(enc(cond)));
+        return send(HttpRequest.newBuilder(URI.create(base + "/time-graph?" + query))
+                .timeout(Duration.ofMinutes(3)).GET().build());
+    }
+
     private static String enc(String s) {
         return URLEncoder.encode(s, StandardCharsets.UTF_8);
     }

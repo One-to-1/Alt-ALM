@@ -343,8 +343,11 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   (⚠️ Filter must be a real TDFilter, else E_INVALIDARG). Rows = ALM's age periods; `AgeGrouping` is NOT applied by the
   server, so a preset is drawn ungrouped with a `note` the chart shows. Progress/Trend also build over OTA (factory
   `Build*Graph` with FRDate; `GraphBuilder` + `SetPropertyByName`).
-  Open next: Progress/Trend graphs via OTA (line chart), a resource create form, Business Models (folders only on
-  REST - OTA for models?). 1514 BFF + 324 SPA tests.
+  ✅ **Progress/Trend graphs (PR #59, probe 66)**: sidecar `GET /time-graph` (GraphBuilder; filter from the module
+  factory's TDFilter; ⚠️ an empty graph is 0x0 and GraphTotal throws). BFF guards the undocumented resolution (day
+  offsets reaching today) and draws `progress`/`trend` kinds; SPA `TimeChart` (lines, legend, crosshair, table).
+  Sandbox: 9/11 time graphs. Every Analysis View graph kind now draws except component graphs and summed graphs.
+  Open next: a resource create form, Business Models (folders only on REST - OTA for models?). 1518 BFF + 328 SPA tests.
   Open: Runs (S2: a
   `Not Completed` PUT per instance via RunService, then a verdict on the run) not started. 1386 BFF + 272 SPA.
   ✅ **#61 RESOLVED (2026-12-02, PR #13)**: the test-set -> cycle field is `assign-rcyc` ("Target Cycle"), a writable

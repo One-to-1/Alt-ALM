@@ -31,7 +31,27 @@ class AnalysisGraphServiceTest {
     private final AlmMetadataCatalog metadata = mock(AlmMetadataCatalog.class);
     private final GridService grids = mock(GridService.class);
     private final OtaSidecarClient ota = mock(OtaSidecarClient.class);
-    private final AnalysisGraphService service = new AnalysisGraphService(analysis, metadata, grids, ota);
+    private final AnalysisGraphService service = new AnalysisGraphService(analysis, metadata, grids, ota) {
+        @Override
+        java.time.LocalDate today() {
+            return TODAY;
+        }
+    };
+
+    private static final java.time.LocalDate TODAY = java.time.LocalDate.of(2026, 12, 3);
+
+    /** A Progress/Trend definition as the sandbox stores one (probe 65): "Last 7 Day", Auto, Regular. */
+    private static AnalysisService.GraphDefinition timeDef(String groupBy, Map<String, String> overrides) {
+        Map<String, String> a = new java.util.HashMap<>(Map.of("TimeResolution", "Auto", "DisplayOptions", "Regular",
+                "DateRange.PeriodType", "Last", "DateRange.LastCount", "7", "DateRange.LastInterval", "Day"));
+        a.putAll(overrides);
+        return new AnalysisService.GraphDefinition(null, groupBy, null, false, null, a);
+    }
+
+    /** Three days ending today, shaped as GraphBuilder returned them (probe 66): "0", "*1", "2". */
+    private static final String TIME_JSON = "{\"startDate\":\"2026-12-01\",\"columns\":[\"Failed\",\"Passed\"],"
+            + "\"rows\":[{\"name\":\"0\",\"cells\":[1,2]},{\"name\":\"*1\",\"cells\":[1,3]},"
+            + "{\"name\":\"2\",\"cells\":[0,4]}],\"total\":11}";
 
     /** An Age graph definition as the sandbox stores one (probe 65): AgeGrouping and MaxAge on the root. */
     private static AnalysisService.GraphDefinition ageDef(String groupBy, String grouping, String maxAge, String frec) {
@@ -99,8 +119,8 @@ class AnalysisGraphServiceTest {
         item("SummaryGraph", "defect", new AnalysisService.GraphDefinition("BG_STATUS", null, "BG_ACTUAL_FIX_TIME", false));
         assertThatThrownBy(() -> service.draw(P, "7")).hasMessageContaining("counts only");
 
-        item("ProgressGraph", "defect", new AnalysisService.GraphDefinition("BG_STATUS", null, null, false));
-        assertThatThrownBy(() -> service.draw(P, "7")).hasMessageContaining("this one is a progress graph");
+        item("KPIGraph", "defect", new AnalysisService.GraphDefinition("BG_STATUS", null, null, false));
+        assertThatThrownBy(() -> service.draw(P, "7")).hasMessageContaining("Only summary graphs");
         assertThat(AnalysisGraphService.kindOf("AgeGraph")).isEqualTo("an age graph");
 
         item("SummaryGraph", "component", new AnalysisService.GraphDefinition("CO_STATUS", null, null, false));
@@ -242,6 +262,83 @@ class AnalysisGraphServiceTest {
         assertThatThrownBy(() -> service.draw(P, "7")).hasMessageContaining("could not build");
 
         verify(grids, never()).groups(any(), anyString(), anyString(), any());
+    }
+
+    @Test
+    @DisplayName("probe 66: a Progress graph is ALM's own over OTA - a day per row from its start, every series kept")
+    void progressDrawn() {
+        item("ProgressGraph", "test-instance", timeDef("TC_STATUS", Map.of()));
+        when(metadata.fields(P, "test-instance")).thenReturn(List.of(field("status", "TC_STATUS", "Status")));
+        when(ota.configured()).thenReturn(true);
+        when(ota.timeGraph(P, "progress", "test-instance", "TC_STATUS", TODAY.minusDays(7), Map.of()))
+                .thenReturn(new OtaSidecarClient.Outcome(200, TIME_JSON));
+
+        AnalysisGraphService.Graph g = service.draw(P, "7");
+
+        assertThat(g.kind()).isEqualTo("progress");
+        assertThat(g.collection()).isEqualTo("test-instances");
+        assertThat(g.x()).isEqualTo(new AnalysisGraphService.Axis("date", "Date"));
+        assertThat(g.buckets()).extracting(b -> b.get("label")).containsExactly("2026-12-01", "2026-12-02", "2026-12-03");
+        assertThat(g.buckets()).extracting(b -> b.get("size")).containsExactly(3L, 4L, 4L);
+        // A line needs its zeros: every series has a point on every day.
+        assertThat((List<?>) g.buckets().get(2).get("children")).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("a Trend graph goes the same way; \"Empty graph data\" (no rows) is an empty graph, not an error")
+    void trendEmpty() {
+        item("TrendGraph", "defect", timeDef("BG_STATUS", Map.of("DateRange.LastCount", "2",
+                "DateRange.LastInterval", "Month")));
+        when(metadata.fields(P, "defect")).thenReturn(List.of(field("status", "BG_STATUS", "Status")));
+        when(ota.configured()).thenReturn(true);
+        when(ota.timeGraph(P, "trend", "defect", "BG_STATUS", TODAY.minusMonths(2), Map.of()))
+                .thenReturn(new OtaSidecarClient.Outcome(200,
+                        "{\"startDate\":null,\"columns\":[],\"rows\":[],\"total\":0}"));
+
+        AnalysisGraphService.Graph g = service.draw(P, "7");
+
+        assertThat(g.kind()).isEqualTo("trend");
+        assertThat(g.buckets()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a time graph whose rows are not one per day up to today is refused - resolution is not documented")
+    void timeResolutionGuard() {
+        item("ProgressGraph", "defect", timeDef("BG_STATUS", Map.of()));
+        when(metadata.fields(P, "defect")).thenReturn(List.of(field("status", "BG_STATUS", "Status")));
+        when(ota.configured()).thenReturn(true);
+
+        // Rows labelled 0, 1, 2 but starting a month ago: weekly or monthly points, not days.
+        when(ota.timeGraph(any(), anyString(), anyString(), anyString(), any(), any()))
+                .thenReturn(new OtaSidecarClient.Outcome(200, TIME_JSON.replace("2026-12-01", "2026-11-01")));
+        assertThatThrownBy(() -> service.draw(P, "7")).hasMessageContaining("time resolution");
+
+        // Offsets that skip.
+        when(ota.timeGraph(any(), anyString(), anyString(), anyString(), any(), any()))
+                .thenReturn(new OtaSidecarClient.Outcome(200, TIME_JSON.replace("\"*1\"", "\"7\"")));
+        assertThatThrownBy(() -> service.draw(P, "7")).hasMessageContaining("time resolution");
+    }
+
+    @Test
+    @DisplayName("a time graph is refused when it sums, shows changes, sets a resolution or period Alt-ALM does not read")
+    void timeRefusals() {
+        when(metadata.fields(P, "defect")).thenReturn(List.of(field("status", "BG_STATUS", "Status")));
+        when(ota.configured()).thenReturn(true);
+
+        item("ProgressGraph", "defect", timeDef("BG_STATUS", Map.of("DisplayOptions", "Delta")));
+        assertThatThrownBy(() -> service.draw(P, "7")).hasMessageContaining("changes over time");
+        item("ProgressGraph", "defect", timeDef("BG_STATUS", Map.of("TimeResolution", "Week")));
+        assertThatThrownBy(() -> service.draw(P, "7")).hasMessageContaining("time resolution");
+        item("ProgressGraph", "defect", timeDef("BG_STATUS", Map.of("DateRange.PeriodType", "Custom")));
+        assertThatThrownBy(() -> service.draw(P, "7")).hasMessageContaining("period");
+        item("ProgressGraph", "requirement", timeDef("RQ_REQ_STATUS", Map.of("ShowNotCoveredParents", "True")));
+        assertThatThrownBy(() -> service.draw(P, "7")).hasMessageContaining("not-covered parent");
+        item("ProgressGraph", "component", timeDef("CO_STATUS", Map.of()));
+        assertThatThrownBy(() -> service.draw(P, "7")).hasMessageContaining("components");
+
+        when(ota.configured()).thenReturn(false);
+        item("TrendGraph", "defect", timeDef("BG_STATUS", Map.of()));
+        assertThatThrownBy(() -> service.draw(P, "7")).hasMessageContaining("OTA sidecar");
     }
 
     @Test

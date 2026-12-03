@@ -156,6 +156,14 @@ public class AnalysisService {
             for (int i = 0; i < all.getLength(); i++) {
                 attributes.put(all.item(i).getNodeName(), all.item(i).getNodeValue());
             }
+            // Progress/Trend keep their period on a child: <DateRange PeriodType="Last" LastCount="7" .../> (probe 65).
+            var ranges = root.getElementsByTagName("DateRange");
+            if (ranges.getLength() > 0) {
+                var range = ranges.item(0).getAttributes();
+                for (int i = 0; i < range.getLength(); i++) {
+                    attributes.put("DateRange." + range.item(i).getNodeName(), range.item(i).getNodeValue());
+                }
+            }
             return new GraphDefinition(attr(root, "XAxisField"), attr(root, "GroupByField"),
                     attr(root, "SumOfField"), filtered, filter, attributes);
         } catch (Exception e) {

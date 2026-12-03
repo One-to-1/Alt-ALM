@@ -26,6 +26,14 @@ namespace AltAlm.OtaSidecar
 
             int cols = Convert.ToInt32(Com.Get(graph, "ColCount"));
             int rows = Convert.ToInt32(Com.Get(graph, "RowCount"));
+            if (cols == 0 || rows == 0)
+            {
+                // GraphTotal throws "Empty graph data." on an empty graph (probe 66).
+                return new Dictionary<string, object>
+                {
+                    { "columns", new List<string>() }, { "rows", new List<object>() }, { "total", 0L },
+                };
+            }
             var columns = new List<string>();
             for (int c = 0; c < cols; c++)
             {

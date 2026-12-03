@@ -142,3 +142,68 @@ if ($Part -eq '3') {
         try { $null = $td.ReleaseConnection() } catch {}
     }
 }
+
+if ($Part -eq '4') {
+    Say "=== part 4: GraphBuilder PROGRESS(2) / TREND(3) per module, GROUP_BY(1), START_DATE(3) = today-7 ==="
+    $td = New-Object -ComObject TDApiOle80.TDConnection
+    try {
+        $null = $td.InitConnectionWithApiKeyEx($url, [string]$cred.api_key, [string]$cred.api_secret)
+        $null = $td.Connect([string]$cred.domain, [string]$cred.project)
+        $gb = Get-Prop $td 'GraphBuilder'
+        $since = (Get-Date).Date.AddDays(-7)
+        $mods = @(@(0, 'BG_SEVERITY'), @(3, 'RQ_REQ_STATUS'), @(1, 'TS_STATUS'), @(2, 'TC_STATUS'))
+        foreach ($type in 2, 3) {
+            foreach ($m in $mods) {
+                try {
+                    $def = Call $gb 'CreateGraphDefinition' @($m[0], $type)
+                    $def.GetType().InvokeMember('Property', 'SetProperty', $null, $def, @(1, $m[1]))
+                    $def.GetType().InvokeMember('Property', 'SetProperty', $null, $def, @(3, $since))
+                    $g = Call $gb 'BuildGraph' @($def)
+                    $rows = Get-Prop $g 'RowCount'
+                    $names = @(); for ($r = 0; $r -lt $rows; $r++) { $names += [string]$g.GetType().InvokeMember('RowName', 'GetProperty', $null, $g, @($r)) }
+                    Say ("  type=$type module=$($m[0]) $($m[1]): rows=$rows cols=" + (Get-Prop $g 'ColCount') + " start=" + (Get-Prop $g 'StartDate') + " rowNames=" + ($names -join ','))
+                    Show-Graph "    detail" $g
+                } catch { Say ("  type=$type module=$($m[0]) FAILED: " + $_.Exception.InnerException.Message) }
+            }
+        }
+    } catch {
+        Say ("connect FAILED: " + $_.Exception.InnerException.Message + $_.Exception.Message)
+    } finally {
+        try { $null = $td.Disconnect() } catch {}
+        try { $null = $td.Logout() } catch {}
+        try { $null = $td.ReleaseConnection() } catch {}
+    }
+}
+
+if ($Part -eq '5') {
+    Say "=== part 5: a condition on the GraphBuilder definition's own Filter, per module (PROGRESS, today-7) ==="
+    $td = New-Object -ComObject TDApiOle80.TDConnection
+    try {
+        $null = $td.InitConnectionWithApiKeyEx($url, [string]$cred.api_key, [string]$cred.api_secret)
+        $null = $td.Connect([string]$cred.domain, [string]$cred.project)
+        $gb = Get-Prop $td 'GraphBuilder'
+        $since = (Get-Date).Date.AddDays(-7)
+        $mods = @(@(0, 'BG_SEVERITY', '"3-High"', 'BugFactory'), @(3, 'RQ_REQ_STATUS', '"Not Covered"', 'ReqFactory'),
+                  @(1, 'TS_STATUS', 'Design', 'TestFactory'), @(2, 'TC_STATUS', 'Passed', 'TSTestFactory'))
+        foreach ($m in $mods) {
+            try {
+                $def = Call $gb 'CreateGraphDefinition' @($m[0], 2)
+                $def.GetType().InvokeMember('Property', 'SetProperty', $null, $def, @(1, $m[1]))
+                $def.GetType().InvokeMember('Property', 'SetProperty', $null, $def, @(3, $since))
+                $f = Get-Prop (Get-Prop $td $m[3]) 'Filter'
+                Say ("  module=$($m[0]) filter from TDConnection.$($m[3])")
+                $f.GetType().InvokeMember('Filter', 'SetProperty', $null, $f, @($m[1], $m[2]))
+                $def.GetType().InvokeMember('Filter', 'SetProperty', $null, $def, @($f))
+                $g = Call $gb 'BuildGraph' @($def)
+                $cols = @(); for ($c = 0; $c -lt (Get-Prop $g 'ColCount'); $c++) { $cols += [string]$g.GetType().InvokeMember('ColName', 'GetProperty', $null, $g, @($c)) }
+                Say ("    where $($m[1]) = $($m[2]) -> cols=" + ($cols -join ' | ') + " total=" + (Get-Prop $g 'GraphTotal'))
+            } catch { Say ("  module=$($m[0]) FAILED: " + $_.Exception.InnerException.Message + ' / ' + $_.Exception.Message) }
+        }
+    } catch {
+        Say ("connect FAILED: " + $_.Exception.InnerException.Message + $_.Exception.Message)
+    } finally {
+        try { $null = $td.Disconnect() } catch {}
+        try { $null = $td.Logout() } catch {}
+        try { $null = $td.ReleaseConnection() } catch {}
+    }
+}
