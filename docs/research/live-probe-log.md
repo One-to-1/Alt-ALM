@@ -3115,3 +3115,14 @@ attributed by a before/after snapshot (favorites answer their own `{"Favorites":
   sandbox: `POST /api/records/requirements/favorites` -> **201 COMMITTED** (id 1002); it read back through the picker
   with filters, sort and columns intact, `Not Completed` stored quoted (`"Not Completed"`) and sendable again (200).
   A tests grid is refused 400 (module number unverified).
+
+## Probe 58 - deleting a record deletes its attachments (generator attached images, 2026-12-03)
+
+SANDBOX ONLY, `scripts/probe/probe-attachment-cascade.py`. One `ALTALM-PROBE58-cascade` defect (required fields
+`creation-time`, `detected-by`, `name`, `severity` - values copied from a generator-made sandbox defect), one 23-byte
+text attachment (`octet-stream` + `Slug`, 201), then `DELETE defects/{id}` -> 200 (deletion is the subject, as in
+probe 51; the defect was the probe's own).
+
+- Attachments of the defect: **1 before**; `GET attachments?query={parent-id[<id>];parent-type[defect]}` after:
+  **0**; `GET attachments/{attId}` after: **404** `qccore.entity-not-found`. **Attachments cascade with their record.**
+- Consequence: generated attached memo images need no cleanup rows of their own (data-generator-spec section 6).
