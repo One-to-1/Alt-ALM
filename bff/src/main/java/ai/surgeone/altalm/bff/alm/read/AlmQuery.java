@@ -42,6 +42,16 @@ public final class AlmQuery {
      */
     private static final java.util.Set<String> GRAMMAR_KEYWORDS = java.util.Set.of("NOT", "OR", "AND");
 
+    /**
+     * Fields whose values must be quoted with CARETS, never double quotes (probe 56, 2026-12-03). On
+     * {@code requirements.father-name} a double-quoted value answers HTTP 500 even when it has no whitespace,
+     * while {@code ^v^} and the bare value both answer 200 with the same count. ALM's own favorites write the
+     * field caret-quoted as a backslash path ({@code ^Requirements\Folder^}), and it is a SUBTREE filter: the
+     * path matches every descendant, not only direct children. Which other fields refuse double quotes is
+     * UNVERIFIED - the sandbox holds no multi-word name to test them with.
+     */
+    private static final java.util.Set<String> CARET_QUOTED_FIELDS = java.util.Set.of("father-name");
+
     private final List<String> filterClauses;
     private final List<String> fieldNames;
     private final List<String> orderByClauses;
@@ -85,7 +95,7 @@ public final class AlmQuery {
                     "filter value is required (use filterRaw for a condition with no plain literal)");
         }
         checkEscapable(value);
-        String clause = encodeValue(field) + "[" + encodeValue(quoteIfNeeded(value)) + "]";
+        String clause = encodeValue(field) + "[" + encodeValue(quoteIfNeeded(field, value)) + "]";
         return new AlmQuery(append(filterClauses, clause), fieldNames, orderByClauses, pageSize, startIndex);
     }
 
@@ -138,7 +148,7 @@ public final class AlmQuery {
             // `Not Completed` term inside the OR list parses as "NOT Completed" and answers a
             // different question with an HTTP 200. Only the value is quoted; the OR separator
             // below is ours and must stay bare, or it would become part of a literal.
-            encoded.add(encodeValue(quoteIfNeeded(value)));
+            encoded.add(encodeValue(quoteIfNeeded(field, value)));
         }
         // %20 rather than a literal space: the value halves are already percent-encoded, so leaving
         // real spaces here would make the separator the only unencoded whitespace in the URL.
@@ -368,13 +378,22 @@ public final class AlmQuery {
      * different answer is possible); quoting is valid grammar either way, so it is not worth a probe
      * to find out which.
      */
-    private static String quoteIfNeeded(String value) {
-        if (value.isEmpty() || (value.startsWith("\"") && value.endsWith("\""))) {
+    private static String quoteIfNeeded(String field, String value) {
+        // ^...^ is ALM's other quote form (probe 56): its favorites store values that way, and wrapping one in
+        // double quotes as well made ALM answer 500 - the grid failed on exactly the favorites that used it.
+        if (value.isEmpty() || wrappedIn(value, '"') || wrappedIn(value, '^')) {
             return value;
         }
         boolean needsQuotes = value.chars().anyMatch(Character::isWhitespace)
                 || GRAMMAR_KEYWORDS.contains(value.toUpperCase(java.util.Locale.ROOT));
-        return needsQuotes ? "\"" + value + "\"" : value;
+        if (!needsQuotes) {
+            return value;
+        }
+        return CARET_QUOTED_FIELDS.contains(field) ? "^" + value + "^" : "\"" + value + "\"";
+    }
+
+    private static boolean wrappedIn(String value, char quote) {
+        return value.length() >= 2 && value.charAt(0) == quote && value.charAt(value.length() - 1) == quote;
     }
 
     private static void checkEscapable(String value) {

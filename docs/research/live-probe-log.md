@@ -3060,3 +3060,23 @@ the old. Output was statuses and numbers only.
 - Not probed (outside the approval): what ALM does with a PUT on a CHECKED-IN record. Alt-ALM does not offer one -
   Edit is offered only while checked out, as the reference recommends.
 
+
+## Probe 56 - caret quoting, and `father-name` is a subtree path (P6 #117/#160, 2026-12-03)
+
+READ-ONLY, sandbox only, counts and statuses only - `scripts/probe/probe-caret-quoting.py`. Prompted by two ALM
+favorites on an enrolled project that made the grid answer **upstream 500**: ALM stores their folder filter
+caret-quoted, `^<root>\<folder path>^`, and `AlmQuery` wrapped that (it holds a space) in double quotes.
+
+- **On `requirements.father-name`**, value = the root's name (12 chars, no whitespace; 43 direct children):
+  `{f["v"]}` -> **500**; `{f[^v^]}` -> 200, **181**; `{f["^v^"]}` -> **500**; `{f[v]}` bare -> 200, **181**.
+  Double quotes are refused on this field **even with no whitespace in the value** - so it is the field, not the
+  quoting of a multi-word value.
+- **It is a SUBTREE filter over a backslash path** (H4). 181 = every row but the root itself, against 43 direct
+  children. A folder with grandchildren (depth 1, 3 children, 4 descendants): `^<root>\<folder>^` -> **4**, the
+  bare path -> **4**, `^<folder name>^` alone -> **0**, `^<path>\*^` -> **0**. The stored `father-name` value is the
+  parent's NAME, but the query takes the full PATH.
+- **Not tested**: carets on any ordinary field. The sandbox has no multi-word name in requirements, tests, defects,
+  test-sets or releases, so whether `^v^` equals `"v"` elsewhere is **UNVERIFIED** (H1).
+
+**Consequence**: `AlmQuery` passes a `^...^` value through as already quoted, and quotes `father-name` with carets
+when it needs quoting at all (`CARET_QUOTED_FIELDS`). Every other field keeps double quotes (probe 26).

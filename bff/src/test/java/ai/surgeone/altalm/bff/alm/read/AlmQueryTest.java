@@ -1,5 +1,7 @@
 package ai.surgeone.altalm.bff.alm.read;
 
+import java.util.List;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -188,6 +190,33 @@ class AlmQueryTest {
         // must not produce {status[""No Run""]}.
         assertThat(AlmQuery.none().filter("status", "\"No Run\"").toQueryString())
                 .isEqualTo("?query={status[%22No%20Run%22]}");
+    }
+
+    @Test
+    @DisplayName("⚠️ a caret-quoted value (ALM's favorites' form) is not double-quoted (probe 56)")
+    void caretQuotedValuePassesThrough() {
+        // Live: {father-name["^v^"]} is HTTP 500; {father-name[^v^]} is 200. A favorite's folder filter
+        // reached ALM as the former and took the grid down.
+        assertThat(AlmQuery.none().filter("father-name", "^Requirements\\Some Folder^").toQueryString())
+                .isEqualTo("?query={father-name[%5ERequirements%5CSome%20Folder%5E]}");
+        assertThat(AlmQuery.none().filterAnyOf("name", List.of("^A B^", "C")).toQueryString())
+                .isEqualTo("?query={name[%5EA%20B%5E%20OR%20C]}");
+    }
+
+    @Test
+    @DisplayName("⚠️ father-name is quoted with carets, never double quotes - ALM refuses those there (probe 56)")
+    void fatherNameUsesCarets() {
+        assertThat(AlmQuery.none().filter("father-name", "Requirements\\Some Folder").toQueryString())
+                .isEqualTo("?query={father-name[%5ERequirements%5CSome%20Folder%5E]}");
+        // A single token stays bare on father-name too: bare and ^v^ returned the same count live.
+        assertThat(AlmQuery.none().filter("father-name", "Requirements").toQueryString())
+                .isEqualTo("?query={father-name[Requirements]}");
+    }
+
+    @Test
+    @DisplayName("a lone quote character is a one-character value, not an already-quoted one")
+    void loneQuoteIsNotAWrappedValue() {
+        assertThat(AlmQuery.none().filter("name", "^").toQueryString()).isEqualTo("?query={name[%5E]}");
     }
 
     @Test
