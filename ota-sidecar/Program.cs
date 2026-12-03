@@ -17,6 +17,8 @@ namespace AltAlm.OtaSidecar
     ///                                                write DOMAIN__PROJECT.json into --policy-dir, return it
     ///   GET  /similar-defects?domain&amp;project&amp;ratio=R&amp;(id=N | text=T)
     ///                                              - ALM's Find Similar Defects (read-only): {ratio, ids} in ALM's order
+    ///   GET  /age-graph?domain&amp;project&amp;[groupBy=COL]&amp;[field=COL&amp;cond=C]...
+    ///                                              - ALM's defect Age graph (read-only): {columns, rows, total}
     ///
     /// Refuses: a Host other than localhost/127.0.0.1 (DNS rebinding), any request carrying Origin (a browser),
     /// and running as a 64-bit process (the OTA client is 32-bit and would fail later, less clearly).
@@ -127,6 +129,30 @@ namespace AltAlm.OtaSidecar
                     Send(ctx, 200, ota.Run(domain, project, td => SimilarDefects.Find(td, id, text, ratio)));
                     return;
                 }
+                if (req.HttpMethod == "GET" && path == "/age-graph")
+                {
+                    string domain = req.QueryString["domain"];
+                    string project = req.QueryString["project"];
+                    string groupBy = req.QueryString["groupBy"] ?? "";
+                    string[] fields = req.QueryString.GetValues("field") ?? new string[0];
+                    string[] conds = req.QueryString.GetValues("cond") ?? new string[0];
+                    bool ok = !string.IsNullOrEmpty(domain) && !string.IsNullOrEmpty(project)
+                        && (groupBy.Length == 0 || IsColumn(groupBy)) && fields.Length == conds.Length
+                        && fields.Length <= 20;
+                    var where = new List<KeyValuePair<string, string>>();
+                    for (int i = 0; ok && i < fields.Length; i++)
+                    {
+                        ok = IsColumn(fields[i]) && conds[i].Trim().Length > 0 && conds[i].Length <= 500;
+                        where.Add(new KeyValuePair<string, string>(fields[i], conds[i]));
+                    }
+                    if (!ok)
+                    {
+                        Send(ctx, 400, new Dictionary<string, object> { { "error", "bad-request" } });
+                        return;
+                    }
+                    Send(ctx, 200, ota.Run(domain, project, td => AgeGraph.Build(td, groupBy, where)));
+                    return;
+                }
                 Send(ctx, 404, new Dictionary<string, object> { { "error", "no-route" } });
             }
             catch (Exception e)
@@ -137,6 +163,12 @@ namespace AltAlm.OtaSidecar
                 Console.Error.WriteLine("request failed: " + msg);
                 Send(ctx, 502, new Dictionary<string, object> { { "error", "ota-failed" }, { "detail", msg } });
             }
+        }
+
+        /// <summary>A physical column name (BG_STATUS, BG_USER_05) - nothing else reaches a COM filter.</summary>
+        static bool IsColumn(string s)
+        {
+            return System.Text.RegularExpressions.Regex.IsMatch(s, "^[A-Z][A-Z0-9_]{1,39}$");
         }
 
         static bool IsId(string s)

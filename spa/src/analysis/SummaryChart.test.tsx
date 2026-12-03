@@ -66,6 +66,11 @@ describe('SummaryChart', () => {
     expect(screen.getByRole('status').textContent).toBe('No defects to count where Status is Blocked.')
   })
 
+  it('says how it differs from ALM’s own rendering, when the server says it does', () => {
+    render(<SummaryChart graph={{ ...SPLIT, note: 'These are the ungrouped age periods.' }} />)
+    expect(document.querySelector('.summary-chart-note')?.textContent).toBe('These are the ungrouped age periods.')
+  })
+
   it('one series needs no legend', () => {
     render(<SummaryChart graph={{ ...SPLIT, groupBy: null, buckets: [b('ann', 3), b('bob', 2)] }} />)
     expect(screen.queryByRole('list', { name: 'Legend' })).toBeNull()

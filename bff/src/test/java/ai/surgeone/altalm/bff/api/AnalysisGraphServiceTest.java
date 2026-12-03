@@ -4,6 +4,7 @@ import ai.surgeone.altalm.bff.alm.metadata.AlmFieldType;
 import ai.surgeone.altalm.bff.alm.metadata.AlmMetadataCatalog;
 import ai.surgeone.altalm.bff.alm.metadata.FieldDescriptor;
 import ai.surgeone.altalm.bff.alm.read.AlmProjectRef;
+import ai.surgeone.altalm.bff.ota.OtaSidecarClient;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -29,7 +30,19 @@ class AnalysisGraphServiceTest {
     private final AnalysisService analysis = mock(AnalysisService.class);
     private final AlmMetadataCatalog metadata = mock(AlmMetadataCatalog.class);
     private final GridService grids = mock(GridService.class);
-    private final AnalysisGraphService service = new AnalysisGraphService(analysis, metadata, grids);
+    private final OtaSidecarClient ota = mock(OtaSidecarClient.class);
+    private final AnalysisGraphService service = new AnalysisGraphService(analysis, metadata, grids, ota);
+
+    /** An Age graph definition as the sandbox stores one (probe 65): AgeGrouping and MaxAge on the root. */
+    private static AnalysisService.GraphDefinition ageDef(String groupBy, String grouping, String maxAge, String frec) {
+        return new AnalysisService.GraphDefinition(null, groupBy, null, frec != null, frec,
+                Map.of("AgeGrouping", grouping, "MaxAge", maxAge));
+    }
+
+    /** The sidecar's answer, shaped as BugFactory.BuildAgeGraph returned it on the sandbox (probe 66). */
+    private static final String AGE_JSON = "{\"columns\":[\"3-High\",\"5-Urgent\"],\"rows\":["
+            + "{\"name\":\"2D\",\"cells\":[2,0]},{\"name\":\"2W\",\"cells\":[0,1]},"
+            + "{\"name\":\"4M\",\"cells\":[1,0]}],\"total\":4}";
 
     private static FieldDescriptor field(String name, String physical, String label) {
         return new FieldDescriptor(name, physical, AlmFieldType.LOOKUP_LIST, label, false, true, false, false,
@@ -167,6 +180,68 @@ class AnalysisGraphServiceTest {
                 new GridDto.CrossFilter("test-set", "Test set", "test-set", List.of())));
         assertThatThrownBy(() -> service.draw(P, "7")).isInstanceOf(AnalysisGraphService.Unsupported.class)
                 .hasMessageContaining("more than one related record");
+    }
+
+    @Test
+    @DisplayName("probe 66: an Age graph is ALM's own, built over OTA - periods in ALM's order, split by the group-by")
+    void ageDrawn() {
+        item("AgeGraph", "defect", ageDef("BG_SEVERITY", "All", "0", null));
+        when(metadata.fields(P, "defect")).thenReturn(List.of(field("severity", "BG_SEVERITY", "Severity")));
+        when(ota.configured()).thenReturn(true);
+        when(ota.ageGraph(P, "BG_SEVERITY", Map.of())).thenReturn(new OtaSidecarClient.Outcome(200, AGE_JSON));
+
+        AnalysisGraphService.Graph g = service.draw(P, "7");
+
+        assertThat(g.collection()).isEqualTo("defects");
+        assertThat(g.x()).isEqualTo(new AnalysisGraphService.Axis("age", "Age"));
+        assertThat(g.groupBy()).isEqualTo(new AnalysisGraphService.Axis("severity", "Severity"));
+        assertThat(g.note()).isNull();
+        assertThat(g.buckets()).extracting(b -> b.get("label")).containsExactly("2D", "2W", "4M");
+        assertThat(g.buckets()).extracting(b -> b.get("size")).containsExactly(2L, 1L, 1L);
+        // A zero cell is not a series member of that period.
+        assertThat((List<?>) g.buckets().getFirst().get("children")).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("an age-grouping preset is drawn as ALM's ungrouped periods, and the chart says so")
+    void ageGroupingNoted() {
+        item("AgeGraph", "defect", ageDef(null, "SixMonth", "0",
+                "[Filter]{  TableName:BUG,  ColumnName:BG_SEVERITY,  LogicalFilter:\"3-High\",  VisualFilter:x,  NO_CASE:  }"));
+        when(metadata.fields(P, "defect")).thenReturn(List.of(field("severity", "BG_SEVERITY", "Severity")));
+        when(ota.configured()).thenReturn(true);
+        when(ota.ageGraph(P, null, Map.of("BG_SEVERITY", "\"3-High\"")))
+                .thenReturn(new OtaSidecarClient.Outcome(200, AGE_JSON.replace("3-High\",\"5-Urgent", "<Total>")
+                        .replace("[2,0]", "[2]").replace("[0,1]", "[1]").replace("[1,0]", "[1]")));
+
+        AnalysisGraphService.Graph g = service.draw(P, "7");
+
+        assertThat(g.groupBy()).isNull();
+        assertThat(g.note()).contains("at 6 months").contains("ungrouped");
+        assertThat(g.filters()).containsExactly(
+                new AnalysisGraphService.AppliedFilter("severity", "Severity", "\"3-High\""));
+        assertThat((List<?>) g.buckets().getFirst().get("children")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("an Age graph is refused, with the reason, without a sidecar, with a max age, or when OTA fails")
+    void ageRefused() {
+        when(metadata.fields(P, "defect")).thenReturn(List.of(field("severity", "BG_SEVERITY", "Severity")));
+
+        item("AgeGraph", "defect", ageDef(null, "All", "0", null));
+        assertThatThrownBy(() -> service.draw(P, "7")).isInstanceOf(AnalysisGraphService.Unsupported.class)
+                .hasMessageContaining("OTA sidecar");
+
+        when(ota.configured()).thenReturn(true);
+        item("AgeGraph", "defect", ageDef(null, "All", "30", null));
+        assertThatThrownBy(() -> service.draw(P, "7")).hasMessageContaining("older than 30 days");
+
+        item("AgeGraph", "defect", ageDef(null, "All", "0", null));
+        when(ota.ageGraph(P, null, Map.of())).thenReturn(new OtaSidecarClient.Outcome(0, ""));
+        assertThatThrownBy(() -> service.draw(P, "7")).hasMessageContaining("not answering");
+        when(ota.ageGraph(P, null, Map.of())).thenReturn(new OtaSidecarClient.Outcome(502, "{}"));
+        assertThatThrownBy(() -> service.draw(P, "7")).hasMessageContaining("could not build");
+
+        verify(grids, never()).groups(any(), anyString(), anyString(), any());
     }
 
     @Test

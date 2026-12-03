@@ -3293,3 +3293,34 @@ SANDBOX ONLY, READ-ONLY (`scripts/probe/probe-dashboard.py`; counts, ids, field 
 `/api/analysis/dashboards/pages/{id}` (the page, its description, its cells in reading order, each named from one
 chunked `id[...]` lookup). The SPA lays the cells on ALM's grid and draws each with the Analysis View's `GraphView`:
 live in the sandbox, 2 of 4 drawn, the Age and Trend cells state why they are not.
+
+## Probe 66 - ALM builds Age / Progress / Trend graphs over OTA (#124, 2026-12-03)
+
+SANDBOX ONLY, READ-ONLY - building a graph writes nothing (`scripts/probe/probe-ota-graphs.ps1`; counts, ALM's own
+period and list-value names).
+
+- The type library has a graph builder on every factory: `BugFactory.BuildAgeGraph(GroupByField, SumOfField, MaxAge,
+  MaxCols, Filter, ForceRefresh, ShowFullPath)`, `BuildProgressGraph(GroupByField, SumOfField, ByHistory, MajorSkip,
+  MinorSkip, MaxCols, Filter, FRDate, ...)`, `BuildTrendGraph(GroupByField, SumOfField, MaxCols, Filter, FRDate, ...)`,
+  the same on `ReqFactory` (+ `ShowNullParents`), and `TDConnection.GraphBuilder.CreateGraphDefinition(module, type)`
+  (`tagTDAPI_MODULE` DEFECT=0 ... `tagTDAPI_GRAPH_TYPE` SUMMARY=0 AGE=1 PROGRESS=2 TREND=3) with
+  `SetPropertyByName` on `IGraphDefinition2`.
+- ⚠️ **`Filter` must be a real `TDFilter`** (`BugFactory.Filter`): omitting it or passing Missing is **E_INVALIDARG** -
+  every first attempt failed that way and looked like a wrong signature.
+- **Age**: 14 sandbox defects -> rows `1D 2D 2W 3W 4W 5W 4M` (only periods that hold a defect), columns the group-by
+  values (`<Total>` with none, `<unknown>` for an empty value - every sandbox defect's status is empty, confirmed by
+  `defects/groups/status`: one group "", 14). A condition set with `TDFilter.Filter("BG_SEVERITY") = '"3-High" Or
+  "5-Urgent"'` narrowed it to exactly the 3 + 2 defects the unfiltered columns showed.
+- ⚠️ **`AgeGrouping` changes nothing server-side**: set by name on a GraphBuilder definition it shows in `.Text` and
+  the server still returns the ungrouped periods, for `All`, `OneWeek`, `OneMonth` and `SixMonth`. ALM's client regroups;
+  the boundary rule for its period names is not documented (the help defines "Group at 1 Month" without saying what a
+  month is), so Alt-ALM does not regroup. `MaxAge` 30 and `MaxCols` 2 changed nothing visible either - UNVERIFIED.
+- **Progress** (defects, `FRDate` 6 months back): 184 daily rows `0 *1 *2 ...` of cumulative counts (14 each);
+  `ByHistory` and the skips made no visible difference on a project with no history. **Trend**: "Empty graph data" -
+  the sandbox has no recorded status changes. Both stored definitions carry `<DateRange PeriodType="Last"
+  LastCount="7" LastInterval="Day" />`.
+
+**Built (PR #58):** sidecar `GET /age-graph`; the BFF draws an `AgeGraph` item through it (defects only, counts only,
+own-field group-by and filter conditions, `MaxAge` other than 0 refused) and says, in a `note` the chart always shows,
+when the definition groups ages ALM's server did not. Sandbox: both Age graphs drawn; the dashboard draws 3 of 4 cells.
+Next: Progress/Trend over the same route shape, with a time-series form (dataviz: a line, not bars).

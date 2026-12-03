@@ -54,6 +54,23 @@ public class OtaSidecarClient {
                 .timeout(Duration.ofMinutes(2)).GET().build());
     }
 
+    /**
+     * ALM's defect Age graph, built by ALM over OTA (probe 66), read-only: {@code {columns, rows:[{name, cells}],
+     * total}}. {@code groupBy} and each condition's key are PHYSICAL column names; conditions are in ALM's own filter
+     * grammar, keyed in the order given.
+     */
+    public Outcome ageGraph(AlmProjectRef project, String groupBy, java.util.Map<String, String> conditions) {
+        StringBuilder query = new StringBuilder("domain=" + enc(project.domain()) + "&project="
+                + enc(project.project()));
+        if (groupBy != null && !groupBy.isBlank()) {
+            query.append("&groupBy=").append(enc(groupBy));
+        }
+        conditions.forEach((field, cond) -> query.append("&field=").append(enc(field)).append("&cond=")
+                .append(enc(cond)));
+        return send(HttpRequest.newBuilder(URI.create(base + "/age-graph?" + query))
+                .timeout(Duration.ofMinutes(2)).GET().build());
+    }
+
     private static String enc(String s) {
         return URLEncoder.encode(s, StandardCharsets.UTF_8);
     }

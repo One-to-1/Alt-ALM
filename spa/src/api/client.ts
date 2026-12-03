@@ -1796,6 +1796,8 @@ export interface AnalysisGraph {
   /** The graph's own filter, applied by the server (probe 62) - shown with the chart, never hidden. */
   filters: { field: string; label: string; condition: string }[]
   buckets: GroupBucket[]
+  /** How this differs from ALM's own rendering (an Age graph's grouping, probe 66), or null. Always shown. */
+  note?: string | null
 }
 
 /** 422 `unsupported` (with the reason in `detail`) when the graph cannot be drawn faithfully. */

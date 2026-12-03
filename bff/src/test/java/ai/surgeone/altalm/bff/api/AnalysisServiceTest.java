@@ -46,7 +46,11 @@ class AnalysisServiceTest {
     @DisplayName("a graph definition yields its axes by physical name; an empty Filter is not a filter")
     void axes() {
         AnalysisService.GraphDefinition g = AnalysisService.graphOf(SUMMARY);
-        assertThat(g).isEqualTo(new AnalysisService.GraphDefinition("RQ_REQ_STATUS", "RQ_REQ_PRIORITY", null, false));
+        assertThat(new AnalysisService.GraphDefinition(g.xAxisField(), g.groupByField(), g.sumOfField(), g.filtered()))
+                .isEqualTo(new AnalysisService.GraphDefinition("RQ_REQ_STATUS", "RQ_REQ_PRIORITY", null, false));
+        // Every root attribute is kept, for the graph kinds that need more than the axes (Age: AgeGrouping, MaxAge).
+        assertThat(g.attribute("Version")).isEqualTo("1.1");
+        assertThat(g.attribute("SumOfField")).isNull();
         // Unreadable filter text counts as filtered; a sort-only filter does not (probe 62).
         assertThat(AnalysisService.graphOf(SUMMARY.replace("<![CDATA[]]>", "<![CDATA[x]]>")).filtered()).isTrue();
         assertThat(AnalysisService.graphOf(SUMMARY.replace("<![CDATA[]]>",

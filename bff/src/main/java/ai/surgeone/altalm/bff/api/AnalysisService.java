@@ -12,6 +12,7 @@ import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilderFactory;
 import java.io.StringReader;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -49,10 +50,26 @@ public class AnalysisService {
      * {@code filtered} is true when the definition carries a filter, which Alt-ALM does not interpret.
      */
     public record GraphDefinition(String xAxisField, String groupByField, String sumOfField, boolean filtered,
-                                  String filter) {
+                                  String filter, Map<String, String> attributes) {
+        public GraphDefinition {
+            attributes = attributes == null ? Map.of() : Map.copyOf(attributes);
+        }
+
+        /** Without the other attributes - the shape Summary graphs need. */
+        public GraphDefinition(String xAxisField, String groupByField, String sumOfField, boolean filtered,
+                               String filter) {
+            this(xAxisField, groupByField, sumOfField, filtered, filter, Map.of());
+        }
+
         /** Without the raw filter - the shape tests and older callers build. */
         public GraphDefinition(String xAxisField, String groupByField, String sumOfField, boolean filtered) {
             this(xAxisField, groupByField, sumOfField, filtered, null);
+        }
+
+        /** A root attribute of the definition ({@code AgeGrouping}, {@code MaxAge}, ...), or null. */
+        public String attribute(String name) {
+            String value = attributes.get(name);
+            return value == null || value.isBlank() ? null : value;
         }
     }
 
@@ -134,8 +151,13 @@ public class AnalysisService {
             } catch (IllegalArgumentException unreadable) {
                 filtered = true;
             }
+            Map<String, String> attributes = new java.util.LinkedHashMap<>();
+            var all = root.getAttributes();
+            for (int i = 0; i < all.getLength(); i++) {
+                attributes.put(all.item(i).getNodeName(), all.item(i).getNodeValue());
+            }
             return new GraphDefinition(attr(root, "XAxisField"), attr(root, "GroupByField"),
-                    attr(root, "SumOfField"), filtered, filter);
+                    attr(root, "SumOfField"), filtered, filter, attributes);
         } catch (Exception e) {
             return null;
         }

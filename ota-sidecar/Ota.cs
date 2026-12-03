@@ -150,6 +150,12 @@ namespace AltAlm.OtaSidecar
         {
             return target.GetType().InvokeMember(property, BindingFlags.GetProperty, null, target, args);
         }
+
+        /// <summary>A parameterized property set - the indices first, the value last (TDFilter.Filter(field) = v).</summary>
+        public static void Set(object target, string property, params object[] indicesThenValue)
+        {
+            target.GetType().InvokeMember(property, BindingFlags.SetProperty, null, target, indicesThenValue);
+        }
     }
 
     /// <summary>

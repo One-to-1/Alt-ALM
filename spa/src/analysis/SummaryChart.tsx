@@ -19,6 +19,11 @@ export function SummaryChart({ graph }: { graph: AnalysisGraph }) {
   if (rows.length === 0) {
     return (
       <p className="analysis-muted" role="status">
+        {graph.note && (
+          <>
+            {graph.note}{' '}
+          </>
+        )}
         No {graph.collection} to count
         {graph.filters.length > 0 &&
           ` where ${graph.filters.map((f) => `${f.label} is ${f.condition}`).join(' and ')}`}
@@ -48,6 +53,7 @@ export function SummaryChart({ graph }: { graph: AnalysisGraph }) {
             ))}
           </span>
         )}
+        {graph.note && <span className="summary-chart-filter summary-chart-note">{graph.note}</span>}
         <button type="button" className="btn summary-chart-toggle" onClick={() => setTable((t) => !t)}>
           {table ? 'Show chart' : 'Show table'}
         </button>
