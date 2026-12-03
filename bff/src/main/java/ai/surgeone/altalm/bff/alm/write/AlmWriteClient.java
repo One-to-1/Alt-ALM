@@ -141,6 +141,17 @@ public final class AlmWriteClient {
     }
 
     /**
+     * Saves an ALM favorite (P6, #117/#160): {@code POST favorites} with the JSON mirror of the favorite's read shape
+     * ({@code module-id, parent-id, name, is-public, Filter, Layout}) - not an entity {@code Fields} body (probe 57).
+     * The answer is that same shape with a top-level {@code id}. A 5xx is UNKNOWN like every write.
+     */
+    public AlmWriteResult createFavorite(AlmProjectRef project, String jsonBody) {
+        policy.checkMethod("POST", project);
+        return attempt("POST", collectionUrl(project, "favorites"), MediaType.APPLICATION_JSON, jsonBody)
+                .toResult(false);
+    }
+
+    /**
      * Deletes one row: {@code DELETE {collection}/{id}}.
      *
      * <p>⚠️ ALM does not cascade the way a caller tends to assume. An OTA folder delete leaves the
@@ -456,7 +467,10 @@ public final class AlmWriteClient {
                 return id.isBlank() ? Optional.empty() : Optional.of(id);
             }
         }
-        return Optional.empty();
+        // A favorite answers its own flat shape, {"id":1001,..} (probe 57), not an entity's Fields.
+        JsonNode flat = root.path(name);
+        String value = flat.isValueNode() ? flat.asString("") : "";
+        return value.isBlank() ? Optional.empty() : Optional.of(value);
     }
 
     /** Reads one top-level string out of a {@code QCRestException} body, tolerating any other shape. */

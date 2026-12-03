@@ -681,6 +681,23 @@ export interface AlmFavorite {
   unsentFilters?: string[]
 }
 
+/** What "Save as ALM favorite" sends: the grid's view as it stands. */
+export interface FavoriteDraft {
+  name: string
+  filters: Record<string, string>
+  sort: string
+  desc: boolean
+  columns: string[]
+}
+
+/**
+ * Saves the grid's view as a new PUBLIC ALM favorite (P6, probe 57). Requirements and defects only - the BFF refuses
+ * a grid whose ALM module number is unverified. An `unknown` outcome may have saved it: never resend blind.
+ */
+export function saveFavorite(project: string, collection: string, draft: FavoriteDraft): Promise<WriteResult> {
+  return apiWrite(`/api/records/${encodeURIComponent(collection)}/favorites` + projectQuery(project), 'POST', draft)
+}
+
 export function fetchFavorites(project: string, collection: string): Promise<AlmFavorite[]> {
   const params = new URLSearchParams({ project })
   return apiGet<AlmFavorite[]>(`/api/favorites/${encodeURIComponent(collection)}?${params.toString()}`)

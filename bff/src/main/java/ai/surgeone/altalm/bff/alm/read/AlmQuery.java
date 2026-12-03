@@ -392,6 +392,18 @@ public final class AlmQuery {
         return CARET_QUOTED_FIELDS.contains(field) ? "^" + value + "^" : "\"" + value + "\"";
     }
 
+    /**
+     * One value as a filter LITERAL in ALM's grammar - quoted exactly as {@link #filter} quotes it, but not
+     * percent-encoded - for a place that stores a filter instead of sending one: an ALM favorite (probe 57), whose
+     * stock-client reader parses the value as an expression, so {@code Not Completed} must be stored quoted.
+     *
+     * @throws UnsupportedOperationException if {@code value} contains one of {@link #UNESCAPABLE_FILTER_CHARS}
+     */
+    public static String literal(String field, String value) {
+        checkEscapable(value);
+        return quoteIfNeeded(field, value);
+    }
+
     private static boolean wrappedIn(String value, char quote) {
         return value.length() >= 2 && value.charAt(0) == quote && value.charAt(value.length() - 1) == quote;
     }

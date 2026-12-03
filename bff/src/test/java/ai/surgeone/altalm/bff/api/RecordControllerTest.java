@@ -91,6 +91,28 @@ class RecordControllerTest {
     @MockitoBean
     private VersionControlService versionControl;
 
+    @MockitoBean
+    private FavoritesService favorites;
+
+    @Test
+    @DisplayName("P6 probe 57: saving a favorite reaches the service with the grid's view, 201 when committed")
+    void saveFavoriteRoute() throws Exception {
+        org.mockito.Mockito.when(favorites.save(org.mockito.ArgumentMatchers.any(),
+                        org.mockito.ArgumentMatchers.eq("defects"),
+                        org.mockito.ArgumentMatchers.eq(new FavoritesService.SaveRequest("Open", java.util.Map.of(
+                                "status", "Open"), "id", true, java.util.List.of("id")))))
+                .thenReturn(new WriteDto.WriteResponse("COMMITTED", "1001", false, false, "", "saved",
+                        java.util.List.of()));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .post("/api/records/defects/favorites")
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Open\",\"filters\":{\"status\":\"Open\"},\"sort\":\"id\","
+                                + "\"desc\":true,\"columns\":[\"id\"]}"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isCreated())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.id")
+                        .value("1001"));
+    }
+
     @Test
     @DisplayName("P6 #177: a version-control POST reaches the service with its operation and comment")
     void versionControlRoute() throws Exception {

@@ -50,6 +50,34 @@ class FavoritesServiceTest {
     }
 
     @Test
+    @DisplayName("probe 57: a saved favorite is the JSON mirror of the read shape, values stored as literals")
+    void saveBody() {
+        var request = new FavoritesService.SaveRequest("Mine", new java.util.LinkedHashMap<>(Map.of(
+                "status", "Not Completed")), "id", true, List.of("id", "name"));
+        String body = FavoritesService.body("requirement", "3", "8", "Mine", request);
+        assertThat(body).isEqualTo("{\"module-id\":3,\"parent-id\":8,\"name\":\"Mine\",\"is-public\":true,"
+                + "\"Filter\":{\"Where\":{\"Field\":[{\"Name\":\"status\",\"Value\":\"\\\"Not Completed\\\"\"}]},"
+                + "\"Sort\":{\"Field\":[{\"Name\":\"id\",\"Direction\":\"Descending\",\"Order\":1}]},"
+                + "\"Grouping\":{\"Field\":[]},\"KeepHierarchical\":false,\"KeepDescendants\":false,"
+                + "\"Entity\":\"requirement\"},\"Layout\":{\"ViewLogicalName\":\"GRID\",\"columns\":["
+                + "{\"Name\":\"id\",\"Width\":120,\"Entity\":\"requirement\"},"
+                + "{\"Name\":\"name\",\"Width\":120,\"Entity\":\"requirement\"}]}}");
+        // And what it saves reads back as something the grid can send again.
+        assertThat(FavoritesService.sendable("\"Not Completed\"")).isTrue();
+    }
+
+    @Test
+    @DisplayName("a related-record filter cannot be saved as a favorite, and no sort means an empty Sort")
+    void saveRefusals() {
+        var cross = new FavoritesService.SaveRequest("x", Map.of("req.name", "a"), "", false, List.of());
+        org.assertj.core.api.Assertions.assertThatIllegalArgumentException()
+                .isThrownBy(() -> FavoritesService.body("defect", "0", "2", "x", cross));
+        var plain = new FavoritesService.SaveRequest("x", Map.of(), null, false, null);
+        assertThat(FavoritesService.body("defect", "0", "2", "x", plain))
+                .contains("\"Sort\":{\"Field\":[]}").contains("\"columns\":[]");
+    }
+
+    @Test
     @DisplayName("a private favorite is never offered, and an empty answer is an empty list")
     void privateAndEmpty() {
         assertThat(FavoritesService.parse(JSON, "defect")).extracting(FavoritesService.Favorite::name).doesNotContain("mine");

@@ -3085,3 +3085,31 @@ when it needs quoting at all (`CARET_QUOTED_FIELDS`). Every other field keeps do
 each value as one literal and quoted it whole, and ALM answered **400** (nested quotes). The BFF now sends only a
 bare token or one fully wrapped literal (`"..."` / `^...^`) and reports any other value as `unsentFilters`, which
 the grid lists as skipped. Expressions are not translated: the grid has no multi-value filter to map them onto.
+
+## Probe 57 - favorites are writable over REST, as the JSON mirror of their read shape (P6 #117/#160, 2026-12-03)
+
+User-approved (2026-12-02, "yes to all": write ALM favorites). Writes SANDBOX ONLY, one `ALTALM-*` favorite, kept and
+attributed by a before/after snapshot (favorites answer their own `{"Favorites":[..]}` envelope, which
+`probe_state.snapshot` cannot see, so they got a direct id snapshot). Structure read read-only on PROJECT-1 (no values).
+`scripts/probe/probe-favorites-write.py read|write`.
+
+- **Metadata** (`favorite`): required `name`, `parent-id`, `is-public`, `module-id` - the last two `editable:false`
+  yet the create refuses without them (400 `required-field-missing`): metadata lies about writes again. `filter`,
+  `layout`, `workspace-data` are Memos; the JSON read parses them into `Filter`/`Layout` objects, XML shows elements.
+- **Folders** come in Private/Public root pairs per `module-id`; desktop modules **0 = defects, 3 = requirements**
+  (read off PROJECT-1's favorites' module-id against `Filter.Entity`); 1, 2, 6, 12 and the 1000+ web-client
+  modules are UNVERIFIED as to which module they are. The sandbox's module-3 desktop Public folder is id 8.
+- **Sort directions are `Ascending`/`Descending`**; `DESC` -> **500** NPE (`SortInfo$SortDirection ... null`),
+  nothing committed. Views (`Layout.ViewLogicalName`) seen: `GRID`, `TREE`, `MATRIX`.
+- **H1** `POST favorites`, `Content-Type: application/json`, body = the read shape
+  (`module-id`, `parent-id`, `name`, `is-public`, `Filter{Where,Sort,Grouping,KeepHierarchical,KeepDescendants,Entity}`,
+  `Layout{ViewLogicalName,columns[{Name,Width,Entity}]}`) -> **201**, response in the same shape. The XML
+  `<Favorite>` variant with `<is-public>Y</is-public>` -> **500** "Cannot set a favorite's parent to a folder with
+  different module or public state" (committed nothing).
+- **H2** it reads back through `GET favorites` (the grid picker's read) exactly as sent.
+- **H3** `PUT favorites/{id}` with only `<name>` -> **200**, renamed in place, `Filter` and `Layout` kept.
+- Not probed: DELETE, a JSON PUT, private favorites, folders other than the module root.
+- **Built (same PR):** "Save as ALM favorite" on the requirements and defects grids. Live through the BFF on the
+  sandbox: `POST /api/records/requirements/favorites` -> **201 COMMITTED** (id 1002); it read back through the picker
+  with filters, sort and columns intact, `Not Completed` stored quoted (`"Not Completed"`) and sendable again (200).
+  A tests grid is refused 400 (module number unverified).

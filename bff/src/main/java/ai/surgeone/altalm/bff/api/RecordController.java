@@ -73,12 +73,13 @@ public class RecordController {
     private final RunService runs;
     private final InstanceService instances;
     private final VersionControlService versionControl;
+    private final FavoritesService favorites;
     private final AlmCredentials credentials;
 
     public RecordController(RecordService records, LinkService links, AttachmentService attachments,
                             ParameterService parameters, RbtService rbt, RunService runs,
                             InstanceService instances, VersionControlService versionControl,
-                            AlmCredentials credentials) {
+                            FavoritesService favorites, AlmCredentials credentials) {
         this.records = records;
         this.links = links;
         this.attachments = attachments;
@@ -87,6 +88,7 @@ public class RecordController {
         this.runs = runs;
         this.instances = instances;
         this.versionControl = versionControl;
+        this.favorites = favorites;
         this.credentials = credentials;
     }
 
@@ -254,6 +256,17 @@ public class RecordController {
         WriteDto.WriteResponse response = versionControl.apply(resolve(project), collection, id, operation,
                 body == null ? null : body.get("comment"));
         return respond(response, HttpStatus.OK);
+    }
+
+    /**
+     * Saves the grid's view as a new public ALM favorite (P6, #117/#160, probe 57): {@link FavoritesService#save}.
+     * Body: {@code {"name", "filters", "sort", "desc", "columns"}}. 201 on a committed write.
+     */
+    @PostMapping("/{collection}/favorites")
+    public ResponseEntity<WriteDto.WriteResponse> saveFavorite(@PathVariable String collection,
+                                                               @RequestParam(required = false) String project,
+                                                               @RequestBody FavoritesService.SaveRequest body) {
+        return respond(favorites.save(resolve(project), collection, body), HttpStatus.CREATED);
     }
 
     /**
