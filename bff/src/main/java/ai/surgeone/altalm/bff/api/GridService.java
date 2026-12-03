@@ -162,6 +162,12 @@ public class GridService {
      * the literal text "null" as a group heading is the obvious way to get that wrong.
      */
     public List<Map<String, Object>> groups(AlmProjectRef project, String collection, String field) {
+        return groups(project, collection, field, null);
+    }
+
+    /** As {@link #groups(AlmProjectRef, String, String)}, counting only the rows {@code filter} selects (probe 62). */
+    public List<Map<String, Object>> groups(AlmProjectRef project, String collection, String field,
+                                            ai.surgeone.altalm.bff.alm.read.AlmQuery filter) {
         // Up to three comma-separated fields, nested (#157, probe 47) — what ALM's own Group tab offers.
         List<String> levels = java.util.Arrays.stream(field == null ? new String[0] : field.split(",", -1))
                 .map(String::trim)
@@ -186,7 +192,7 @@ public class GridService {
             }
         }
 
-        return toBuckets(entities.groups(project, collection, levels));
+        return toBuckets(entities.groups(project, collection, levels, filter));
     }
 
     /** ALM's own Group tab nests three deep; probe 47 verified exactly three against ground truth. */

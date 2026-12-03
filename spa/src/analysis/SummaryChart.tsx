@@ -17,7 +17,14 @@ export function SummaryChart({ graph }: { graph: AnalysisGraph }) {
   const grouped = graph.groupBy !== null && series.length > 1
 
   if (rows.length === 0) {
-    return <p className="analysis-muted">No {graph.collection} to count.</p>
+    return (
+      <p className="analysis-muted" role="status">
+        No {graph.collection} to count
+        {graph.filters.length > 0 &&
+          ` where ${graph.filters.map((f) => `${f.label} is ${f.condition}`).join(' and ')}`}
+        .
+      </p>
+    )
   }
 
   return (
@@ -30,6 +37,17 @@ export function SummaryChart({ graph }: { graph: AnalysisGraph }) {
           </>
         )}{' '}
         <span className="analysis-muted">· {total} in all</span>
+        {graph.filters.length > 0 && (
+          <span className="summary-chart-filter">
+            Only where{' '}
+            {graph.filters.map((f, i) => (
+              <span key={f.field}>
+                {i > 0 && ' and '}
+                {f.label} is <code>{f.condition}</code>
+              </span>
+            ))}
+          </span>
+        )}
         <button type="button" className="btn summary-chart-toggle" onClick={() => setTable((t) => !t)}>
           {table ? 'Show chart' : 'Show table'}
         </button>

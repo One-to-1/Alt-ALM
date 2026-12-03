@@ -37,6 +37,7 @@ const GRAPH = {
   collection: 'defects',
   x: { name: 'status', label: 'Status' },
   groupBy: null,
+  filters: [],
   buckets: [
     { value: 'Open', label: 'Open', size: 3, expression: '', drill: 'Open', children: [] },
     { value: 'Closed', label: 'Closed', size: 1, expression: '', drill: 'Closed', children: [] },

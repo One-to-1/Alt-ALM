@@ -1793,6 +1793,8 @@ export interface AnalysisGraph {
   collection: string
   x: { name: string; label: string }
   groupBy: { name: string; label: string } | null
+  /** The graph's own filter, applied by the server (probe 62) - shown with the chart, never hidden. */
+  filters: { field: string; label: string; condition: string }[]
   buckets: GroupBucket[]
 }
 

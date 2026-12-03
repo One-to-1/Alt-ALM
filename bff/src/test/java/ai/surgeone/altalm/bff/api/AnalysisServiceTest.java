@@ -47,7 +47,11 @@ class AnalysisServiceTest {
     void axes() {
         AnalysisService.GraphDefinition g = AnalysisService.graphOf(SUMMARY);
         assertThat(g).isEqualTo(new AnalysisService.GraphDefinition("RQ_REQ_STATUS", "RQ_REQ_PRIORITY", null, false));
+        // Unreadable filter text counts as filtered; a sort-only filter does not (probe 62).
         assertThat(AnalysisService.graphOf(SUMMARY.replace("<![CDATA[]]>", "<![CDATA[x]]>")).filtered()).isTrue();
+        assertThat(AnalysisService.graphOf(SUMMARY.replace("<![CDATA[]]>",
+                "<![CDATA[[Filter]{  TableName:REQ,  ColumnName:RQ_REQ_DATE,  SortOrder:1,  NO_CASE:  }]]>")).filtered())
+                .isFalse();
     }
 
     @Test

@@ -151,13 +151,23 @@ public final class AlmEntityClient {
      * and the commas are left literal, because the comma is structure here, not data.
      */
     public List<AlmGroup> groups(AlmProjectRef project, String collection, List<String> fields) {
+        return groups(project, collection, fields, null);
+    }
+
+    /**
+     * Nested group-by counting only the rows {@code filter} selects. Probe 62: {@code groups/{f}?query=...} honours
+     * the query - {@code status["Not Covered"]} answered one group of 128, the collection's own TotalResults.
+     * Only the filter clauses of {@code filter} matter; ALM's groups endpoint takes no paging.
+     */
+    public List<AlmGroup> groups(AlmProjectRef project, String collection, List<String> fields, AlmQuery filter) {
         policy.checkMethod("GET", project);
 
         String url = project.restBase(credentials.baseUrl())
                 + "/" + URLEncoder.encode(collection, StandardCharsets.UTF_8)
                 + "/groups/" + fields.stream()
                         .map(f -> URLEncoder.encode(f, StandardCharsets.UTF_8))
-                        .collect(java.util.stream.Collectors.joining(","));
+                        .collect(java.util.stream.Collectors.joining(","))
+                + (filter == null ? "" : filter.toQueryString());
 
         return retry.call(() -> AlmGroupParser.parseGroups(getBody(url)));
     }
