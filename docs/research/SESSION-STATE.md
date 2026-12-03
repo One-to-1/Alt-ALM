@@ -328,6 +328,9 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   reads ALM's filter blocks (sort-only blocks filter nothing); each condition -> own field -> `filterRaw`; shown with
   the chart; ALM refusing it refuses the graph. Sandbox Summary graphs 7/10. ⚠️ Dashboard page CONTENT is not on any
   REST path tried (page-items 404) - Dashboard View can list pages only, so it stays BUILDABLE.
+  ✅ **Related-record axes (PR #54, probe 63)**: `groups/test.owner` works (alias.field; a bad one is a clean 400);
+  graph columns resolve one hop through the cross-filter aliases (one entity via two aliases -> the alias named after it).
+  Sandbox Summary graphs 9/10. Project reports: `reports/{id}` 500 / 406 for every alt - not renderable over REST.
   Open: Runs (S2: a
   `Not Completed` PUT per instance via RunService, then a verdict on the run) not started. 1386 BFF + 272 SPA.
   ✅ **#61 RESOLVED (2026-12-02, PR #13)**: the test-set -> cycle field is `assign-rcyc` ("Target Cycle"), a writable

@@ -288,6 +288,15 @@ class GridServiceTest {
     }
 
     @Test
+    @DisplayName("probe 63: a related level must come through an alias this collection offers - else refused before ALM")
+    void relatedLevelNeedsAnOfferedAlias() {
+        assertThatThrownBy(() -> service.groups(READONLY, "requirements", "nope.owner"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("'nope' is not a related record");
+        verify(entities, never()).groups(any(), any(), org.mockito.ArgumentMatchers.<List<String>>any(), any());
+    }
+
+    @Test
     @DisplayName("probe 50: a field metadata marks non-Groupable is refused before ALM is asked (ALM would 500)")
     void ungroupableFieldIsRefused() {
         when(metadata.fields(any(), eq("requirement"))).thenReturn(List.of(field("status", AlmFieldType.LOOKUP_LIST),

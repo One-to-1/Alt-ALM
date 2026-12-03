@@ -181,7 +181,8 @@ public class GridService {
         }
         List<FieldDescriptor> fields = metadata.fields(project, entityOf(collection));
         for (String level : levels) {
-            FieldDescriptor f = fields.stream().filter(d -> d.name().equals(level)).findFirst()
+            FieldDescriptor f = level.contains(".") ? relatedGroupField(project, collection, level)
+                    : fields.stream().filter(d -> d.name().equals(level)).findFirst()
                     .orElseThrow(() -> new IllegalArgumentException(
                             "unknown group-by field '" + level + "' for " + collection + " in this project"));
             // Probe 50: ALM answers a group-by on a field its metadata marks non-Groupable with HTTP 500 (8 of 8
@@ -193,6 +194,25 @@ public class GridService {
         }
 
         return toBuckets(entities.groups(project, collection, levels, filter));
+    }
+
+    /**
+     * A related record's field as a group-by level, {@code <alias>.<field>} - probe 63: {@code test-instances/groups/
+     * test.owner} is 200, a made-up alias or field a clean 400. The alias must be one {@link #crossFilters} offers
+     * (unique, one far entity, a module the BFF reads), and the field one of that entity's own.
+     */
+    private FieldDescriptor relatedGroupField(AlmProjectRef project, String collection, String level) {
+        int dot = level.indexOf('.');
+        String alias = level.substring(0, dot);
+        String name = level.substring(dot + 1);
+        GridDto.CrossFilter related = crossFilters(project, collection).stream()
+                .filter(c -> c.alias().equals(alias)).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("'" + alias + "' is not a related record " + collection
+                        + " can be grouped through in this project"));
+        return metadata.fields(project, related.targetEntity()).stream().filter(d -> d.name().equals(name))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("unknown group-by field '" + name + "' on "
+                        + related.targetEntity() + " in this project"));
     }
 
     /** ALM's own Group tab nests three deep; probe 47 verified exactly three against ground truth. */

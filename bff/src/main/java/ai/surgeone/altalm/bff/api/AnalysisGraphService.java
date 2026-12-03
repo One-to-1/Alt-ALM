@@ -72,11 +72,12 @@ public class AnalysisGraphService {
                     + " cannot be drawn here: Alt-ALM does not read that module.");
         }
         List<FieldDescriptor> fields = metadata.fields(project, entity);
-        Axis x = axis(fields, def.xAxisField());
-        Axis groupBy = def.groupByField() == null ? null : axis(fields, def.groupByField());
+        Resolver resolve = new Resolver(project, collection, fields);
+        Axis x = resolve.axis(def.xAxisField(), "counts by");
+        Axis groupBy = def.groupByField() == null ? null : resolve.axis(def.groupByField(), "counts by");
         String levels = groupBy == null || groupBy.name().equals(x.name()) ? x.name() : x.name() + "," + groupBy.name();
         List<AppliedFilter> applied = new java.util.ArrayList<>();
-        AlmQuery query = filterOf(fields, def.filter(), applied);
+        AlmQuery query = filterOf(resolve, def.filter(), applied);
         try {
             return new Graph(collection, x, groupBy, List.copyOf(applied),
                     grids.groups(project, collection, levels, query));
@@ -104,7 +105,7 @@ public class AnalysisGraphService {
      * The graph's own filter as a REST query, or null when it filters nothing. Every condition must be on one of
      * this record type's own fields and stay inside its brackets; anything else is refused, not dropped.
      */
-    private static AlmQuery filterOf(List<FieldDescriptor> fields, String frec, List<AppliedFilter> applied) {
+    private static AlmQuery filterOf(Resolver resolve, String frec, List<AppliedFilter> applied) {
         List<FrecFilter.Condition> conditions;
         try {
             conditions = FrecFilter.conditions(frec);
@@ -118,12 +119,7 @@ public class AnalysisGraphService {
         AlmQuery query = AlmQuery.none();
         java.util.Set<String> seen = new java.util.HashSet<>();
         for (FrecFilter.Condition c : conditions) {
-            Axis field = fields.stream()
-                    .filter(f -> f.physicalName() != null && f.physicalName().equalsIgnoreCase(c.column()))
-                    .findFirst()
-                    .map(f -> new Axis(f.name(), f.label() == null || f.label().isBlank() ? f.name() : f.label()))
-                    .orElseThrow(() -> new Unsupported("This graph filters on a column (" + c.column()
-                            + ") that is not one of this record type's own fields, which Alt-ALM does not do yet."));
+            Axis field = resolve.axis(c.column(), "filters on");
             if (c.logicalFilter().chars().anyMatch(ch -> STRUCTURE.indexOf(ch) >= 0)) {
                 throw new Unsupported("This graph's filter on " + field.label() + " uses characters Alt-ALM will not "
                         + "pass to ALM's query.");
@@ -138,15 +134,72 @@ public class AnalysisGraphService {
         return query;
     }
 
-    /** ALM stores the axis by PHYSICAL column name; the group-by API takes the logical one. */
-    private static Axis axis(List<FieldDescriptor> fields, String physical) {
+    /**
+     * ALM stores a column by PHYSICAL name; the group-by and query take the logical one. A column that is not the
+     * record's own is looked for one hop away, through the related-record aliases the grid's cross filter offers
+     * (probe 63: {@code test-instances/groups/test.owner} counts by the TEST's owner - {@code TS_RESPONSIBLE}). Found
+     * through more than one alias, it is refused: which record ALM meant is not ours to guess.
+     */
+    private final class Resolver {
+        private final AlmProjectRef project;
+        private final String collection;
+        private final List<FieldDescriptor> own;
+        private List<GridDto.CrossFilter> related;
+
+        Resolver(AlmProjectRef project, String collection, List<FieldDescriptor> own) {
+            this.project = project;
+            this.collection = collection;
+            this.own = own;
+        }
+
+        Axis axis(String physical, String verb) {
+            java.util.Optional<FieldDescriptor> mine = byPhysical(own, physical);
+            if (mine.isPresent()) {
+                return new Axis(mine.get().name(), labelOf(mine.get()));
+            }
+            if (related == null) {
+                related = grids.crossFilters(project, collection);
+            }
+            // alias -> (target entity, axis). Two aliases of ONE relation reach the same record (test-instance has both
+            // `test` and `realized-by-test`, live): then the alias named after the entity is the canonical one.
+            Map<String, String> targetOf = new java.util.LinkedHashMap<>();
+            Map<String, Axis> found = new java.util.LinkedHashMap<>();
+            for (GridDto.CrossFilter r : related) {
+                List<FieldDescriptor> far;
+                try {
+                    far = metadata.fields(project, r.targetEntity());
+                } catch (RuntimeException unreadable) {
+                    continue;
+                }
+                byPhysical(far, physical).ifPresent(f -> {
+                    targetOf.put(r.alias(), r.targetEntity());
+                    found.put(r.alias(), new Axis(r.alias() + "." + f.name(), labelOf(f) + " ("
+                            + r.targetEntity().replace('-', ' ') + ")"));
+                });
+            }
+            if (found.size() == 1) {
+                return found.values().iterator().next();
+            }
+            java.util.Set<String> entities = new java.util.HashSet<>(targetOf.values());
+            if (entities.size() == 1 && found.containsKey(entities.iterator().next())) {
+                return found.get(entities.iterator().next());
+            }
+            throw new Unsupported(found.isEmpty()
+                    ? "This graph " + verb + " a column (" + physical + ") that is neither this record type's own "
+                            + "field nor one of a related record's."
+                    : "This graph " + verb + " a column (" + physical + ") that more than one related record has, "
+                            + "and which one ALM means is not recorded.");
+        }
+    }
+
+    private static java.util.Optional<FieldDescriptor> byPhysical(List<FieldDescriptor> fields, String physical) {
         return fields.stream()
                 .filter(f -> f.physicalName() != null && f.physicalName().equalsIgnoreCase(physical))
-                .findFirst()
-                .map(f -> new Axis(f.name(), f.label() == null || f.label().isBlank() ? f.name() : f.label()))
-                .orElseThrow(() -> new Unsupported("This graph counts by a column (" + physical
-                        + ") that is not one of this record type's own fields - ALM graphs can count by a related "
-                        + "record's field, which Alt-ALM does not do yet."));
+                .findFirst();
+    }
+
+    private static String labelOf(FieldDescriptor f) {
+        return f.label() == null || f.label().isBlank() ? f.name() : f.label();
     }
 
     /** "a progress graph", "an age graph" - for a sentence, not a heading. */

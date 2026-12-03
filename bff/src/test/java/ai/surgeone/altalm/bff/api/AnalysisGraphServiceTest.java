@@ -95,7 +95,7 @@ class AnalysisGraphServiceTest {
 
         item("SummaryGraph", "defect", new AnalysisService.GraphDefinition("BG_USER_99", null, null, false));
         when(metadata.fields(P, "defect")).thenReturn(List.of(field("status", "BG_STATUS", "Status")));
-        assertThatThrownBy(() -> service.draw(P, "7")).hasMessageContaining("BG_USER_99").hasMessageContaining("related");
+        assertThatThrownBy(() -> service.draw(P, "7")).hasMessageContaining("BG_USER_99").hasMessageContaining("neither");
         verify(grids, never()).groups(any(), anyString(), anyString(), any());
 
         item("SummaryGraph", "defect", new AnalysisService.GraphDefinition("BG_STATUS", null, null, false));
@@ -134,6 +134,39 @@ class AnalysisGraphServiceTest {
                 .thenThrow(new IllegalArgumentException("ALM rejected the read (HTTP 400): bad query"));
         assertThatThrownBy(() -> service.draw(P, "7")).isInstanceOf(AnalysisGraphService.Unsupported.class)
                 .hasMessageContaining("would not apply this graph's filter");
+    }
+
+    @Test
+    @DisplayName("probe 63: a related record's column counts through its alias - test-instance by the test's owner")
+    void relatedAxis() {
+        item("SummaryGraph", "test-instance", new AnalysisService.GraphDefinition("TS_RESPONSIBLE", "TC_STATUS", null,
+                false));
+        when(metadata.fields(P, "test-instance")).thenReturn(List.of(field("status", "TC_STATUS", "Status")));
+        when(metadata.fields(P, "test")).thenReturn(List.of(field("owner", "TS_RESPONSIBLE", "Designer")));
+        // Live shape: two aliases of the one relation to the test.
+        when(grids.crossFilters(P, "test-instances")).thenReturn(List.of(
+                new GridDto.CrossFilter("realized-by-test", "Test Instance to Test", "test", List.of()),
+                new GridDto.CrossFilter("test", "Test Instance to Test", "test", List.of())));
+        when(grids.groups(P, "test-instances", "test.owner,status", null)).thenReturn(List.of());
+
+        AnalysisGraphService.Graph g = service.draw(P, "7");
+
+        assertThat(g.x()).isEqualTo(new AnalysisGraphService.Axis("test.owner", "Designer (test)"));
+        assertThat(g.groupBy().name()).isEqualTo("status");
+    }
+
+    @Test
+    @DisplayName("a column two DIFFERENT related records have is refused, not guessed")
+    void ambiguousRelated() {
+        item("SummaryGraph", "run", new AnalysisService.GraphDefinition("XX_OWNER", null, null, false));
+        when(metadata.fields(P, "run")).thenReturn(List.of());
+        when(metadata.fields(P, "test")).thenReturn(List.of(field("owner", "XX_OWNER", "Designer")));
+        when(metadata.fields(P, "test-set")).thenReturn(List.of(field("owner", "XX_OWNER", "Owner")));
+        when(grids.crossFilters(P, "runs")).thenReturn(List.of(
+                new GridDto.CrossFilter("test", "Test", "test", List.of()),
+                new GridDto.CrossFilter("test-set", "Test set", "test-set", List.of())));
+        assertThatThrownBy(() -> service.draw(P, "7")).isInstanceOf(AnalysisGraphService.Unsupported.class)
+                .hasMessageContaining("more than one related record");
     }
 
     @Test
