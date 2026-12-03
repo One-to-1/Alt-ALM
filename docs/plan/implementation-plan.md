@@ -35,7 +35,7 @@ sections below keep their scope detail, corrected in place where it was wrong.
 | P0 Foundations | ✅ Complete (2026-08-13) | — |
 | P1 Read-only Alt-ALM | ✅ Feature-complete (2026-08-18) | — (it also absorbed rich-text *display* from P5) |
 | P2 Write core | 🟡 Mostly done | `rbt-*` risk writes + Analyze (#17–19); ✅ Multi-level group #157 (2026-12-01, probe 47). ✅ Cross filter #155, BFF + SPA "Related" picker (2026-12-01, probes 45/46). ✅ Editing a test parameter in place (2026-12-01). ✅ Field filters + saved view + copy/paste settings #154/#156/#158 (2026-12-01). ✅ Bulk update #106 as a per-row loop (2026-12-01). Already absorbed from P5: attachment upload, memo images |
-| **D Deployment track** | 🟡 D1 done (2026-11-26) | D2–D4, when the office server is set up |
+| **D Deployment track** | ✅ Complete (2026-12-03) | D1 2026-11-26; D2/D3 the office server (2026-12-02, `docs/deploy.md`: one origin, boot-time tasks as SYSTEM, Secrets ACL'd); D4 runbook in `docs/deploy.md` (2026-12-03) |
 | **P4a Generator over the existing write path** | 🆕 Next | See P4 below — split off from P3 |
 | P3 Test Lab + planning | Not started | Unchanged scope |
 | P4b Generator: Test Lab branch | After P3 | Test sets, instances, Fast_Run runs |
