@@ -276,6 +276,13 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   Writing favorites not built. Live: 9 requirement + 3 defect favorites through the BFF. 1420 BFF + 300 SPA.
   ✅ **Skipped favorite fields are named (PR #30)**: applying a favorite keeps only fields this grid has and
   filters it can send; a status note now counts the rest and names them in its tooltip. Office server redeployed.
+  ✅ **Folder favorites load (PR #32, probe 56)**: ALM stores a folder filter as `^<root>\<path>^`; AlmQuery
+  double-quoted it and ALM answered 500. `^...^` now passes through as quoted, and `father-name` is caret-quoted
+  (double quotes are 500 there even without whitespace). `father-name` is a SUBTREE filter by backslash path.
+  ✅ **Expression filters are skipped, not mangled (PR #33)**: a favorite value like `A Or "B C"` went out as one
+  quoted literal -> ALM 400. The BFF sends only a bare token or one wrapped literal and returns the rest as
+  `unsentFilters`, which the skipped note lists. Office server: all 9 requirement favorites -> HTTP 200.
+  ⚠️ Open: carets on ordinary fields UNVERIFIED (no multi-word sandbox names); expression filters not translated.
   Open: OTA sidecar - .NET recommended, awaiting go-ahead. Runs (S2: a
   `Not Completed` PUT per instance via RunService, then a verdict on the run) not started. 1386 BFF + 272 SPA.
   ✅ **#61 RESOLVED (2026-12-02, PR #13)**: the test-set -> cycle field is `assign-rcyc` ("Target Cycle"), a writable
