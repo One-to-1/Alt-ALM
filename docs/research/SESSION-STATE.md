@@ -331,6 +331,12 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   ✅ **Related-record axes (PR #54, probe 63)**: `groups/test.owner` works (alias.field; a bad one is a clean 400);
   graph columns resolve one hop through the cross-filter aliases (one entity via two aliases -> the alias named after it).
   Sandbox Summary graphs 9/10. Project reports: `reports/{id}` 500 / 406 for every alt - not renderable over REST.
+  ✅ **D4 runbook (PR #53)** in `docs/deploy.md`; deployment track D1-D4 complete.
+  ✅ **Test Resources, read-only (PR #55, probe 64)**: resources + resource-folders read; a create needs `location-type`
+  (Local) and a real `owner` beyond metadata's required set, so `AlmCollections.READ_ONLY_MODULES` = {resources}
+  (grid/tree writable:false, no New). Sandbox resource 1001 kept.
+  Open next: Business Models (bpm-folders; components OTA-only), Dashboard View (page content not on REST - OTA?),
+  Progress/Trend/Age graphs (need history), a resource create form. 1506 BFF + 319 SPA tests.
   Open: Runs (S2: a
   `Not Completed` PUT per instance via RunService, then a verdict on the run) not started. 1386 BFF + 272 SPA.
   ✅ **#61 RESOLVED (2026-12-02, PR #13)**: the test-set -> cycle field is `assign-rcyc` ("Target Cycle"), a writable
