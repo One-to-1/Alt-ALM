@@ -42,13 +42,13 @@ public class RbtPolicyStore {
     public Lookup forProject(AlmProjectRef project) {
         if (dir.isEmpty()) {
             return new Missing("No risk-analysis policy directory is configured (alt-alm.rbt.policy-dir). "
-                    + "ALM keeps the policy where only its desktop API can read it; export it with "
-                    + "scripts/probe/rbt-policy-export.ps1.");
+                    + "ALM keeps the policy where only its desktop API can read it; read it with the OTA sidecar "
+                    + "(ota-sidecar/, writing into that directory).");
         }
         Path file = Path.of(dir).resolve(fileName(project));
         if (!Files.isRegularFile(file)) {
             return new Missing("This project's risk-analysis policy has not been exported yet. "
-                    + "Run scripts/probe/rbt-policy-export.ps1 for it.");
+                    + "Use Read policy from ALM (needs the OTA sidecar), or run the sidecar's export for it.");
         }
         try {
             return new Found(RbtPolicy.parse(Files.readString(file, StandardCharsets.UTF_8)));

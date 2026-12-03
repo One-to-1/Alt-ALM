@@ -18,8 +18,10 @@ Refused with 403: a `Host` other than `localhost`/`127.0.0.1` (DNS rebinding), a
 **masked** (URL, host, key, secret, domain, project) - the version-mismatch message names the ALM host.
 
 Prerequisites on the machine: an OTA client **matching the server version**, registered per-user from a 32-bit
-process (`scripts/probe/ota-register-user.ps1`). ⚠️ As of 2026-12-03 the registered client is 19.00 and the sandbox
-server is 20.00, so the export answers 502 with that mismatch; `TDConnect/TDConnect_26.1CE_SAAS.exe` is the
-candidate client and is not installed (needs the user's OK).
+process (`scripts/probe/ota-register-user.ps1`). `TDConnect/TDConnect_26.1CE_SAAS.exe` (file version
+20.0.0.174) matches the sandbox; installing it updated `OTAClient.dll` in place, in the existing `ALM-Client` folder.
+
+The BFF calls it when `alt-alm.ota.sidecar-url` is set (e.g. `http://127.0.0.1:8091`); its `--policy-dir` must be the
+BFF's `alt-alm.rbt.policy-dir`. The Risk panel's "Read policy from ALM" button goes through `POST /api/rbt/policy/refresh`.
 
 The output format is `alt-alm.rbt-policy/1`, identical to `scripts/probe/rbt-policy-export.ps1`, which this replaces.

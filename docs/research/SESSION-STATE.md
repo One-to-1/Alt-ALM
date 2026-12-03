@@ -300,7 +300,13 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   `GET /health` + `POST /rbt-policy` (replaces rbt-policy-export.ps1, same `alt-alm.rbt-policy/1` file). Refuses a foreign
   Host, any Origin, a 64-bit process; OTA runs on an STA thread; COM errors masked. Live: health 200 (32-bit, registered),
   export -> 502 with the masked 19.00-client vs 20.00-server mismatch - blocked until TDConnect 26.1 is installed (user's OK).
-  Not yet: BFF capability flag / client, the other OTA surfaces (BPT, similar defects, ...). CI builds it on ubuntu.
+  Not yet: the other OTA surfaces (BPT, similar defects, ...). CI builds it on ubuntu.
+  ✅ **TDConnect 26.1 installed (user OK, 2026-12-03)**: it updated OTAClient.dll IN PLACE (folder still 19.00.2.0_952,
+  file 20.00.0.174). The sidecar export now answers 200 and matches the hand-transcribed sandbox policy on all five tables.
+  ✅ **Read policy from ALM (PR #44)**: `POST /api/rbt/policy/refresh` -> `OtaSidecarClient` (`alt-alm.ota.sidecar-url`,
+  absent = 503) -> sidecar writes into `alt-alm.rbt.policy-dir` (must be the same dir). `ApiIsReadOnlyTest` has ONE named
+  exemption (`RbtController.refreshPolicy`, user-approved) plus a test that every exemption names a real POST. SPA: Risk panel
+  button when no policy is loaded; 503 says there is no sidecar. Live: local BFF -> sidecar -> ALM = 200, file written.
   Open: Runs (S2: a
   `Not Completed` PUT per instance via RunService, then a verdict on the run) not started. 1386 BFF + 272 SPA.
   ✅ **#61 RESOLVED (2026-12-02, PR #13)**: the test-set -> cycle field is `assign-rcyc` ("Target Cycle"), a writable
