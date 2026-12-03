@@ -15,7 +15,7 @@ import { InfoTip } from '../shell/InfoTip.tsx'
  *
  * <h2>Run is shown only when three things hold</h2>
  * <ol>
- *   <li>the server says this project is <strong>executable</strong> — its own allowlist and execute
+ *   <li>the server says this project is <strong>executable</strong> — enrolment plus its execute
  *       switch, from {@code /api/generator/config}. ⚠️ Never {@code Project.writable}: enrolment
  *       makes every project writable, and the generator's gates are separate and stricter;</li>
  *   <li>a preview exists <strong>for the form as it is now</strong> — any edit discards it, because

@@ -83,11 +83,12 @@ class GeneratorWriterTest {
     class Gate {
 
         @Test
-        @DisplayName("⚠️ a project removed from the allowlist since the permit was minted: nothing is called")
-        void removedFromAllowlist() {
-            GeneratorProperties none = GeneratorFixtures.executingProperties(Path.of("unused"));
-            none.setAllowedProjects(List.of());
-            GeneratorWriter later = new GeneratorWriter(GeneratorFixtures.gate(none, SANDBOX), records, links);
+        @DisplayName("⚠️ a project un-enrolled since the permit was minted: nothing is called")
+        void unenrolledSincePermit() {
+            GeneratorProperties props = GeneratorFixtures.executingProperties(Path.of("unused"));
+            // A gate whose policy no longer enrols the permit's project.
+            GeneratorWriter later = new GeneratorWriter(
+                    GeneratorFixtures.gate(props, new AlmProjectRef("ELSE", "WHERE")), records, links);
 
             RowOutcome created = later.create(permit, GenEntity.REQUIREMENT, body(), identity());
             RowOutcome linked = later.link(permit, coverage(), GenEntity.REQUIREMENT, "1",
@@ -95,7 +96,7 @@ class GeneratorWriterTest {
             GeneratorWriter.Lookup found = later.find(permit, GenEntity.REQUIREMENT, identity());
 
             assertThat(created.kind()).isEqualTo(RowOutcome.Kind.NOT_SENT);
-            assertThat(created.detail()).startsWith("NOT_ALLOWLISTED");
+            assertThat(created.detail()).startsWith("NOT_ENROLLED");
             assertThat(linked.kind()).isEqualTo(RowOutcome.Kind.NOT_SENT);
             assertThat(found.state()).isEqualTo(GeneratorWriter.Lookup.State.FAILED);
             verifyNoInteractions(records, links);

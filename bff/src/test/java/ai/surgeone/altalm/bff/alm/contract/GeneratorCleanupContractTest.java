@@ -100,7 +100,6 @@ class GeneratorCleanupContractTest {
         var tabs = new TabService(new GridService(entities, catalog, policy), entities, catalog, policy);
 
         GeneratorProperties props = new GeneratorProperties();
-        props.setAllowedProjects(List.of(GeneratorProperties.SANDBOX));
         props.setExecuteEnabled(true); // THIS TEST ONLY
         props.setManifestDir(Path.of(System.getProperty("altalm.generator.manifestDir", "generator-runs")));
         gate = new GeneratorGate(props, policy);

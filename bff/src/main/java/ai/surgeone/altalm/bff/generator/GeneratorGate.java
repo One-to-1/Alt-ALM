@@ -15,13 +15,15 @@ import org.springframework.stereotype.Component;
 /**
  * The generator's safety model in one place (data-generator-spec §2), checked before any ALM call.
  *
- * <p>Four gates, in this order, each a hard refusal rather than a warning:
+ * <p>Three gates, in this order, each a hard refusal rather than a warning:
  * <ol>
- *   <li><strong>The generator allowlist</strong> ({@code alt-alm.generator.allowed-projects}) —
- *       empty by default, so a fresh deployment refuses everything.</li>
- *   <li><strong>Enrolment</strong> — the project must be one this BFF may write at all.</li>
+ *   <li><strong>Enrolment</strong> — the project must be one this BFF may write at all
+ *       ({@code alt-alm.alm.readable-projects}). ⚠️ The generator's own allowlist
+ *       ({@code alt-alm.generator.allowed-projects}) was REMOVED on 2026-12-03 (user): it was
+ *       {@code @enrolled} everywhere, a second list kept in step with the first. Enrolment is the
+ *       explicit allowlist now.</li>
  *   <li><strong>The non-sandbox switch</strong> — on by default since 2026-11-30 (a dev/qa/test
- *       instance; the user's decision), so the allowlist alone decides; off pins the generator to
+ *       instance; the user's decision), so enrolment alone decides; off pins the generator to
  *       the sandbox.</li>
  *   <li><strong>The execute switch</strong> — off by default, so planning and dry-run work but
  *       nothing is written. Checked only by {@link #permit}, never for a preview.</li>
@@ -44,7 +46,7 @@ public class GeneratorGate {
     public GeneratorGate(GeneratorProperties props, AlmAccessPolicy policy) {
         this.props = props;
         this.policy = policy;
-        this.allowed = Collections.unmodifiableSet(resolveAllowlist(props.getAllowedProjects(), policy));
+        this.allowed = Collections.unmodifiableSet(new LinkedHashSet<>(policy.readableProjects()));
         if (props.getPrefix() == null || !props.getPrefix().matches("^ALTALM-[A-Z0-9-]+$")) {
             // The provenance marker is what cleanup and every human search key on; one that does not
             // start ALTALM- would make generated records indistinguishable from real ones.
@@ -57,55 +59,13 @@ public class GeneratorGate {
     }
 
     /**
-     * Fails startup on an allowlist entry that is malformed or names a project this BFF has not
-     * enrolled — a generator target nobody can reach is a typo, and a silent one would read as
-     * "allowlisted" while every run is refused. Messages name the property and the position, never
-     * the value: entries identify other teams' projects.
-     */
-    private static Set<AlmProjectRef> resolveAllowlist(List<String> entries, AlmAccessPolicy policy) {
-        Set<AlmProjectRef> out = new LinkedHashSet<>();
-        for (int i = 0; i < entries.size(); i++) {
-            String raw = entries.get(i) == null ? "" : entries.get(i).trim();
-            if (raw.isEmpty()) {
-                continue;
-            }
-            if (raw.equals(GeneratorProperties.ENROLLED)) {
-                out.addAll(policy.readableProjects());
-                continue;
-            }
-            AlmProjectRef ref;
-            if (raw.equals(GeneratorProperties.SANDBOX)) {
-                ref = policy.sandbox();
-            } else {
-                try {
-                    ref = AlmProjectRef.parse(raw);
-                } catch (IllegalArgumentException e) {
-                    throw new IllegalStateException("alt-alm.generator.allowed-projects[" + i
-                            + "] must be 'DOMAIN/PROJECT', '" + GeneratorProperties.SANDBOX + "' or '"
-                            + GeneratorProperties.ENROLLED + "'");
-                }
-            }
-            if (!policy.readableProjects().contains(ref)) {
-                throw new IllegalStateException("alt-alm.generator.allowed-projects[" + i
-                        + "] names a project that is not enrolled in alt-alm.alm.readable-projects");
-            }
-            out.add(ref);
-        }
-        return out;
-    }
-
-    /**
      * Gates 1–3: may this project be planned against (previewed) at all?
      *
      * @return the project, for chaining
      * @throws GeneratorRefusedException naming the first gate that failed
      */
     public AlmProjectRef requirePlannable(AlmProjectRef project) {
-        if (project == null || !allowed.contains(project)) {
-            throw refused(Refusal.Code.NOT_ALLOWLISTED, project,
-                    "is not on alt-alm.generator.allowed-projects");
-        }
-        if (!policy.isWritable(project)) {
+        if (project == null || !policy.isWritable(project)) {
             throw refused(Refusal.Code.NOT_ENROLLED, project, "is not enrolled for writes");
         }
         if (!policy.isSandbox(project) && !props.isAllowNonSandbox()) {

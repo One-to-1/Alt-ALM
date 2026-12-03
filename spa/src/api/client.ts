@@ -1486,8 +1486,8 @@ export interface GeneratorRefusal {
 
 /**
  * Whether this project may be planned into and executed against — the generator's own gates. ⚠️ Not
- * `Project.writable`: enrolment grants writes to every project, and the generator's allowlist and
- * execute switch are separate, stricter answers.
+ * `Project.writable`: the generator's targets are the enrolled projects (its own allowlist was removed
+ * 2026-12-03), but its execute and non-sandbox switches are separate, stricter answers.
  */
 export interface GeneratorConfig {
   target: GeneratorTarget

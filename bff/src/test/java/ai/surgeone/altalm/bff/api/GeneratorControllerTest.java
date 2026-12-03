@@ -80,15 +80,15 @@ class GeneratorControllerTest {
     }
 
     @Test
-    @DisplayName("a preview for a project not on the allowlist is 403 access-denied, detail NOT_ALLOWLISTED")
-    void previewNotAllowlisted() throws Exception {
-        when(service.preview(any())).thenThrow(refusal(Refusal.Code.NOT_ALLOWLISTED));
+    @DisplayName("a preview for a project nobody enrolled is 403 access-denied, detail NOT_ENROLLED")
+    void previewNotEnrolled() throws Exception {
+        when(service.preview(any())).thenThrow(refusal(Refusal.Code.NOT_ENROLLED));
 
         postJson("/api/generator/preview", PLAN)
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error").value("access-denied"))
-                .andExpect(jsonPath("$.code").value("NOT_ALLOWLISTED"))
-                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.startsWith("NOT_ALLOWLISTED")));
+                .andExpect(jsonPath("$.code").value("NOT_ENROLLED"))
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.startsWith("NOT_ENROLLED")));
     }
 
     @Test

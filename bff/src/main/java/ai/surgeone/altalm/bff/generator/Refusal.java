@@ -12,7 +12,6 @@ package ai.surgeone.altalm.bff.generator;
 public record Refusal(Code code, String detail) {
 
     public enum Code {
-        NOT_ALLOWLISTED,
         NOT_ENROLLED,
         NON_SANDBOX,
         EXECUTE_DISABLED,

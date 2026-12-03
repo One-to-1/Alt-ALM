@@ -82,8 +82,8 @@ class GeneratorPreviewContractTest {
         sandbox = AlmProjectRef.sandboxOf(credentials);
         // A second, enrolled-looking project that is NOT allowlisted. It is never contacted: the
         // gate must refuse it before any request, which is what this test checks.
-        other = new AlmProjectRef(sandbox.domain(), sandbox.project() + "-NOT-ALLOWLISTED");
-        AlmAccessPolicy policy = new AlmAccessPolicy(sandbox, Set.of(other));
+        other = new AlmProjectRef(sandbox.domain(), sandbox.project() + "-NOT-ENROLLED");
+        AlmAccessPolicy policy = new AlmAccessPolicy(sandbox, Set.of());
 
         var entities = new AlmEntityClient(counted, credentials, pool, policy,
                 new AlmReadRetry(3, Duration.ofMillis(250)), Duration.ofSeconds(30));
@@ -92,7 +92,6 @@ class GeneratorPreviewContractTest {
         var tabs = new TabService(new GridService(entities, catalog, policy), entities, catalog, policy);
 
         GeneratorProperties props = new GeneratorProperties();
-        props.setAllowedProjects(List.of(GeneratorProperties.SANDBOX));
         gate = new GeneratorGate(props, policy);
         loader = new ProjectContextLoader(catalog, entities, new LinkShapes(tabs), gate);
     }
@@ -135,14 +134,14 @@ class GeneratorPreviewContractTest {
     }
 
     @Test
-    @DisplayName("a project that is not allowlisted is refused before a single request")
+    @DisplayName("a project that is not enrolled is refused before a single request")
     void refusedBeforeAnyRequest() {
         int before = reads.get() + nonReads.get();
 
         assertThatThrownBy(() -> loader.load(other))
                 .isInstanceOf(GeneratorRefusedException.class)
                 .satisfies(e -> assertThat(((GeneratorRefusedException) e).refusal().code())
-                        .isEqualTo(Refusal.Code.NOT_ALLOWLISTED));
+                        .isEqualTo(Refusal.Code.NOT_ENROLLED));
 
         assertThat(reads.get() + nonReads.get()).isEqualTo(before);
     }

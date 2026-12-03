@@ -76,7 +76,7 @@ public class ProjectContextLoader {
     }
 
     /**
-     * @throws GeneratorRefusedException NOT_ALLOWLISTED / NOT_ENROLLED / NON_SANDBOX before any
+     * @throws GeneratorRefusedException NOT_ENROLLED / NON_SANDBOX before any
      *                                   read; ROOT_UNRESOLVED or METADATA_UNAVAILABLE after one
      */
     public ProjectContext load(AlmProjectRef project) {
