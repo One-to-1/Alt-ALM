@@ -45,7 +45,8 @@ class ModuleServiceTest {
     @Test
     @DisplayName("S8: the PANELS exemption covers only panels, and no panel key is an ALM collection")
     void panelsAreTheOnlyExemption() {
-        assertThat(ModuleService.PANELS).containsExactlyInAnyOrder("generator", "analysis-view", "dashboard-view");
+        assertThat(ModuleService.PANELS).containsExactlyInAnyOrder("generator", "analysis-view", "dashboard-view",
+                "business-models");
         assertThat(items()).filteredOn(i -> i.reach() == ModuleDto.Reach.READABLE && i.collection().isEmpty())
                 .extracting(ModuleDto.Item::key).containsExactlyInAnyOrderElementsOf(ModuleService.PANELS);
         for (String key : ModuleService.PANELS) {
@@ -68,9 +69,10 @@ class ModuleServiceTest {
     @Test
     @DisplayName("⚠️ 'not built yet' and 'no API reaches this' stay different answers")
     void unbuiltAndUnreachableAreDistinct() {
-        // Business Models is a screen nobody has written; its folder read path is verified and waiting.
-        // (Releases was the example here until P3 gave it a screen, 2026-12-02.)
-        assertThat(item("business-models").reach()).isEqualTo(ModuleDto.Reach.BUILDABLE);
+        // My Homepage is a screen nobody has written. (Releases was the example here until P3 gave it a
+        // screen, 2026-12-02; Business Models until probe 67 found its models over OTA, 2026-12-03.)
+        assertThat(item("homepage").reach()).isEqualTo(ModuleDto.Reach.BUILDABLE);
+        assertThat(item("business-models").reach()).isEqualTo(ModuleDto.Reach.READABLE);
         assertThat(item("releases").reach()).isEqualTo(ModuleDto.Reach.READABLE);
 
         // Libraries is a third case: every documented REST path 404s, but OTA has LibraryFactory and

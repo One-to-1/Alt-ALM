@@ -38,7 +38,8 @@ public class ModuleService {
      * interpolates a collection into {@code /api/grid/{c}}, and {@code AlmCollections.ENTITY_OF} is a
      * security allowlist, so "generator" stays out of both.
      */
-    public static final java.util.Set<String> PANELS = java.util.Set.of("generator", "analysis-view", "dashboard-view");
+    public static final java.util.Set<String> PANELS = java.util.Set.of("generator", "analysis-view", "dashboard-view",
+            "business-models");
 
     /** The rail, in ALM's own order and grouping. */
     public ModuleDto.Rail rail() {
@@ -67,11 +68,10 @@ public class ModuleService {
                 new ModuleDto.Group("Requirements", List.of(
                         item("requirements", "Requirements", "requirements",
                                 ModuleDto.Reach.READABLE, ""),
-                        item("business-models", "Business Models", "bpm-folders",
-                                ModuleDto.Reach.BUILDABLE,
-                                "The folder read path exists, but the components inside are "
-                                        + "REST-403 and OTA-only (probe 8), so this would be half a "
-                                        + "module"))),
+                        // A panel: folders over REST, models over the OTA sidecar (probe 67) - REST has
+                        // no model resource at all. The old reason here conflated them with BPT components.
+                        new ModuleDto.Item("business-models", "Business Models", "", ModuleDto.Reach.READABLE,
+                                ""))),
 
                 new ModuleDto.Group("Testing", List.of(
                         // Probe 64: resources + resource-folders read cleanly. Read-only in Alt-ALM (AlmCollections).

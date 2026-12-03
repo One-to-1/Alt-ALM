@@ -89,6 +89,20 @@ public class OtaSidecarClient {
                 .timeout(Duration.ofMinutes(3)).GET().build());
     }
 
+    /** ALM's Business Models (probe 67), read-only: {@code {models:[{BPMM_ID, BPMM_NAME, ...}]}}. */
+    public Outcome bpmModels(AlmProjectRef project) {
+        String query = "domain=" + enc(project.domain()) + "&project=" + enc(project.project());
+        return send(HttpRequest.newBuilder(URI.create(base + "/bpm-models?" + query))
+                .timeout(Duration.ofMinutes(2)).GET().build());
+    }
+
+    /** One Business Model with its elements and paths (probe 67), read-only. */
+    public Outcome bpmModel(AlmProjectRef project, String id) {
+        String query = "domain=" + enc(project.domain()) + "&project=" + enc(project.project()) + "&id=" + enc(id);
+        return send(HttpRequest.newBuilder(URI.create(base + "/bpm-model?" + query))
+                .timeout(Duration.ofMinutes(2)).GET().build());
+    }
+
     private static String enc(String s) {
         return URLEncoder.encode(s, StandardCharsets.UTF_8);
     }
