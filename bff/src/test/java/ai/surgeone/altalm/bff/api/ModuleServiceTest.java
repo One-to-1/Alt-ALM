@@ -85,6 +85,15 @@ class ModuleServiceTest {
     }
 
     @Test
+    @DisplayName("probe 64: Test Resources opens the resources module, and Alt-ALM does not write it")
+    void testResourcesReadOnly() {
+        assertThat(item("test-resources").reach()).isEqualTo(ModuleDto.Reach.READABLE);
+        assertThat(item("test-resources").collection()).isEqualTo("resources");
+        assertThat(AlmCollections.isReadOnlyModule("resources")).isTrue();
+        assertThat(AlmCollections.isReadOnlyModule("defects")).isFalse();
+    }
+
+    @Test
     @DisplayName("an entry with nothing to open names no collection")
     void nonNavigableEntriesNameNoCollection() {
         assertThat(item("libraries").collection()).isEmpty();

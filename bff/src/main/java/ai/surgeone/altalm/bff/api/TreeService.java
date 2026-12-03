@@ -214,7 +214,8 @@ public class TreeService {
                 })
                 .toList();
 
-        return new TreeDto.Rows(collection, policy.isWritable(project), columns, parents, nodes, exact);
+        return new TreeDto.Rows(collection, policy.isWritable(project) && !AlmCollections.isReadOnlyModule(collection),
+                columns, parents, nodes, exact);
     }
 
     /**

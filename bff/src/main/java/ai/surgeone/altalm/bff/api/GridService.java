@@ -120,7 +120,8 @@ public class GridService {
         // (Q45) is unresolved. The DTO field is named mayHaveMore for exactly that reason.
         boolean mayHaveMore = rows.size() >= pageSize && pageSize > 0;
 
-        return new GridDto.Grid(collection, policy.isWritable(project), columns, rows,
+        return new GridDto.Grid(collection, policy.isWritable(project) && !AlmCollections.isReadOnlyModule(collection),
+                columns, rows,
                 new GridDto.Page(rows.size(), page.totalResults(), mayHaveMore));
     }
 

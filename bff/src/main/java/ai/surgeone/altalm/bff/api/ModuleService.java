@@ -74,10 +74,8 @@ public class ModuleService {
                                         + "module"))),
 
                 new ModuleDto.Group("Testing", List.of(
-                        item("test-resources", "Test Resources", "resource-folders",
-                                ModuleDto.Reach.BUILDABLE,
-                                "Untried: the collection is on the allowlist, but nothing has "
-                                        + "probed it and nothing renders it"),
+                        // Probe 64: resources + resource-folders read cleanly. Read-only in Alt-ALM (AlmCollections).
+                        item("test-resources", "Test Resources", "resources", ModuleDto.Reach.READABLE, ""),
                         item("tests", "Test Plan", "tests", ModuleDto.Reach.READABLE, ""),
                         item("test-sets", "Test Lab", "test-sets", ModuleDto.Reach.READABLE, ""),
                         item("runs", "Test Runs", "runs", ModuleDto.Reach.READABLE, ""))),
