@@ -44,17 +44,21 @@ public class OtaSidecarClient {
     }
 
     /**
-     * Has the sidecar read the project's RBQM policy over OTA and write it into its policy dir - which must be the
-     * BFF's {@code alt-alm.rbt.policy-dir}; {@code RbtPolicyStore} reads the file on every call, so no reload.
-     * Read-only in ALM.
+     * ALM's Find Similar Defects (probe 59), read-only: {@code {ratio, ids}} in ALM's order. Exactly one of {@code id}
+     * (similar to that defect, itself excluded) and {@code text} (free text over summaries and descriptions).
      */
-    public Outcome refreshRbtPolicy(AlmProjectRef project) {
-        String query = "domain=" + URLEncoder.encode(project.domain(), StandardCharsets.UTF_8)
-                + "&project=" + URLEncoder.encode(project.project(), StandardCharsets.UTF_8);
-        HttpRequest request = HttpRequest.newBuilder(URI.create(base + "/rbt-policy?" + query))
-                .timeout(Duration.ofMinutes(2))
-                .POST(HttpRequest.BodyPublishers.noBody())
-                .build();
+    public Outcome similarDefects(AlmProjectRef project, String id, String text, int ratio) {
+        String query = "domain=" + enc(project.domain()) + "&project=" + enc(project.project()) + "&ratio=" + ratio
+                + (id != null ? "&id=" + enc(id) : "&text=" + enc(text));
+        return send(HttpRequest.newBuilder(URI.create(base + "/similar-defects?" + query))
+                .timeout(Duration.ofMinutes(2)).GET().build());
+    }
+
+    private static String enc(String s) {
+        return URLEncoder.encode(s, StandardCharsets.UTF_8);
+    }
+
+    private Outcome send(HttpRequest request) {
         try {
             HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
             return new Outcome(response.statusCode(), response.body());
@@ -64,5 +68,18 @@ public class OtaSidecarClient {
             Thread.currentThread().interrupt();
             return new Outcome(0, "");
         }
+    }
+
+    /**
+     * Has the sidecar read the project's RBQM policy over OTA and write it into its policy dir - which must be the
+     * BFF's {@code alt-alm.rbt.policy-dir}; {@code RbtPolicyStore} reads the file on every call, so no reload.
+     * Read-only in ALM.
+     */
+    public Outcome refreshRbtPolicy(AlmProjectRef project) {
+        String query = "domain=" + enc(project.domain()) + "&project=" + enc(project.project());
+        return send(HttpRequest.newBuilder(URI.create(base + "/rbt-policy?" + query))
+                .timeout(Duration.ofMinutes(2))
+                .POST(HttpRequest.BodyPublishers.noBody())
+                .build());
     }
 }

@@ -3132,3 +3132,27 @@ FINISHED with 4 rows - 2 defects, 2 `MEMO_IMAGE` uploads. Each defect then held 
 `<img src>` was the absolute REST URL of the name ALM STORED (`ALTALM-GEN-<run>-DEF-nnn-chart.png`); no slot was left,
 and the image route served it as a real PNG (426 / 380 bytes). A REPLAY cleanup preview lists only the 2 defects and
 refuses nothing: the pictures go with them (above). The run's records were kept.
+
+## Probe 59 - Find Similar Defects over OTA (#108, 2026-12-03)
+
+SANDBOX ONLY, READ-ONLY, `scripts/probe/probe-ota-similar.ps1` (32-bit, OTA client 20.00.0.174). Part 1 read the
+signatures from the client's own type library rather than from memory:
+
+- `IBug.FindSimilarBugs(SimilarityRatio)` - "Searches the defect summaries for similarities to this defect."
+- `IBugFactory.FindSimilarBugs(Pattern, SimilarityRatio)` - "Searches defect summaries and descriptions for matches
+  to Pattern." (`IBug2`/`IBugFactory2` carry the same.)
+
+Part 2 on the sandbox's 14 defects (ids and counts only):
+
+- Both return a list of `IBug` and **no score**. `Bug.FindSimilarBugs` **leaves the defect itself out**; the factory
+  form over that defect's summary includes it.
+- Higher ratio = stricter. Defect 4 at 10 / 50 / 90: **13 / 2 / 1** matches, and each stricter list was the **head of
+  the looser one** (`[5,24,3,...]` -> `[5,24]` -> `[5]`) - consistent with ALM ordering by similarity, so the order is
+  kept and shown as ALM's. That it IS a ranking is UNVERIFIED (one sandbox, near-identical generated summaries).
+- A defect id that does not exist fails inside OTA (`BugFactory.Item`) - the sidecar answers 502 with the masked message.
+- Valid ratio range is UNVERIFIED beyond 10..90; Alt-ALM accepts 1..100 and offers 10/30/50/70/90.
+
+**Built (2026-12-03):** sidecar `GET /similar-defects?ratio&(id|text)` -> `{ratio, ids}`; BFF
+`GET /api/similar-defects/{id}` and `GET /api/similar-defects?text=` name the first 50 with one REST read
+(`id[a OR b ...]`), keep ALM's order, keep an id REST did not return; SPA tab "Similar Defects" on defects. Live: local
+BFF -> sidecar -> ALM gave 13/2/1 for defect 4; in Firefox the tab listed 5 and 24 at 50% and each opens its defect.

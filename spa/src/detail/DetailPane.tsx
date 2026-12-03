@@ -27,6 +27,7 @@ import { VersionsPanel } from './VersionsPanel.tsx'
 import { VersionControlBar } from './VersionControlBar.tsx'
 import { vcCheckedIn } from './versionControl.ts'
 import { RiskPanel } from './RiskPanel.tsx'
+import { SimilarDefectsPanel } from './SimilarDefectsPanel.tsx'
 import { RunPanel } from './RunPanel.tsx'
 import { TestSetPanel } from './TestSetPanel.tsx'
 import { ReleasePanel } from './ReleasePanel.tsx'
@@ -38,6 +39,7 @@ import {
   Beaker,
   Bug,
   Clock,
+  Search,
   Stack,
   Coverage,
   Info,
@@ -136,6 +138,9 @@ const PLAN_TAB = 'plan'
 
 /** P6 #174: a record's versions - only where the record is version-controlled (it carries a `vc-status`). */
 const VERSIONS_TAB = 'versions'
+
+/** P6 #108: ALM's Find Similar Defects, over the OTA sidecar - defects only. */
+const SIMILAR_TAB = 'similar'
 
 /**
  * Related-entity tab ids are namespaced.
@@ -485,6 +490,7 @@ export function DetailPane({
     (tab === EXEC_TAB && collection === 'test-sets') ||
     (tab === PLAN_TAB && collection === 'releases') ||
     (tab === VERSIONS_TAB && versioned) ||
+    (tab === SIMILAR_TAB && collection === 'defects') ||
     (parts?.memos.some((c) => c.name === tab) ?? false) ||
     related.some((t) => tabKeyOf(t) === tab)
   useEffect(() => {
@@ -562,6 +568,7 @@ export function DetailPane({
     ...(collection === 'test-sets' ? [{ id: EXEC_TAB, label: 'Execution Grid', icon: <Play /> }] : []),
     ...(collection === 'releases' ? [{ id: PLAN_TAB, label: 'Release Plan', icon: <Clock /> }] : []),
     ...(versioned ? [{ id: VERSIONS_TAB, label: 'Versions', icon: <Stack /> }] : []),
+    ...(collection === 'defects' ? [{ id: SIMILAR_TAB, label: 'Similar Defects', icon: <Search /> }] : []),
     ...related.map((rel) => ({
       id: tabKeyOf(rel),
       label: rel.label,
@@ -779,6 +786,11 @@ export function DetailPane({
             onNavigate={onNavigate}
             onChanged={() => setReloadToken((n) => n + 1)}
           />
+        )}
+
+        {tab === SIMILAR_TAB && entityId && collection === 'defects' && (
+          // Remount per record so one defect's matches never show under another.
+          <SimilarDefectsPanel key={entityId} project={project} defectId={entityId} onNavigate={onNavigate} />
         )}
 
         {tab === VERSIONS_TAB && entityId && versioned && (

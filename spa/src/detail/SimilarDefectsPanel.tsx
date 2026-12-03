@@ -1,0 +1,119 @@
+import { useState } from 'react'
+import type { LinkTarget, SimilarDefects } from '../api/client.ts'
+import { ApiError, fetchSimilarDefects } from '../api/client.ts'
+import { InfoTip } from '../shell/InfoTip.tsx'
+import { StatusBadge } from './StatusBadge.tsx'
+import './RunPanel.css'
+
+/** The ratios offered. ALM's own default is UNVERIFIED; 50 kept the sandbox's list short and on topic (probe 59). */
+const RATIOS = [10, 30, 50, 70, 90]
+
+interface Props {
+  project: string
+  defectId: string
+  onNavigate: (target: LinkTarget) => void
+}
+
+/**
+ * ALM's Find Similar Defects (#108) - OTA only, through the server's sidecar. On request, not on open: each search
+ * is an OTA connection on the server, and most visits to a defect do not need one.
+ */
+export function SimilarDefectsPanel({ project, defectId, onNavigate }: Props) {
+  const [ratio, setRatio] = useState(50)
+  const [busy, setBusy] = useState(false)
+  const [result, setResult] = useState<SimilarDefects | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  async function find() {
+    setBusy(true)
+    setError(null)
+    try {
+      setResult(await fetchSimilarDefects(project, defectId, ratio))
+    } catch (err) {
+      setResult(null)
+      if (err instanceof ApiError && err.status === 503) {
+        setError('This server has no OTA sidecar, so ALM cannot be asked for similar defects here.')
+      } else {
+        const detail = err instanceof ApiError && err.detail ? `: ${err.detail}` : '.'
+        setError(`ALM’s desktop API could not search${detail}`)
+      }
+    }
+    setBusy(false)
+  }
+
+  return (
+    <div className="run-panel">
+      <div className="run-head">
+        <label>
+          Similarity{' '}
+          <select value={ratio} onChange={(e) => setRatio(Number(e.target.value))} disabled={busy}>
+            {RATIOS.map((r) => (
+              <option key={r} value={r}>
+                {r}%
+              </option>
+            ))}
+          </select>
+        </label>{' '}
+        <button type="button" className="btn" onClick={() => void find()} disabled={busy}>
+          {busy ? 'Searching…' : 'Find similar defects'}
+        </button>{' '}
+        <InfoTip label="similar defects">
+          ALM compares this defect’s summary with every other defect’s and lists those at least this similar. A
+          higher percentage means fewer, closer matches. ALM gives no score, so the list is in ALM’s own order, which
+          on the test project put the closest first. Nothing in ALM is changed.
+        </InfoTip>
+      </div>
+
+      {error && (
+        <p className="run-muted" role="alert">
+          {error}
+        </p>
+      )}
+
+      {result && result.items.length === 0 && (
+        <p className="run-muted" role="status">
+          No defect is at least {result.ratio}% similar to this one.
+        </p>
+      )}
+
+      {result && result.items.length > 0 && (
+        <>
+          <p className="run-muted" role="status">
+            {result.total} {result.total === 1 ? 'defect is' : 'defects are'} at least {result.ratio}% similar
+            {result.total > result.items.length ? ` — showing the first ${result.items.length}` : ''}.
+          </p>
+          <table className="run-table">
+            <thead>
+              <tr>
+                <th scope="col">ID</th>
+                <th scope="col">Summary</th>
+                <th scope="col">Status</th>
+                <th scope="col">Severity</th>
+              </tr>
+            </thead>
+            <tbody>
+              {result.items.map((d) => (
+                <tr key={d.id}>
+                  <td className="run-muted">{d.id}</td>
+                  <td>
+                    <button
+                      type="button"
+                      className="run-link"
+                      onClick={() =>
+                        onNavigate({ entity: 'defect', collection: 'defects', id: d.id, name: d.name ?? '' })
+                      }
+                    >
+                      {d.name ?? `Defect ${d.id}`}
+                    </button>
+                  </td>
+                  <td>{d.status ? <StatusBadge status={d.status} /> : '—'}</td>
+                  <td className="run-muted">{d.severity ?? '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+    </div>
+  )
+}
