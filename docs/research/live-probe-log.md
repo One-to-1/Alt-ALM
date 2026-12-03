@@ -3205,3 +3205,25 @@ defect Assigned To/Status - totals 182 / 182 / 23 / 14, matching the record coun
 13 not Summary (Progress/Trend/Age), 3 component (module not read), 2 test-instance graphs counting by `TS_RESPONSIBLE` -
 a column of the related TEST, not of the instance (ALM graphs can count by a related record's field), 2 with a
 non-empty filter (run, test-instance). Refusing beats approximating: unfiltered counts would look right and differ.
+
+## Probe 62 - a graph's "Frec" filter, and group-by counts under a query (#124, 2026-12-03)
+
+SANDBOX ONLY, READ-ONLY (scratch reads through the API key; counts and field names only).
+
+- **Frec format** (an analysis item's `<Filter FilterFormat="Frec">` CDATA): `[Filter]` then one block per column -
+  `{  TableName:TESTCYCL,  ColumnName:TC_STATUS,  LogicalFilter:Blocked,  VisualFilter:Blocked,  NO_CASE:  }`.
+  A block **without `LogicalFilter` only sorts** - the sandbox's "filtered" run graph had two such blocks
+  (`ColumnName:\00000011\RN_EXECUTION_DATE`, `SortOrder:1`) and filters nothing. Column names may carry an ordering
+  prefix `\<digits>\`.
+- **`GET {collection}/groups/{field}?query=...` honours the query**: requirements `groups/status` gave N/A 53 /
+  No Run 1 / Not Covered 128; with `query={status["Not Covered"]}` one group of **128** - the collection's own
+  `TotalResults` for the same query. So a filtered graph is countable exactly, server-side.
+- Dashboard pages: `dashboard-pages/{id}` answers 200 with only a title/type/owner; `dashboard-pages/{id}/dashboard-page-items`
+  and `dashboard-page-items` are **404** - what a page shows is not on any REST path tried. UNVERIFIED where it lives.
+
+**Built (PR #52):** `FrecFilter` parses the blocks (anything unrecognised refused); each condition must be on the record
+type's own field (physical -> logical) and free of `[ ] { } ;`; the conditions go into the group-by's query
+(`AlmQuery.filterRaw`, value percent-encoded) and come back with the graph so the chart says "Only where Status is
+Blocked". ALM refusing the translated filter (4xx/5xx) refuses the graph - never an unfiltered redraw. Sandbox: 7 of 10
+Summary graphs drawn (was 5): the run graph (sort-only) and the test-instance `Blocked` graph (0 - checked: 0 of 15
+instances are Blocked). Still refused: 2 counting by the related test's `TS_RESPONSIBLE`, 1 component.

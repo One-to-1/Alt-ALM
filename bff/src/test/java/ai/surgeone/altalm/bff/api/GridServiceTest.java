@@ -249,7 +249,7 @@ class GridServiceTest {
         var typed = new ai.surgeone.altalm.bff.alm.read.AlmGroup("type-id", "3", "Functional", "3", 38, List.of(leafEmpty));
         var top = new ai.surgeone.altalm.bff.alm.read.AlmGroup("status", "Not Covered", null, "\"Not Covered\"", 121,
                 List.of(typed));
-        when(entities.groups(any(), eq("requirements"), eq(List.of("status", "type-id", "req-priority"))))
+        when(entities.groups(any(), eq("requirements"), eq(List.of("status", "type-id", "req-priority")), org.mockito.ArgumentMatchers.isNull()))
                 .thenReturn(List.of(top));
 
         var buckets = service.groups(READONLY, "requirements", "status,type-id,req-priority");
@@ -284,7 +284,7 @@ class GridServiceTest {
                 .hasMessageContaining("one to 3");
         assertThatThrownBy(() -> service.groups(READONLY, "requirements", "status,nope"))
                 .hasMessageContaining("unknown group-by field 'nope'");
-        verify(entities, never()).groups(any(), any(), org.mockito.ArgumentMatchers.<List<String>>any());
+        verify(entities, never()).groups(any(), any(), org.mockito.ArgumentMatchers.<List<String>>any(), any());
     }
 
     @Test
@@ -297,7 +297,7 @@ class GridServiceTest {
         assertThatThrownBy(() -> service.groups(READONLY, "requirements", "status,parent-id"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("not groupable");
-        verify(entities, never()).groups(any(), any(), org.mockito.ArgumentMatchers.<List<String>>any());
+        verify(entities, never()).groups(any(), any(), org.mockito.ArgumentMatchers.<List<String>>any(), any());
     }
 
     @Test

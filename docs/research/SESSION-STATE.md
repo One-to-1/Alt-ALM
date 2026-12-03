@@ -324,6 +324,10 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   and related-record-column graphs - sandbox 5 of 23 drawn. Chart: horizontal stacked bars, `--series-1..8` tokens
   (dataviz reference palette, validated on --surface both themes; light slots 3-5 < 3:1 so legend + totals + table view),
   >8 series fold into neutral "Other". Next: Progress/Trend/Age graphs (need history/dates), Dashboard View.
+  ✅ **Graph filters (PR #52, probe 62)**: `groups/{f}?query=` honours the query (128 = TotalResults). `FrecFilter`
+  reads ALM's filter blocks (sort-only blocks filter nothing); each condition -> own field -> `filterRaw`; shown with
+  the chart; ALM refusing it refuses the graph. Sandbox Summary graphs 7/10. ⚠️ Dashboard page CONTENT is not on any
+  REST path tried (page-items 404) - Dashboard View can list pages only, so it stays BUILDABLE.
   Open: Runs (S2: a
   `Not Completed` PUT per instance via RunService, then a verdict on the run) not started. 1386 BFF + 272 SPA.
   ✅ **#61 RESOLVED (2026-12-02, PR #13)**: the test-set -> cycle field is `assign-rcyc` ("Target Cycle"), a writable

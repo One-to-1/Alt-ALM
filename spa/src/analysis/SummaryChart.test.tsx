@@ -13,6 +13,7 @@ const SPLIT: AnalysisGraph = {
   collection: 'defects',
   x: { name: 'owner', label: 'Assigned To' },
   groupBy: { name: 'status', label: 'Status' },
+  filters: [],
   buckets: [
     b('ann', 3, [b('Open', 2), b('Closed', 1)]),
     b('bob', 2, [b('Closed', 1), b('New', 1)]),
@@ -53,6 +54,16 @@ describe('SummaryChart', () => {
       ['ann', '2', '1', '0', '3'],
       ['bob', '0', '1', '1', '2'],
     ])
+  })
+
+  it('says which filter the counts are under', () => {
+    render(<SummaryChart graph={{ ...SPLIT, filters: [{ field: 'status', label: 'Status', condition: 'Blocked' }] }} />)
+    expect(document.querySelector('.summary-chart-filter')?.textContent).toBe('Only where Status is Blocked')
+  })
+
+  it('an empty graph still says which filter emptied it', () => {
+    render(<SummaryChart graph={{ ...SPLIT, buckets: [], filters: [{ field: 'status', label: 'Status', condition: 'Blocked' }] }} />)
+    expect(screen.getByRole('status').textContent).toBe('No defects to count where Status is Blocked.')
   })
 
   it('one series needs no legend', () => {

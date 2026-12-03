@@ -48,7 +48,12 @@ public class AnalysisService {
      * A graph's axes, by ALM's PHYSICAL column names ({@code RQ_REQ_STATUS}) as the definition stores them.
      * {@code filtered} is true when the definition carries a filter, which Alt-ALM does not interpret.
      */
-    public record GraphDefinition(String xAxisField, String groupByField, String sumOfField, boolean filtered) {
+    public record GraphDefinition(String xAxisField, String groupByField, String sumOfField, boolean filtered,
+                                  String filter) {
+        /** Without the raw filter - the shape tests and older callers build. */
+        public GraphDefinition(String xAxisField, String groupByField, String sumOfField, boolean filtered) {
+            this(xAxisField, groupByField, sumOfField, filtered, null);
+        }
     }
 
     public record Detail(Item item, String description, GraphDefinition graph) {
@@ -116,13 +121,21 @@ public class AnalysisService {
             if (!"AnalysisDefinition".equals(root.getTagName())) {
                 return null;
             }
-            boolean filtered = false;
+            StringBuilder raw = new StringBuilder();
             var filters = root.getElementsByTagName("Filter");
             for (int i = 0; i < filters.getLength(); i++) {
-                filtered |= !filters.item(i).getTextContent().isBlank();
+                raw.append(filters.item(i).getTextContent());
+            }
+            String filter = raw.toString().isBlank() ? null : raw.toString().strip();
+            // "Filtered" means a condition, not merely a Filter element: a sort-only block filters nothing (probe 62).
+            boolean filtered;
+            try {
+                filtered = !FrecFilter.conditions(filter).isEmpty();
+            } catch (IllegalArgumentException unreadable) {
+                filtered = true;
             }
             return new GraphDefinition(attr(root, "XAxisField"), attr(root, "GroupByField"),
-                    attr(root, "SumOfField"), filtered);
+                    attr(root, "SumOfField"), filtered, filter);
         } catch (Exception e) {
             return null;
         }

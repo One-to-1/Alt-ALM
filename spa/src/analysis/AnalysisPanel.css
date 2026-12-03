@@ -236,3 +236,9 @@
   color: var(--text-muted);
   font-weight: 500;
 }
+
+.summary-chart-filter {
+  flex-basis: 100%;
+  color: var(--text);
+  font-size: var(--text-xs);
+}

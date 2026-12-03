@@ -48,7 +48,7 @@ class AnalysisGraphServiceTest {
         when(metadata.fields(P, "defect")).thenReturn(List.of(
                 field("owner", "BG_RESPONSIBLE", "Assigned To"), field("status", "BG_STATUS", "Status")));
         List<Map<String, Object>> buckets = List.of(Map.of("value", "qa", "size", 3));
-        when(grids.groups(P, "defects", "owner,status")).thenReturn(buckets);
+        when(grids.groups(P, "defects", "owner,status", null)).thenReturn(buckets);
 
         AnalysisGraphService.Graph g = service.draw(P, "7");
 
@@ -63,16 +63,25 @@ class AnalysisGraphServiceTest {
     void oneLevel() {
         item("SummaryGraph", "requirement", new AnalysisService.GraphDefinition("RQ_REQ_STATUS", null, null, false));
         when(metadata.fields(P, "requirement")).thenReturn(List.of(field("status", "RQ_REQ_STATUS", "Status")));
-        when(grids.groups(P, "requirements", "status")).thenReturn(List.of());
+        when(grids.groups(P, "requirements", "status", null)).thenReturn(List.of());
         assertThat(service.draw(P, "7").groupBy()).isNull();
     }
 
     @Test
     @DisplayName("refused, never approximated: filter, sum, other kinds, unread modules, unknown columns, not groupable")
     void refusals() {
-        item("SummaryGraph", "defect", new AnalysisService.GraphDefinition("BG_STATUS", null, null, true));
+        item("SummaryGraph", "defect", new AnalysisService.GraphDefinition("BG_STATUS", null, null, true,
+                "[Filter]{  TableName:BUG,  ColumnName:BG_OTHER_TABLE_COL,  LogicalFilter:x,  NO_CASE:  }"));
+        when(metadata.fields(P, "defect")).thenReturn(List.of(field("status", "BG_STATUS", "Status")));
         assertThatThrownBy(() -> service.draw(P, "7")).isInstanceOf(AnalysisGraphService.Unsupported.class)
-                .hasMessageContaining("filter");
+                .hasMessageContaining("filters on a column (BG_OTHER_TABLE_COL)");
+
+        item("SummaryGraph", "defect", new AnalysisService.GraphDefinition("BG_STATUS", null, null, true,
+                "[Filter]{  TableName:BUG,  ColumnName:BG_STATUS,  LogicalFilter:Open];x[1,  NO_CASE:  }"));
+        assertThatThrownBy(() -> service.draw(P, "7")).hasMessageContaining("characters");
+
+        item("SummaryGraph", "defect", new AnalysisService.GraphDefinition("BG_STATUS", null, null, true, "garbage"));
+        assertThatThrownBy(() -> service.draw(P, "7")).hasMessageContaining("form Alt-ALM does not read");
 
         item("SummaryGraph", "defect", new AnalysisService.GraphDefinition("BG_STATUS", null, "BG_ACTUAL_FIX_TIME", false));
         assertThatThrownBy(() -> service.draw(P, "7")).hasMessageContaining("counts only");
@@ -87,12 +96,44 @@ class AnalysisGraphServiceTest {
         item("SummaryGraph", "defect", new AnalysisService.GraphDefinition("BG_USER_99", null, null, false));
         when(metadata.fields(P, "defect")).thenReturn(List.of(field("status", "BG_STATUS", "Status")));
         assertThatThrownBy(() -> service.draw(P, "7")).hasMessageContaining("BG_USER_99").hasMessageContaining("related");
-        verify(grids, never()).groups(any(), anyString(), anyString());
+        verify(grids, never()).groups(any(), anyString(), anyString(), any());
 
         item("SummaryGraph", "defect", new AnalysisService.GraphDefinition("BG_STATUS", null, null, false));
-        when(grids.groups(P, "defects", "status")).thenThrow(new IllegalArgumentException("not groupable"));
+        when(grids.groups(P, "defects", "status", null)).thenThrow(new IllegalArgumentException("not groupable"));
         assertThatThrownBy(() -> service.draw(P, "7")).isInstanceOf(AnalysisGraphService.Unsupported.class)
                 .hasMessageContaining("not groupable");
+    }
+
+    @Test
+    @DisplayName("probe 62: the graph's own filter becomes the group-by's query, and is reported with the graph")
+    void filtered() {
+        item("SummaryGraph", "test-instance", new AnalysisService.GraphDefinition("TC_STATUS", null, null, true,
+                "[Filter]{  TableName:TESTCYCL,  ColumnName:TC_STATUS,  LogicalFilter:\"Not Completed\",  "
+                        + "VisualFilter:x,  NO_CASE:  }{  TableName:TESTCYCL,  ColumnName:\\00000011\\TC_EXEC_DATE,  "
+                        + "SortOrder:1,  NO_CASE:  }"));
+        when(metadata.fields(P, "test-instance")).thenReturn(List.of(field("status", "TC_STATUS", "Status")));
+        org.mockito.ArgumentCaptor<ai.surgeone.altalm.bff.alm.read.AlmQuery> q =
+                org.mockito.ArgumentCaptor.forClass(ai.surgeone.altalm.bff.alm.read.AlmQuery.class);
+        when(grids.groups(org.mockito.ArgumentMatchers.eq(P), org.mockito.ArgumentMatchers.eq("test-instances"),
+                org.mockito.ArgumentMatchers.eq("status"), q.capture())).thenReturn(List.of());
+
+        AnalysisGraphService.Graph g = service.draw(P, "7");
+
+        assertThat(q.getValue().toQueryString()).isEqualTo("?query={status[%22Not%20Completed%22]}");
+        assertThat(g.filters()).containsExactly(new AnalysisGraphService.AppliedFilter("status", "Status",
+                "\"Not Completed\""));
+    }
+
+    @Test
+    @DisplayName("a filter ALM refuses over REST refuses the graph - it is never redrawn unfiltered")
+    void refusedFilter() {
+        item("SummaryGraph", "defect", new AnalysisService.GraphDefinition("BG_STATUS", null, null, true,
+                "[Filter]{  TableName:BUG,  ColumnName:BG_STATUS,  LogicalFilter:Today-7,  NO_CASE:  }"));
+        when(metadata.fields(P, "defect")).thenReturn(List.of(field("status", "BG_STATUS", "Status")));
+        when(grids.groups(any(), anyString(), anyString(), any()))
+                .thenThrow(new IllegalArgumentException("ALM rejected the read (HTTP 400): bad query"));
+        assertThatThrownBy(() -> service.draw(P, "7")).isInstanceOf(AnalysisGraphService.Unsupported.class)
+                .hasMessageContaining("would not apply this graph's filter");
     }
 
     @Test
