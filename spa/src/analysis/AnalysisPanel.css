@@ -242,3 +242,47 @@
   color: var(--text);
   font-size: var(--text-xs);
 }
+
+/* Dashboard View (#125): a page is ALM's grid of analysis items. Placement comes from ALM's row/column/span as
+   custom properties, so the narrow layout below can drop it without fighting inline styles. */
+.dashboard-body {
+  grid-template-columns: minmax(180px, 260px) minmax(0, 1fr);
+}
+
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--grid-columns, 1), minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.dashboard-cell {
+  grid-column: var(--cell-column, auto);
+  grid-row: var(--cell-row, auto);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.dashboard-cell-title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+@media (max-width: 960px) {
+  .dashboard-body {
+    grid-template-columns: 1fr;
+  }
+
+  .dashboard-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .dashboard-cell {
+    grid-column: auto;
+    grid-row: auto;
+  }
+}

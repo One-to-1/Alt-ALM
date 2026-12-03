@@ -13,18 +13,21 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
 
-/** Analysis View (#124), over REST (probe 61). GET only. */
+/** Analysis View (#124, probe 61) and Dashboard View (#125, probe 65), over REST. GET only. */
 @RestController
 @RequestMapping("/api/analysis")
 public class AnalysisController {
 
     private final AnalysisService analysis;
     private final AnalysisGraphService graphs;
+    private final DashboardService dashboards;
     private final AlmCredentials credentials;
 
-    public AnalysisController(AnalysisService analysis, AnalysisGraphService graphs, AlmCredentials credentials) {
+    public AnalysisController(AnalysisService analysis, AnalysisGraphService graphs, DashboardService dashboards,
+            AlmCredentials credentials) {
         this.analysis = analysis;
         this.graphs = graphs;
+        this.dashboards = dashboards;
         this.credentials = credentials;
     }
 
@@ -49,6 +52,20 @@ public class AnalysisController {
         } catch (java.util.NoSuchElementException e) {
             return ResponseEntity.notFound().build();
         }
+    }
+
+    /** Dashboard View: its folders and pages. */
+    @GetMapping("/dashboards/tree")
+    public DashboardService.Tree dashboardTree(@RequestParam(required = false) String project) {
+        return dashboards.tree(resolve(project));
+    }
+
+    /** One dashboard page and its cells; each cell is drawn through {@code /items/{id}/graph}. */
+    @GetMapping("/dashboards/pages/{id}")
+    public ResponseEntity<DashboardService.PageDetail> dashboardPage(@PathVariable String id,
+            @RequestParam(required = false) String project) {
+        return dashboards.page(resolve(project), id).map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
     @ExceptionHandler(AnalysisGraphService.Unsupported.class)

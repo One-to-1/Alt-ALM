@@ -3268,3 +3268,28 @@ SANDBOX, `scripts/probe/probe-resources.py` - reads, then ONE create (kept; reso
   retry would send `""` for it, then fail on the owner. **Built (PR #55):** Test Resources is a READ-ONLY module
   (`AlmCollections.READ_ONLY_MODULES`: grid/tree `writable:false`, no New). The tree lists folders only, so with no
   subfolders the records are in the grid. Creating resources needs a dedicated form that supplies both fields.
+
+## Probe 65 - Dashboard View page content IS on REST; the entity list names every collection (#125, 2026-12-03)
+
+SANDBOX ONLY, READ-ONLY (`scripts/probe/probe-dashboard.py`; counts, ids, field names and sub-types only).
+
+- **`GET customization/entities`** answers `EntityResourceDescriptors`: **74** entity types, each with its table, its
+  collection URL, `IsFirstLevelResource` and per-verb `supportsGET/POST/PUT/DELETE`. This is the "per-instance
+  resource list" CLAUDE.md says to read before any "X is impossible" verdict - and it is one request.
+- ⚠️ **Probe 62 was wrong: page content is readable.** `dashboard-page-item` is a second-level entity (fields
+  `analysis-item-id`, `parent-id`, `position-row`, `position-column`, `width`, `height`). Its declared collection
+  `dashboard-page-items` 404s at the top level *and* under the page (what probe 62 tried); **`dashboard-pages/{id}/items`
+  answers 200** - the sandbox's one page ("Web" type, public) has **4 cells on a 2x2 grid**, every one naming an analysis
+  item: 1 AgeGraph, 2 SummaryGraph, 1 TrendGraph. `page-size` is honoured there.
+- Dashboard folders have the Analysis View's shape: 21 roots at `parent-id` -1, `hp.analysis.public`/`.private` the
+  user's, the rest ALM's module menus. The page sits under Public.
+- `analysis-items?query={id[a OR b]}` answers both ids - one read names every cell of a page.
+- **Business Models**: the entity list has `bpm-folder` (first level) and `bpm-link` (`first-endpoint-id`,
+  `second-endpoint-id`; second level, top-level 404) and **no model, element or path entity at all** - the models
+  themselves are not a REST resource in this version. Five guessed collection names 404. UNVERIFIED where `bpm-link`
+  hangs (no parent field); experiment: `bpm-folders/{id}/links` and friends, once a folder holds a model.
+
+**Built (PR #57):** Dashboard View is a panel (rail READABLE). `/api/analysis/dashboards/tree` (folders + pages) and
+`/api/analysis/dashboards/pages/{id}` (the page, its description, its cells in reading order, each named from one
+chunked `id[...]` lookup). The SPA lays the cells on ALM's grid and draws each with the Analysis View's `GraphView`:
+live in the sandbox, 2 of 4 drawn, the Age and Trend cells state why they are not.

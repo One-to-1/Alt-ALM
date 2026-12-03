@@ -45,7 +45,7 @@ class ModuleServiceTest {
     @Test
     @DisplayName("S8: the PANELS exemption covers only panels, and no panel key is an ALM collection")
     void panelsAreTheOnlyExemption() {
-        assertThat(ModuleService.PANELS).containsExactlyInAnyOrder("generator", "analysis-view");
+        assertThat(ModuleService.PANELS).containsExactlyInAnyOrder("generator", "analysis-view", "dashboard-view");
         assertThat(items()).filteredOn(i -> i.reach() == ModuleDto.Reach.READABLE && i.collection().isEmpty())
                 .extracting(ModuleDto.Item::key).containsExactlyInAnyOrderElementsOf(ModuleService.PANELS);
         for (String key : ModuleService.PANELS) {
@@ -78,10 +78,11 @@ class ModuleServiceTest {
         // ⚠️ The rail said NO_API until 2026-12-03 although the feasibility matrix already scored it OTA (#147).
         assertThat(item("libraries").reach()).isEqualTo(ModuleDto.Reach.NEEDS_SIDECAR);
 
-        // The Dashboard entries were "sidecar only" until probe 61 tried REST: Analysis View is a
-        // panel now, and Dashboard View reads over REST with no screen yet.
+        // The Dashboard entries were "sidecar only" until probe 61 tried REST: both are panels now -
+        // Dashboard View since probe 65 found a page's cells at dashboard-pages/{id}/items.
         assertThat(item("analysis-view").reach()).isEqualTo(ModuleDto.Reach.READABLE);
-        assertThat(item("dashboard-view").reach()).isEqualTo(ModuleDto.Reach.BUILDABLE);
+        assertThat(item("dashboard-view").reach()).isEqualTo(ModuleDto.Reach.READABLE);
+        assertThat(ModuleService.PANELS).contains("dashboard-view");
     }
 
     @Test

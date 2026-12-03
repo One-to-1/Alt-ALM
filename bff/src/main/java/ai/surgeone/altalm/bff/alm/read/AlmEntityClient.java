@@ -212,6 +212,22 @@ public final class AlmEntityClient {
     }
 
     /**
+     * The cells of one Dashboard View page (probe 65): {@code dashboard-pages/{id}/items} - each a
+     * {@code dashboard-page-item} naming an {@code analysis-item-id} and its place in the page's grid. ⚠️ The entity
+     * list calls the collection {@code dashboard-page-items}, which 404s at the top level and under the page; only
+     * {@code items} answers.
+     */
+    public AlmEntityPage dashboardPageItems(AlmProjectRef project, String pageId) {
+        policy.checkMethod("GET", project);
+
+        String url = project.restBase(credentials.baseUrl())
+                + "/dashboard-pages/" + URLEncoder.encode(pageId, StandardCharsets.UTF_8)
+                + "/items?page-size=max";
+
+        return retry.call(() -> AlmEntityParser.parsePage(getBody(url)));
+    }
+
+    /**
      * The project's favorites as ALM returns them (P6, #117/#160): {@code {"Favorites":[{id, name, is-public,
      * Filter:{Where:{Field:[{Name,Value}]}, Sort:{Field:[{Name,Direction,Order}]}, Entity, ..}, Layout:{columns:
      * [{Name,Width,Entity}]}}]}} - its own envelope, not {@code entities}, so returned raw for the caller to parse
