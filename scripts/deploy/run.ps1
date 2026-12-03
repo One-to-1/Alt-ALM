@@ -11,6 +11,10 @@ $javaArgs = @(
   "--spring.web.resources.static-locations=file:$root/spa/",
   "--logging.file.name=$root/logs/altalm.log"
 )
+# The OTA sidecar (task "AltALM-OTA") - only when it is installed; without it the BFF answers 503 for OTA features.
+if (Test-Path "$root\ota-sidecar\altalm-ota-sidecar.exe") {
+  $javaArgs += '--alt-alm.ota.sidecar-url=http://127.0.0.1:8091'
+}
 while ($true) {
   & "$root\jre\bin\java.exe" @javaArgs *> $null
   Start-Sleep -Seconds 15
