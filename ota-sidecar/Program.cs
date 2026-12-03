@@ -21,6 +21,8 @@ namespace AltAlm.OtaSidecar
     ///                                              - ALM's defect Age graph (read-only): {columns, rows, total}
     ///   GET  /time-graph?domain&amp;project&amp;type=progress|trend&amp;module=M&amp;since=yyyy-MM-dd&amp;[groupBy]...
     ///                                              - ALM's Progress/Trend graph (read-only): {startDate, columns, rows, total}
+    ///   GET  /bpm-models?domain&amp;project           - every Business Model (read-only): {models}
+    ///   GET  /bpm-model?domain&amp;project&amp;id=N   - one model with its elements and paths (read-only)
     ///
     /// Refuses: a Host other than localhost/127.0.0.1 (DNS rebinding), any request carrying Origin (a browser),
     /// and running as a 64-bit process (the OTA client is 32-bit and would fail later, less clearly).
@@ -158,6 +160,23 @@ namespace AltAlm.OtaSidecar
                     }
                     Send(ctx, 200, ota.Run(domain, project,
                         td => TimeGraph.Build(td, type, module, groupBy, since, where)));
+                    return;
+                }
+                if (req.HttpMethod == "GET" && (path == "/bpm-models" || path == "/bpm-model"))
+                {
+                    string domain = req.QueryString["domain"];
+                    string project = req.QueryString["project"];
+                    string id = req.QueryString["id"];
+                    bool ok = !string.IsNullOrEmpty(domain) && !string.IsNullOrEmpty(project)
+                        && (path == "/bpm-models" || (id != null && IsId(id)));
+                    if (!ok)
+                    {
+                        Send(ctx, 400, new Dictionary<string, object> { { "error", "bad-request" } });
+                        return;
+                    }
+                    Send(ctx, 200, path == "/bpm-models"
+                        ? ota.Run(domain, project, BpmModels.List)
+                        : ota.Run(domain, project, td => BpmModels.Read(td, int.Parse(id))));
                     return;
                 }
                 Send(ctx, 404, new Dictionary<string, object> { { "error", "no-route" } });

@@ -3368,3 +3368,32 @@ SANDBOX ONLY - two creates, both kept (`ALTALM-RESCREATE-*` through the BFF API,
 
 **Built (PR #60):** Test Resources is writable (`RecordService.WRITABLE_COLLECTIONS`; `READ_ONLY_MODULES` now empty);
 `RecordService.createDefaults` fills `location-type` and `owner` only when the caller sent neither.
+
+## Probe 67 - Business Models over OTA (rail "Business Models", 2026-12-03)
+
+READ-ONLY (`scripts/probe/probe-ota-bpm.ps1`). Sandbox, then the enrolled projects by ALIAS - counts and shapes only.
+
+- REST has `bpm-folders` and `bpm-link` only (probe 65). **OTA has the module**: `TDConnection.BPModelFactory`,
+  `BPModelFolderFactory`, `BPModelElementFactory`, `BPModelPathFactory`, `BPMLinkFactory`; each `BPModel` has its own
+  element and path factories. Field families `BPMM_*` (model: notation, author, status, counts, source file),
+  `BPME_*` (element: type, subtype, `LOCATION_X/Y`, `WIDTH/HEIGHT`, `POINTS`, `SOURCE_GUID/TARGET_GUID`, pool/lane,
+  `IS_TESTABLE`, `REP_REQ_ID`), `BPMP_*` (path: activities, status, `REP_REQ_ID`).
+- Sandbox: **0 models**. Enrolled projects: one (PROJECT-5) holds **5 models (3 BPMN, 2 EPC), 282 elements, 8 paths**;
+  the other seven hold none.
+- PROJECT-5 shapes: element types `bpmn_swimline_pool/lane`, `bpmn_activity_task(_subprocesses_collapsed)`,
+  `bpmn_event_start/end_plain`, `bpmn_gateway_*`, `bpmn_data_object`, `bpmn_connector_sequenceflow/conditionalflow/
+  bidirectedassociation`, `epc_function`, `epc_event`, `epc_gateway_xor`, `epc_list`, `epc_processinterface`,
+  `epc_connector_arrow`. 118 elements carry x+width; 136 connectors carry ends. `POINTS` is `x,y_x,y_...` (only a few
+  connectors have them).
+- ⚠️ **Units differ wildly between models**: median shape height ~200 in the EPC models, ~36,000 in the BPMN ones - label
+  and arrow sizes must come from the model, never fixed user units.
+- ⚠️ **EPC connector ends are `<GUID>_<occurrence>`**, not the shape's GUID: 0 of 77 matched exactly, all 77 matched by
+  the part before `_`. BPMN ends match exactly; those that do not resolve point at elements stored with no geometry
+  (pools, data objects), which stay unplaced.
+- BPMN lanes can run many times wider than the flow inside them; framing a drawing on them squashes it.
+- `BPME_IS_VISIBLE` holds `-`, `0` and empty; what `0` means is UNVERIFIED, so every placed element is drawn.
+
+**Built (PR #61):** sidecar `GET /bpm-models` and `/bpm-model?id=`; `/api/business-models/tree` (REST folders + OTA
+models) and `/{id}`; the rail's Business Models is a panel. The SPA draws a model from ALM's geometry (shape by element
+family; connectors from points, else centre to centre trimmed to the shapes; framed on shapes, not lanes; labels and
+arrowheads scaled to the model), with facts, paths and every element. Without the sidecar: 503 with the reason.

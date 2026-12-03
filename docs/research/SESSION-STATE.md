@@ -350,7 +350,10 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   ✅ **Test Resources writable (PR #60)**: `createDefaults` fills `location-type` Local + `owner` = API user
   (`/v2/rest/is-authenticated` Username - a real user, unlike the ALM_USER cookie); String `subtype-id` offers the
   /types list. ⚠️ Fixed: clicking a FOLDER in any folder tree showed "not found" (read from the module's collection).
-  Open next: Business Models (folders only on REST - OTA for models?). 1519 BFF + 328 SPA tests.
+  ✅ **Business Models (PR #61, probe 67)**: OTA-only models (sidecar `/bpm-models`, `/bpm-model`), REST folders;
+  panel draws ALM's stored diagram (EPC connector ends are `<GUID>_<occ>`; units vary ~200 vs ~36,000; frame on shapes
+  not lanes). Sandbox has 0 models; PROJECT-5 has 5. Every rail module is now built except My Homepage and Libraries.
+  1523 BFF + 338 SPA tests.
   Open: Runs (S2: a
   `Not Completed` PUT per instance via RunService, then a verdict on the run) not started. 1386 BFF + 272 SPA.
   ✅ **#61 RESOLVED (2026-12-02, PR #13)**: the test-set -> cycle field is `assign-rcyc` ("Target Cycle"), a writable

@@ -1815,6 +1815,86 @@ export function fetchAnalysisItem(project: string, id: string): Promise<Analysis
   return apiGet<AnalysisDetail>(`/api/analysis/items/${encodeURIComponent(id)}${projectQuery(project)}`)
 }
 
+/** Business Models (probe 67): folders over REST, models over the OTA sidecar. Read-only. */
+export interface BpmFolder {
+  id: string
+  name: string | null
+  parentId: string | null
+}
+
+export interface BpmModel {
+  id: string
+  name: string | null
+  parentId: string | null
+  /** `BPMN` or `EPC`. */
+  notation: string | null
+  notationVersion: string | null
+  author: string | null
+  status: string | null
+  priority: string | null
+  activities: number | null
+  paths: number | null
+  subModel: boolean
+  sourceFile: string | null
+  importDate: string | null
+  vendor: string | null
+}
+
+export interface BpmTree {
+  folders: BpmFolder[]
+  models: BpmModel[]
+}
+
+/**
+ * One diagram element as ALM stored it. A node has x/y/width/height; a connector has points and its ends' GUIDs.
+ * `type` is ALM's element type: `bpmn_activity_task`, `epc_event`, `bpmn_connector_sequenceflow`, ...
+ */
+export interface BpmElement {
+  id: string | null
+  guid: string | null
+  name: string | null
+  type: string | null
+  subtype: string | null
+  x: number | null
+  y: number | null
+  width: number | null
+  height: number | null
+  points: [number, number][]
+  source: string | null
+  target: string | null
+  pool: string | null
+  lane: string | null
+  embeddedIn: string | null
+  visible: string | null
+  testable: string | null
+  status: string | null
+  requirementId: string | null
+}
+
+export interface BpmPath {
+  id: string | null
+  name: string | null
+  activities: number | null
+  status: string | null
+  priority: string | null
+  requirementId: string | null
+}
+
+export interface BpmModelDetail {
+  model: BpmModel
+  elements: BpmElement[]
+  paths: BpmPath[]
+}
+
+/** 503 `needs-ota-sidecar` (reason in `detail`) where the server runs no sidecar. */
+export function fetchBpmTree(project: string): Promise<BpmTree> {
+  return apiGet<BpmTree>(`/api/business-models/tree${projectQuery(project)}`)
+}
+
+export function fetchBpmModel(project: string, id: string): Promise<BpmModelDetail> {
+  return apiGet<BpmModelDetail>(`/api/business-models/${encodeURIComponent(id)}${projectQuery(project)}`)
+}
+
 /** Dashboard View (#125), read over REST (probe 65). Folders share the Analysis View's shape. */
 export interface DashboardPage {
   id: string

@@ -1,0 +1,102 @@
+/* Business Models (probe 67): ALM's imported diagram, drawn where ALM placed it. index.css tokens only; colour carries
+   no meaning beyond the selection ring. */
+
+.bpm-diagram {
+  margin: 0 0 var(--space-3);
+}
+
+.bpm-canvas {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  padding: var(--space-2);
+}
+
+.bpm-canvas.is-actual {
+  overflow: auto;
+  max-height: 70vh;
+}
+
+.bpm-canvas svg {
+  display: block;
+  height: auto;
+}
+
+.bpm-lane rect {
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.bpm-lane-label {
+  fill: var(--text-muted);
+}
+
+/* Imported diagrams come in any unit (probe 67), so strokes keep their on-screen width whatever the scale. */
+.bpm-lane rect,
+.bpm-edge,
+.bpm-node > :first-child {
+  vector-effect: non-scaling-stroke;
+}
+
+.bpm-edge {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.bpm-edge.is-association {
+  stroke-dasharray: 4 3;
+}
+
+.bpm-arrow {
+  fill: var(--text-muted);
+}
+
+.bpm-node > :first-child {
+  fill: var(--surface-alt);
+  stroke: var(--text-muted);
+  stroke-width: 1.5;
+}
+
+.bpm-node {
+  cursor: pointer;
+}
+
+.bpm-node:focus {
+  outline: none;
+}
+
+.bpm-node:focus-visible > :first-child,
+.bpm-node.is-selected > :first-child {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+}
+
+.bpm-label {
+  fill: var(--text);
+  pointer-events: none;
+}
+
+.bpm-section {
+  margin: var(--space-3) 0 var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--text-h);
+}
+
+.bpm-picked {
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.bpm-elements {
+  margin-top: var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.bpm-elements summary {
+  cursor: pointer;
+  color: var(--text-h);
+}
