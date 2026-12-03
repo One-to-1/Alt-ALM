@@ -3247,3 +3247,24 @@ cross filter offers (unique, a module entity); several aliases reaching ONE enti
 entities = refused. `GridService.groups` accepts an `<alias>.<field>` level against the far entity's metadata. Sandbox
 Summary graphs: **9 of 10** drawn (the 2 test-instance graphs by the test's designer now count); only the component
 graph is refused (module not read).
+
+## Probe 64 - Test Resources over REST, and what a resource create needs (rail "Test Resources", 2026-12-03)
+
+SANDBOX, `scripts/probe/probe-resources.py` - reads, then ONE create (kept; resource id 1001, `ALTALM-PROBE64-resource`).
+
+- `resource-folders` 200 (1 row: the root, id 1, **parent-id 0** - found by the `{parent-id[0]}` fallback, as the tree
+  rule says); `resources` 200 (0 before); resource metadata 32 fields; `customization/entities/resource/types` 200 -
+  Function library, Shared object repository, Recovery scenario, Data table, Environment variables, Test Resource,
+  Application Area, ... (`subtype-id` takes the type name). `resources/groups/resource-type` 404 (no such field).
+- Metadata marks `name`, `parent-id`, `subtype-id` required. The create needed MORE, one error at a time:
+  1. body with `parent-id` first -> **400** "The field 'Name' is required." although `name` was sent: field order
+     again (name first, `Fields` before `Type`, as every working create here sends it).
+  2. -> **500** "missing required field `RSC_LOCATION_TYPE`" = `location-type`, **read-only in metadata** (list 317
+     "Resource Location": Local / Reference) - the probe 9 pattern.
+  3. -> **500** "missing required field `RSC_CREATED_BY`" = `owner` (UsersList). The `ALM_USER` cookie is not a user
+     name ("'Created by' field value length must not exceed 60"); a user from `customization/users` works.
+  4. name, parent-id, subtype-id `Function library`, location-type `Local`, owner, creation-time -> **201**, id 1001.
+- Consequence: the generic New form cannot create a resource - `location-type` is not on it and the single probe-9
+  retry would send `""` for it, then fail on the owner. **Built (PR #55):** Test Resources is a READ-ONLY module
+  (`AlmCollections.READ_ONLY_MODULES`: grid/tree `writable:false`, no New). The tree lists folders only, so with no
+  subfolders the records are in the grid. Creating resources needs a dedicated form that supplies both fields.
