@@ -283,6 +283,11 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   quoted literal -> ALM 400. The BFF sends only a bare token or one wrapped literal and returns the rest as
   `unsentFilters`, which the skipped note lists. Office server: all 9 requirement favorites -> HTTP 200.
   ⚠️ Open: carets on ordinary fields UNVERIFIED (no multi-word sandbox names); expression filters not translated.
+  ✅ **Save as ALM favorite (PR #35, probe 57)**: favorites are written as the JSON mirror of their read shape
+  (`module-id`, `parent-id`, `name`, `is-public`, `Filter`, `Layout`) - 201. Saved PUBLIC into the module's root Public
+  folder (one API user: private would be private to everybody). Module 3 = requirements, 0 = defects; other grids
+  refused (module numbers UNVERIFIED). Sort tokens `Ascending`/`Descending` (`DESC` -> 500). Live: BFF 201 + browser
+  save on the sandbox (picker 3 -> 4). Not built: rename/delete of a favorite, favorite folders.
   Open: OTA sidecar - .NET recommended, awaiting go-ahead. Runs (S2: a
   `Not Completed` PUT per instance via RunService, then a verdict on the run) not started. 1386 BFF + 272 SPA.
   ✅ **#61 RESOLVED (2026-12-02, PR #13)**: the test-set -> cycle field is `assign-rcyc` ("Target Cycle"), a writable
