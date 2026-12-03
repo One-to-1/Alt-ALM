@@ -313,7 +313,8 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   server: sidecar UP 32-bit, `POST /api/rbt/policy/refresh` for the sandbox = 200 - OTA works under SYSTEM.
   ✅ **Find Similar Defects (#108, PR #47, probe 59)**: sidecar `GET /similar-defects`, BFF `/api/similar-defects/{id}` +
   `?text=`, SPA tab "Similar Defects" on defects (ratio 10-90, on request). ALM gives ids in its order and no score; the
-  BFF names the first 50 with one REST read. Live in Firefox on the sandbox. Not built: the text form in New Defect.
+  BFF names the first 50 with one REST read. Live in Firefox on the sandbox. ✅ PR #48: New Defect form
+  has "Check for similar defects" (text search on the typed summary, ratio 50, advisory - never blocks Create).
   Open: Runs (S2: a
   `Not Completed` PUT per instance via RunService, then a verdict on the run) not started. 1386 BFF + 272 SPA.
   ✅ **#61 RESOLVED (2026-12-02, PR #13)**: the test-set -> cycle field is `assign-rcyc` ("Target Cycle"), a writable

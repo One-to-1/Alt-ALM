@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { LinkTarget, SimilarDefects } from '../api/client.ts'
-import { ApiError, fetchSimilarDefects } from '../api/client.ts'
+import { ApiError, fetchSimilarDefects, fetchSimilarDefectsToText } from '../api/client.ts'
 import { InfoTip } from '../shell/InfoTip.tsx'
 import { StatusBadge } from './StatusBadge.tsx'
 import './RunPanel.css'
@@ -113,6 +113,70 @@ export function SimilarDefectsPanel({ project, defectId, onNavigate }: Props) {
             </tbody>
           </table>
         </>
+      )}
+    </div>
+  )
+}
+
+/** The ratio a pre-filing check uses: strict enough that a hit is worth reading before pressing Create. */
+const CHECK_RATIO = 50
+
+/**
+ * "Check for similar defects" on the New Defect form: ALM's text search over existing summaries and descriptions,
+ * on the summary typed so far. Advisory only - it never blocks Create, and a missing sidecar just says so.
+ */
+export function SimilarTextCheck({ project, text }: { project: string; text: string }) {
+  const [busy, setBusy] = useState(false)
+  const [result, setResult] = useState<SimilarDefects | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const pattern = text.trim()
+
+  async function check() {
+    setBusy(true)
+    setError(null)
+    try {
+      setResult(await fetchSimilarDefectsToText(project, pattern, CHECK_RATIO))
+    } catch (err) {
+      setResult(null)
+      setError(
+        err instanceof ApiError && err.status === 503
+          ? 'This server has no OTA sidecar, so ALM cannot be asked for similar defects here.'
+          : 'ALM could not be asked for similar defects just now.',
+      )
+    }
+    setBusy(false)
+  }
+
+  return (
+    <div className="similar-check">
+      <button type="button" className="btn" onClick={() => void check()} disabled={busy || pattern === ''}>
+        {busy ? 'Checking…' : 'Check for similar defects'}
+      </button>{' '}
+      <InfoTip label="check for similar defects">
+        Asks ALM for existing defects whose summary or description is at least {CHECK_RATIO}% like the summary
+        typed here, so a duplicate can be spotted before it is filed. It does not stop you creating this one.
+      </InfoTip>
+      {error && (
+        <p className="run-muted" role="alert">
+          {error}
+        </p>
+      )}
+      {result && (
+        <p className="run-muted" role="status">
+          {result.total === 0
+            ? 'No existing defect looks like this one.'
+            : `${result.total} existing ${result.total === 1 ? 'defect looks' : 'defects look'} like this one:`}
+        </p>
+      )}
+      {result && result.items.length > 0 && (
+        <ul className="similar-check-list">
+          {result.items.slice(0, 10).map((d) => (
+            <li key={d.id}>
+              <span className="run-muted">{d.id}</span> {d.name ?? `Defect ${d.id}`}
+              {d.status ? <span className="run-muted"> · {d.status}</span> : null}
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   )

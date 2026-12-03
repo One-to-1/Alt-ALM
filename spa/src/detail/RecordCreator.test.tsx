@@ -283,3 +283,31 @@ describe('outcomes', () => {
     await screen.findByText(/do not list as required/)
   })
 })
+
+describe('the similar-defects check (P6 #108)', () => {
+  it('on a new defect, asks ALM about the summary typed so far and lists what looks alike', async () => {
+    const fetchMock = respondWith(200, {
+      ratio: 50,
+      total: 1,
+      items: [{ id: '24', name: 'Login button dead', status: 'Open', severity: null }],
+    })
+    render(<RecordCreator {...PROPS} collection="defects" needsParent={false} parentId={undefined} />)
+    expect(button('Check for similar defects').disabled).toBe(true)
+
+    await userEvent.type(screen.getByLabelText('name'), 'login dead')
+    await userEvent.click(button('Check for similar defects'))
+
+    expect((await screen.findByRole('status')).textContent).toMatch(/1 existing defect looks like this one/)
+    expect(screen.getByText(/Login button dead/)).toBeTruthy()
+    const call = fetchMock.mock.calls.map((c) => String(c[0])).find((u) => u.startsWith('/api/similar-defects'))
+    expect(call).toBe('/api/similar-defects?project=PROJ&ratio=50&text=login%20dead')
+    // Advisory: Create is still there.
+    expect(button('Create defect')).toBeTruthy()
+  })
+
+  it('is not offered for anything but defects', () => {
+    respondWith(200, {})
+    render(<RecordCreator {...PROPS} />)
+    expect(screen.queryByRole('button', { name: 'Check for similar defects' })).toBeNull()
+  })
+})
