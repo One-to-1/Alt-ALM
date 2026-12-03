@@ -211,6 +211,37 @@ public final class AlmEntityClient {
         return retry.call(() -> AlmEntityParser.parsePage(getBody(url)));
     }
 
+    /** The API user's name, read once: one BFF holds one API key, so it never changes while the process runs. */
+    private volatile String apiUserName;
+
+    /**
+     * The name of the ALM user the API key acts as - {@code AuthenticationInfo.Username} from
+     * {@code /v2/rest/is-authenticated} (2026-12-03: a real project user, which the {@code ALM_USER} cookie is not).
+     * ALM attributes every write to this user anyway; a field that must name a creator (a resource's {@code owner},
+     * probe 64) names it honestly.
+     *
+     * @throws IllegalStateException when ALM does not say
+     */
+    public String apiUserName() {
+        String cached = apiUserName;
+        if (cached != null) {
+            return cached;
+        }
+        String body = retry.call(() -> getBody(credentials.baseUrl() + "/v2/rest/is-authenticated"));
+        String name;
+        try {
+            name = new tools.jackson.databind.ObjectMapper().readTree(body).path("AuthenticationInfo")
+                    .path("Username").asString("");
+        } catch (RuntimeException unreadable) {
+            name = "";
+        }
+        if (name.isBlank()) {
+            throw new IllegalStateException("ALM did not name the API user");
+        }
+        apiUserName = name;
+        return name;
+    }
+
     /**
      * The cells of one Dashboard View page (probe 65): {@code dashboard-pages/{id}/items} - each a
      * {@code dashboard-page-item} naming an {@code analysis-item-id} and its place in the page's grid. ⚠️ The entity

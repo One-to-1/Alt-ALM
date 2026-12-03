@@ -79,6 +79,14 @@ class RecordServiceTest {
         // A link entity, for the nameless-create cases below. Real metadata over a real validator
         // means those tests also prove a link body is validated like any other write rather than
         // slipping past on a shape nobody described.
+        when(metadata.fields(any(), eq("resource"))).thenReturn(List.of(
+                descriptor("id", AlmFieldType.NUMBER),
+                descriptor("name", AlmFieldType.STRING),
+                descriptor("parent-id", AlmFieldType.REFERENCE),
+                descriptor("subtype-id", AlmFieldType.REFERENCE),
+                descriptor("location-type", AlmFieldType.LOOKUP_LIST),
+                descriptor("owner", AlmFieldType.USERS_LIST)));
+
         when(metadata.fields(any(), eq("req-trace"))).thenReturn(List.of(
                 descriptor("id", AlmFieldType.NUMBER),
                 descriptor("from-req-id", AlmFieldType.NUMBER),
@@ -193,6 +201,44 @@ class RecordServiceTest {
 
             assertThat(response.retried()).isTrue();
             assertThat(response.detail()).contains("second attempt");
+        }
+    }
+
+    @Nested
+    @DisplayName("probe 64: a resource create gets the two fields ALM requires and metadata does not offer")
+    class ResourceDefaults {
+
+        @Test
+        @DisplayName("location-type Local and the API user as owner, when the caller sent neither")
+        void filled() {
+            when(reads.apiUserName()).thenReturn("api_user");
+
+            service.create(SANDBOX, "resources", body("name", "ALTALM-r", "parent-id", "1",
+                    "subtype-id", "Function library"));
+
+            ArgumentCaptor<AlmEntityBody> sent = ArgumentCaptor.forClass(AlmEntityBody.class);
+            verify(writes).create(eq(SANDBOX), eq("resources"), sent.capture());
+            assertThat(sent.getValue().has("location-type")).isTrue();
+            assertThat(sent.getValue().toJson()).contains("\"Local\"").contains("\"api_user\"");
+            // Name stays first: the probe's first attempt failed on field order alone.
+            assertThat(sent.getValue().orderedFieldNames().getFirst()).isEqualTo("name");
+        }
+
+        @Test
+        @DisplayName("what the caller sent wins, and no other collection is touched")
+        void callerWins() {
+            service.create(SANDBOX, "resources", body("name", "ALTALM-r", "location-type", "Reference",
+                    "owner", "someone"));
+            ArgumentCaptor<AlmEntityBody> sent = ArgumentCaptor.forClass(AlmEntityBody.class);
+            verify(writes).create(eq(SANDBOX), eq("resources"), sent.capture());
+            assertThat(sent.getValue().toJson()).contains("\"Reference\"").contains("\"someone\"")
+                    .doesNotContain("\"Local\"");
+            verify(reads, never()).apiUserName();
+
+            service.create(SANDBOX, "requirements", body("name", "ALTALM-x"));
+            ArgumentCaptor<AlmEntityBody> req = ArgumentCaptor.forClass(AlmEntityBody.class);
+            verify(writes).create(eq(SANDBOX), eq("requirements"), req.capture());
+            assertThat(req.getValue().has("location-type")).isFalse();
         }
     }
 

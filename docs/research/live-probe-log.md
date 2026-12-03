@@ -3347,3 +3347,24 @@ tests, test instances; counts; "Last N days/weeks/months/years"; Auto resolution
 renders as lines (`TimeChart`: legend, crosshair readout, table view). Sandbox: 9 of 11 time graphs drawn (two Trends
 empty, shown as "no changes"); refused - the two component graphs and one requirement Trend with "show not-covered
 parents".
+
+### Probe 64, continued - creating Test Resources from Alt-ALM (2026-12-03)
+
+SANDBOX ONLY - two creates, both kept (`ALTALM-RESCREATE-*` through the BFF API, `ALTALM-RESUI-*` from the New form).
+
+- **`GET /v2/rest/is-authenticated` names the API user**: `{"AuthenticationInfo":{"Username":...}}`, and that name is a
+  real project user (in `customization/users`) - unlike the `ALM_USER` cookie. `AlmEntityClient.apiUserName()` reads it
+  once per process.
+- A create with only `name`, `parent-id` and `subtype-id`, the BFF filling `location-type` = Local and `owner` = the API
+  user, answered **201** and stored exactly those. **`creation-time` is not needed** (probe 64's working body had it).
+- A resource's `subtype-id` is a **String** in metadata, not a Reference: no choice source applied and the form showed a
+  free-text box. `customization/entities/resource/types` gives 9 types whose **id equals the name** ("Function
+  library", "Data table", ...) - the value ALM stores. `FieldDescriptor.choiceSource()` now answers SUBTYPE for a String
+  `subtype-id`, so the form offers the list. Leaving it empty: ALM's clean 400 "The field 'Type' is required.", marked
+  on the field.
+- Found on the way, every folder tree: **clicking a FOLDER showed "Record N not found"** - the detail pane read the
+  folder's id from the module's collection (`tests/1024`, `resources/1`), and where ids collide it would show someone
+  else's record. The SPA now opens a row picked in a folder tree from the tree's collection.
+
+**Built (PR #60):** Test Resources is writable (`RecordService.WRITABLE_COLLECTIONS`; `READ_ONLY_MODULES` now empty);
+`RecordService.createDefaults` fills `location-type` and `owner` only when the caller sent neither.

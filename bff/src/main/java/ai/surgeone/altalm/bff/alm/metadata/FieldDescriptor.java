@@ -112,6 +112,11 @@ public record FieldDescriptor(
         if (type == AlmFieldType.REFERENCE) {
             return referencedEntity.isBlank() ? ChoiceSource.SUBTYPE : ChoiceSource.ENTITY;
         }
+        // A resource's subtype discriminator is a STRING holding the type's id - which for resources is its name
+        // ("Function library"), the value ALM stores (probe 64). Same /types list, same value: offered, not typed.
+        if (type == AlmFieldType.STRING && "subtype-id".equals(name)) {
+            return ChoiceSource.SUBTYPE;
+        }
         return ChoiceSource.NONE;
     }
 
