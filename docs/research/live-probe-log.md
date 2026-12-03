@@ -3227,3 +3227,23 @@ type's own field (physical -> logical) and free of `[ ] { } ;`; the conditions g
 Blocked". ALM refusing the translated filter (4xx/5xx) refuses the graph - never an unfiltered redraw. Sandbox: 7 of 10
 Summary graphs drawn (was 5): the run graph (sort-only) and the test-instance `Blocked` graph (0 - checked: 0 of 15
 instances are Blocked). Still refused: 2 counting by the related test's `TS_RESPONSIBLE`, 1 component.
+
+## Probe 63 - group-by through a related record; project reports over REST (#124/#131, 2026-12-03)
+
+SANDBOX ONLY, READ-ONLY.
+
+- **`test-instances/groups/test.owner` -> 200**, one level grouped by the TEST's owner (15 = every instance).
+  `groups/test-owner` and `groups/test.responsible` -> clean **400** `qccore.unknown-field-name` naming the entity - so
+  `<alias>.<logical field>` is the grammar, and a wrong alias or field is refused, not silently ignored.
+- Test instances offer two aliases of ONE relation to the test (`test`, `realized-by-test`, same label) - two names
+  for the same record, not an ambiguity.
+- **Project reports are not renderable over REST**: `reports/{id}` for a `TemplateBasedReport` item -> **500** (HTML
+  error page); with `alt=application/pdf`, `alt=...wordprocessingml.document` or `alt=text/html` -> **406**.
+  `analysis-item-files` -> 404 (`AIFL_ID` "doesn't support ordering" - the default order-by). Matrix #131's "FULL"
+  holds at most for items shared in the stock UI first; not pursued.
+
+**Built (PR #54):** a graph column that is not the record's own is resolved one hop away through the aliases the grid's
+cross filter offers (unique, a module entity); several aliases reaching ONE entity use the one named after it; several
+entities = refused. `GridService.groups` accepts an `<alias>.<field>` level against the far entity's metadata. Sandbox
+Summary graphs: **9 of 10** drawn (the 2 test-instance graphs by the test's designer now count); only the component
+graph is refused (module not read).
