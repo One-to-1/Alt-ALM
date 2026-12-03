@@ -324,11 +324,17 @@ async function toApiError(response: Response): Promise<ApiError> {
     }
   }
 
+  // An unrecognised error body may still carry a detail worth showing (the OTA sidecar's masked COM message).
+  const detail =
+    typeof body === 'object' && body !== null && typeof (body as { detail?: unknown }).detail === 'string'
+      ? (body as { detail: string }).detail
+      : undefined
   return new ApiError({
     kind: 'unknown',
     message: `Request failed with status ${response.status}.`,
     retryable: response.status >= 500,
     status: response.status,
+    detail,
   })
 }
 
@@ -1736,6 +1742,14 @@ export function fetchRiskAnalysis(project: string, requirementId: string): Promi
  * "Analyze and Apply to Children": the server recomputes from fresh reads (never from a preview sent back)
  * and writes each analyzed requirement's level, hours, date and "based on". One outcome per write.
  */
+/**
+ * ADR 0003: asks the BFF's OTA sidecar to re-read this project's risk policy from ALM (reads only, in ALM).
+ * 503 = no sidecar on this server, 502 = OTA failed (the detail says why, masked).
+ */
+export function refreshRiskPolicy(project: string): Promise<unknown> {
+  return apiPost<unknown>(`/api/rbt/policy/refresh${projectQuery(project)}`, {}, true)
+}
+
 export function applyRiskAnalysis(project: string, requirementId: string): Promise<RiskApplied> {
   return apiPost<RiskApplied>(
     `/api/records/requirements/${encodeURIComponent(requirementId)}/rbt-analysis${projectQuery(project)}`,

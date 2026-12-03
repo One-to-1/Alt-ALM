@@ -138,6 +138,47 @@ describe('RiskPanel', () => {
     expect(screen.queryByRole('button', { name: /Apply/ })).toBeNull()
   })
 
+  it('with no policy, reads it from ALM through the OTA sidecar, then analyzes again', async () => {
+    let refreshed = false
+    const calls = serve((url, method) => {
+      if (url.startsWith('/api/rbt/policy/refresh') && method === 'POST') {
+        refreshed = true
+        return { format: 'alt-alm.rbt-policy/1' }
+      }
+      if (url.startsWith('/api/rbt/requirements/10/analysis')) {
+        return refreshed
+          ? ANALYSIS
+          : { ...ANALYSIS, available: false, policySource: null, unavailableReason: 'not exported yet', result: null }
+      }
+      return undefined
+    })
+    render(<RiskPanel project="D/P" entityId="10" typeId="1" values={{}} writable onChanged={() => {}} fallback={null} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Analyze' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Read policy from ALM' }))
+    await screen.findByText(/1 analyzed/)
+    expect(calls.some((c) => c.method === 'POST' && c.url === '/api/rbt/policy/refresh?project=D%2FP')).toBe(true)
+    expect(screen.queryByRole('button', { name: 'Read policy from ALM' })).toBeNull()
+  })
+
+  it('says plainly when this server has no OTA sidecar', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url.startsWith('/api/rbt/policy/refresh')) {
+          return { ok: false, status: 503, json: async () => ({ error: 'ota-sidecar-not-configured' }) }
+        }
+        const json = url.startsWith('/api/rbt/requirement-kinds')
+          ? KINDS
+          : { ...ANALYSIS, available: false, policySource: null, unavailableReason: 'not exported yet', result: null }
+        return { ok: true, status: 200, json: async () => json }
+      }),
+    )
+    render(<RiskPanel project="D/P" entityId="10" typeId="1" values={{}} writable onChanged={() => {}} fallback={null} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Analyze' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Read policy from ALM' }))
+    expect((await screen.findByRole('alert')).textContent).toMatch(/no OTA sidecar/)
+  })
+
   it('a type that takes no part in risk analysis keeps the plain field list', async () => {
     serve()
     render(<RiskPanel project="D/P" entityId="5" typeId="0" values={{}} writable onChanged={() => {}} fallback={<p>FIELDS</p>} />)

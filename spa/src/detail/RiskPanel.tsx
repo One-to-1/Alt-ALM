@@ -5,6 +5,7 @@ import {
   applyRiskAnalysis,
   fetchChoices,
   fetchRiskAnalysis,
+  refreshRiskPolicy,
   fetchRiskKinds,
   updateRecord,
 } from '../api/client.ts'
@@ -409,9 +410,28 @@ function AssessmentForm({
 
 function AnalysisSection({ project, entityId, values, writable, onChanged }: SectionProps) {
   const [analysis, setAnalysis] = useState<RiskAnalysis | null>(null)
-  const [busy, setBusy] = useState<'analyzing' | 'applying' | null>(null)
+  const [busy, setBusy] = useState<'analyzing' | 'applying' | 'refreshing' | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [applied, setApplied] = useState<RiskApplied | null>(null)
+
+  async function refreshPolicy() {
+    setBusy('refreshing')
+    setError(null)
+    try {
+      await refreshRiskPolicy(project)
+    } catch (err) {
+      const status = err instanceof ApiError ? err.status : null
+      setError(
+        status === 503
+          ? 'This server has no OTA sidecar, so the policy cannot be read from ALM here.'
+          : `ALM’s desktop API could not read the policy${err instanceof ApiError && err.detail ? `: ${err.detail}` : '.'}`,
+      )
+      setBusy(null)
+      return
+    }
+    setBusy(null)
+    await analyze()
+  }
 
   async function analyze() {
     setBusy('analyzing')
@@ -470,6 +490,17 @@ function AnalysisSection({ project, entityId, values, writable, onChanged }: Sec
       {analysis && !analysis.available && (
         <p className="risk-note" role="status">
           {analysis.unavailableReason}
+        </p>
+      )}
+      {analysis && !analysis.policySource && (
+        <p className="risk-note">
+          <button type="button" className="btn" onClick={() => void refreshPolicy()} disabled={busy !== null}>
+            {busy === 'refreshing' ? 'Reading policy…' : 'Read policy from ALM'}
+          </button>{' '}
+          <InfoTip label="read policy from ALM">
+            ALM keeps the testing policy where only its desktop API (OTA) can read it. This asks the server’s OTA
+            sidecar to read it now. Nothing in ALM is changed.
+          </InfoTip>
         </p>
       )}
 

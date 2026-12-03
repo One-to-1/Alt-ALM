@@ -42,6 +42,13 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class ApiIsReadOnlyTest {
 
+    /**
+     * POST routes that write nothing to ALM, by {@code Class.method}. Each needs its reason here; keep it short.
+     * {@code RbtController.refreshPolicy}: asks the loopback OTA sidecar to RE-READ a project's RBQM policy into a
+     * local file (user-approved exemption, 2026-12-03). ALM sees only reads.
+     */
+    private static final java.util.Set<String> NOT_ALM_WRITES = java.util.Set.of("RbtController.refreshPolicy");
+
     private static final Path API_SOURCES =
             Path.of("src", "main", "java", "ai", "surgeone", "altalm", "bff", "api");
 
@@ -103,6 +110,18 @@ class ApiIsReadOnlyTest {
                 .isEmpty();
     }
 
+    @Test
+    @DisplayName("each exemption names a real POST mapping - a stale entry would exempt a future method of that name")
+    void exemptionsAreReal() throws Exception {
+        for (String e : NOT_ALM_WRITES) {
+            String[] parts = e.split("\\.");
+            Class<?> c = Class.forName("ai.surgeone.altalm.bff.api." + parts[0]);
+            assertThat(java.util.Arrays.stream(c.getDeclaredMethods())
+                    .anyMatch(m -> m.getName().equals(parts[1]) && m.isAnnotationPresent(PostMapping.class)))
+                    .as(e).isTrue();
+        }
+    }
+
     /** Write mappings declared on a controller, by method name. */
     private static List<String> writeMappingsOf(Class<?> type) {
         List<String> found = new ArrayList<>();
@@ -111,7 +130,9 @@ class ApiIsReadOnlyTest {
                     || m.isAnnotationPresent(PutMapping.class)
                     || m.isAnnotationPresent(DeleteMapping.class)
                     || m.isAnnotationPresent(PatchMapping.class)) {
-                found.add(m.getName());
+                if (!NOT_ALM_WRITES.contains(type.getSimpleName() + "." + m.getName())) {
+                    found.add(m.getName());
+                }
             }
             RequestMapping rm = m.getAnnotation(RequestMapping.class);
             if (rm != null) {
