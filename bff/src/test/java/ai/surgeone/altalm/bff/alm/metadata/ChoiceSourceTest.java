@@ -84,6 +84,17 @@ class ChoiceSourceTest {
     }
 
     @Test
+    @DisplayName("probe 64: a resource's STRING subtype-id is the subtype discriminator too; any other string is not")
+    void stringSubtypeId() {
+        FieldDescriptor subtype = new FieldDescriptor("subtype-id", "RSC_SUBTYPE_ID", AlmFieldType.STRING, "Type",
+                true, true, true, false, false, true, true, true, 0, 40);
+        FieldDescriptor other = new FieldDescriptor("name", "RSC_NAME", AlmFieldType.STRING, "Name",
+                true, true, true, false, false, true, true, true, 0, 255);
+        assertThat(subtype.choiceSource()).isEqualTo(FieldDescriptor.ChoiceSource.SUBTYPE);
+        assertThat(other.choiceSource()).isEqualTo(FieldDescriptor.ChoiceSource.NONE);
+    }
+
+    @Test
     @DisplayName("req-type and type-id are different fields by different routes")
     void similarNamesDifferentMechanisms() throws IOException {
         Map<String, FieldDescriptor> fields = requirementFields();

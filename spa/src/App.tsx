@@ -126,8 +126,9 @@ const TREE_FOR: Partial<Record<Collection, string>> = {
 /**
  * Modules shown but not written by Alt-ALM, even on a writable project - the BFF's AlmCollections.READ_ONLY_MODULES,
  * which also reports `writable: false` for their grids. Here it only hides New, which is decided before any grid loads.
+ * Empty since Test Resources became writable (the BFF fills what a resource create needs, probe 64).
  */
-const READ_ONLY_MODULES: ReadonlySet<string> = new Set(['resources'])
+const READ_ONLY_MODULES: ReadonlySet<string> = new Set<string>([])
 
 const DENSITIES = ['comfortable', 'compact', 'condensed'] as const
 type Density = (typeof DENSITIES)[number]
@@ -166,6 +167,8 @@ interface NavPoint {
   collection: Collection
   folder: TreeNode | null
   rowId: string | null
+  /** The id picked in a folder tree, whose record lives in the TREE's collection (see detailCollection). */
+  treeRowId: string | null
   search: string
   /** Group drill-in. Restored too, or Back out of a bucket leaves its filter silently applied. */
   groupFields: string[]
@@ -254,16 +257,22 @@ function App() {
   // Back history. A ref, not state, because pushing must never itself trigger a render — the push
   // happens inside the same handler that changes what it is recording.
   const historyRef = useRef<NavPoint[]>([])
+  /**
+   * The row picked in the tree, when that is what is selected. In a folder tree (Test Plan, Test Lab, Releases, Test
+   * Resources) the rows are FOLDERS: their ids belong to the tree's collection, and showing one from the module's
+   * collection answered "not found" - or, where ids collide, someone else's record.
+   */
+  const [treeRowId, setTreeRowId] = useState<string | null>(null)
   const [canGoBack, setCanGoBack] = useState(false)
 
   const pushHistory = useCallback(() => {
     historyRef.current.push({
-      view, collection, folder, rowId: selectedRowId, search, groupFields, groupValues, scope,
+      view, collection, folder, rowId: selectedRowId, treeRowId, search, groupFields, groupValues, scope,
     })
     // 50 steps is far more than anyone walks back through, and bounds the memory.
     if (historyRef.current.length > 50) historyRef.current.shift()
     setCanGoBack(true)
-  }, [view, collection, folder, selectedRowId, search, groupFields, groupValues, scope])
+  }, [view, collection, folder, selectedRowId, treeRowId, search, groupFields, groupValues, scope])
 
   const goBack = useCallback(() => {
     const previous = historyRef.current.pop()
@@ -272,6 +281,7 @@ function App() {
     setCollection(previous.collection)
     setFolder(previous.folder)
     setSelectedRowId(previous.rowId)
+    setTreeRowId(previous.treeRowId)
     setSearch(previous.search)
     setSearchDraft(previous.search)
     setGroupFields(previous.groupFields)
@@ -530,6 +540,7 @@ function App() {
     (row: TreeRow) => {
       pushHistory()
       setSelectedRowId(row.id)
+      setTreeRowId(row.id)
     },
     [pushHistory],
   )
@@ -1047,7 +1058,12 @@ function App() {
           ) : (
           <DetailPane
             project={selectedProjectKey}
-            collection={collection}
+            collection={
+              showTree && treeCollection && treeRowId !== null
+                && treeRowId === selectedRowId
+                ? treeCollection
+                : collection
+            }
             entityId={selectedRowId}
             onNavigate={revealRecord}
             onDeleted={() => {

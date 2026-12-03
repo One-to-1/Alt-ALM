@@ -60,7 +60,9 @@ public class RecordService {
             // here like any row with an id (probe 41).
             "test-parameters",
             // Write-only: no read surface (AlmCollections.writeOnlyEntityOf). Probes 43, 44.
-            "milestones", "step-parameters");
+            "milestones", "step-parameters",
+            // Test Resources: a create needs two fields metadata does not offer - see createDefaults (probe 64).
+            "resources");
 
     /**
      * Collections this API will UPDATE but never create or delete. A run is made by a status PUT on its test
@@ -141,6 +143,7 @@ public class RecordService {
                                          Map<String, String> identity) {
         checkWritable(project);
         String entity = writableEntityOf(collection);
+        fields = createDefaults(project, collection, fields);
         validator.check(project, entity, fields);
 
         AlmWriteResult result = writes.create(project, collection, bodyOf(entity, fields));
@@ -149,6 +152,31 @@ public class RecordService {
             result = writes.verify(result, () -> singleIdWhere(project, collection, identity));
         }
         return WriteDto.WriteResponse.of(result, detailFor(result, "create"));
+    }
+
+    /**
+     * Fields ALM requires on create that its metadata does not offer the form (probe 64), filled only when the caller
+     * did not send them. A resource needs {@code location-type} - read-only in metadata, list "Resource Location":
+     * Local / Reference - and {@code owner} ("Created by"), which must be a real user name: the API user, whom ALM
+     * credits with the write anyway.
+     */
+    private Map<String, List<String>> createDefaults(AlmProjectRef project, String collection,
+                                                     Map<String, List<String>> fields) {
+        if (!"resources".equals(collection)) {
+            return fields;
+        }
+        Map<String, List<String>> out = new LinkedHashMap<>(fields);
+        if (blank(out.get("location-type"))) {
+            out.put("location-type", List.of("Local"));
+        }
+        if (blank(out.get("owner"))) {
+            out.put("owner", List.of(reads.apiUserName()));
+        }
+        return out;
+    }
+
+    private static boolean blank(List<String> values) {
+        return values == null || values.isEmpty() || values.stream().allMatch(v -> v == null || v.isBlank());
     }
 
     /**

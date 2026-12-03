@@ -86,11 +86,12 @@ class ModuleServiceTest {
     }
 
     @Test
-    @DisplayName("probe 64: Test Resources opens the resources module, and Alt-ALM does not write it")
-    void testResourcesReadOnly() {
+    @DisplayName("probe 64: Test Resources opens the resources module - writable since RecordService fills what a "
+            + "create needs")
+    void testResourcesWritable() {
         assertThat(item("test-resources").reach()).isEqualTo(ModuleDto.Reach.READABLE);
         assertThat(item("test-resources").collection()).isEqualTo("resources");
-        assertThat(AlmCollections.isReadOnlyModule("resources")).isTrue();
+        assertThat(AlmCollections.isReadOnlyModule("resources")).isFalse();
         assertThat(AlmCollections.isReadOnlyModule("defects")).isFalse();
     }
 

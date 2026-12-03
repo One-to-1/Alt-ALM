@@ -347,7 +347,10 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   factory's TDFilter; ⚠️ an empty graph is 0x0 and GraphTotal throws). BFF guards the undocumented resolution (day
   offsets reaching today) and draws `progress`/`trend` kinds; SPA `TimeChart` (lines, legend, crosshair, table).
   Sandbox: 9/11 time graphs. Every Analysis View graph kind now draws except component graphs and summed graphs.
-  Open next: a resource create form, Business Models (folders only on REST - OTA for models?). 1518 BFF + 328 SPA tests.
+  ✅ **Test Resources writable (PR #60)**: `createDefaults` fills `location-type` Local + `owner` = API user
+  (`/v2/rest/is-authenticated` Username - a real user, unlike the ALM_USER cookie); String `subtype-id` offers the
+  /types list. ⚠️ Fixed: clicking a FOLDER in any folder tree showed "not found" (read from the module's collection).
+  Open next: Business Models (folders only on REST - OTA for models?). 1519 BFF + 328 SPA tests.
   Open: Runs (S2: a
   `Not Completed` PUT per instance via RunService, then a verdict on the run) not started. 1386 BFF + 272 SPA.
   ✅ **#61 RESOLVED (2026-12-02, PR #13)**: the test-set -> cycle field is `assign-rcyc` ("Target Cycle"), a writable
