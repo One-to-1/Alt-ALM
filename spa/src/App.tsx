@@ -14,6 +14,7 @@ import { RecordCreator } from './detail/RecordCreator.tsx'
 import { Splitter } from './shell/Splitter.tsx'
 import { ModuleRail } from './shell/ModuleRail.tsx'
 import { GeneratorPanel } from './generator/GeneratorPanel.tsx'
+import { AnalysisPanel } from './analysis/AnalysisPanel.tsx'
 import { ChevronLeft, Close, GridView, Moon, Monitor, Search, Sun, TreeView } from './shell/icons.tsx'
 import { applyTheme, readTheme, THEMES, type Theme } from './shell/theme.ts'
 import {
@@ -74,7 +75,7 @@ const MODULES = [
  * generator). ⚠️ Never in {@link COLLECTIONS}: those are interpolated into `/api/grid/{c}`, and the
  * BFF's matching rule (`ModuleService.PANELS`) keeps them off its collection allowlist too.
  */
-const PANELS = ['generator'] as const
+const PANELS = ['generator', 'analysis-view'] as const
 type Panel = (typeof PANELS)[number]
 
 function isPanel(value: string | null): value is Panel {
@@ -854,7 +855,11 @@ function App() {
           }}
         />
 
-        {panel === 'generator' ? (
+        {panel === 'analysis-view' ? (
+          <section className="app-pane app-pane-main app-pane-panel" aria-label="Analysis View">
+            {selectedProjectKey && <AnalysisPanel key={selectedProjectKey} project={selectedProjectKey} />}
+          </section>
+        ) : panel === 'generator' ? (
           <section className="app-pane app-pane-main app-pane-panel" aria-label="Record Generator">
             {/* Keyed by project: a plan, preview or run belongs to the project it was made for. */}
             <GeneratorPanel key={selectedProjectKey} project={activeProject} />

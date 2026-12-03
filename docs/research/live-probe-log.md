@@ -3156,3 +3156,44 @@ Part 2 on the sandbox's 14 defects (ids and counts only):
 `GET /api/similar-defects/{id}` and `GET /api/similar-defects?text=` name the first 50 with one REST read
 (`id[a OR b ...]`), keep ALM's order, keep an id REST did not return; SPA tab "Similar Defects" on defects. Live: local
 BFF -> sidecar -> ALM gave 13/2/1 for defect 4; in Firefox the tab listed 5 and 24 at 50% and each opens its defect.
+
+## Probe 60 - which OTA-only surfaces hold data in the sandbox (P6, 2026-12-03)
+
+SANDBOX ONLY, READ-ONLY, `scripts/probe/probe-ota-census.ps1` (32-bit, client 20.00.0.174). Counts only:
+
+| OTA surface | Sandbox |
+|---|---|
+| `LibraryFactory` / `LibraryFolderFactory` | 0 libraries (factories reachable - type library names `LibraryFactory`, `BaselineFactory`, `IComparison.CompareBaselines`/`CompareLibraries`) |
+| `AlertManager.AlertList("")` | 0 |
+| `Customization.BusinessViews` | 37 |
+| `Customization.KPITypes` | 11 |
+| `Customization.ReportProjectTemplates.Templates` | `DISP_E_UNKNOWNNAME` - probe 12's member name is not `Templates`; UNVERIFIED which it is |
+| `AnalysisItemFactory` | 79 |
+| `DashboardFolderFactory` | 21 |
+| `ComponentFolderFactory` / `ComponentFactory` | 4 / 0 |
+| `HostFactory` | 0 |
+
+Consequence: libraries, baselines and alerts cannot be verified against sandbox data without first creating some; the
+analysis tree can - which led to probe 61. The module rail's Libraries entry said "no API"; the feasibility matrix
+already scored it OTA (#147) - the rail now says "sidecar".
+
+## Probe 61 - Analysis View and Dashboard View read over plain REST (#124/#125, 2026-12-03)
+
+SANDBOX ONLY, READ-ONLY, `scripts/probe/probe-analysis-rest.py`. The resource list names these collections; nobody
+had read them, and the module rail called both modules "sidecar only" (probe 12 had found business views and report
+templates over OTA).
+
+- `analysis-item-folders` **200**, 22 rows; `analysis-items` **200**, 79 rows (56 `TemplateReport`/`TemplateBasedReport`,
+  23 `Graph`: Summary 10, Progress 6, Trend 5, Age 2); `dashboard-folders` **200**, 21; `dashboard-pages` **200**, 1.
+  Member reads 200.
+- Folders: **every root has `parent-id` -1** (21 of 22); only `logical-name` tells them apart. `hp.analysis.public`
+  and `hp.analysis.private` are the tree a user browses; the rest are ALM's own (`hp.qc.<module>-main-analysis-menu`,
+  `-context-menu`, project-report folders, detail reports) holding each module's predefined graphs and reports.
+- A graph's definition is XML in `filter-data` (`layout-data` empty on all 23): `<AnalysisDefinition XAxisField=
+  GroupByField= SumOfField= ...><Filter FilterFormat="Frec"><![CDATA[...]]></Filter>`. Axes are **physical** column
+  names (`BG_STATUS`, `RQ_REQ_PRIORITY`); every sandbox definition had an empty filter.
+
+**Built (2026-12-03, PR #50):** Analysis View panel - Public/Private tree with ALM's own folders folded under "Built-in
+menus and reports", item detail (kind, entity, owner, sharing, modified, description as text, a graph's axes and
+whether it has a filter). XML parsed with DOCTYPE refused. Live in Firefox on the sandbox. Not built: drawing graphs
+(the axes map to fields; the multi-level group-by from #157 can count them), Dashboard View.

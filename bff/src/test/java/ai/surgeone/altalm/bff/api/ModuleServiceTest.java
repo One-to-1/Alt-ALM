@@ -45,9 +45,9 @@ class ModuleServiceTest {
     @Test
     @DisplayName("S8: the PANELS exemption covers only panels, and no panel key is an ALM collection")
     void panelsAreTheOnlyExemption() {
-        assertThat(ModuleService.PANELS).containsExactly("generator");
+        assertThat(ModuleService.PANELS).containsExactlyInAnyOrder("generator", "analysis-view");
         assertThat(items()).filteredOn(i -> i.reach() == ModuleDto.Reach.READABLE && i.collection().isEmpty())
-                .extracting(ModuleDto.Item::key).containsExactlyElementsOf(ModuleService.PANELS);
+                .extracting(ModuleDto.Item::key).containsExactlyInAnyOrderElementsOf(ModuleService.PANELS);
         for (String key : ModuleService.PANELS) {
             assertThat(AlmCollections.isKnown(key)).as("panel '%s' must not be a collection", key).isFalse();
             assertThat(AlmCollections.isModule(key)).isFalse();
@@ -73,15 +73,15 @@ class ModuleServiceTest {
         assertThat(item("business-models").reach()).isEqualTo(ModuleDto.Reach.BUILDABLE);
         assertThat(item("releases").reach()).isEqualTo(ModuleDto.Reach.READABLE);
 
-        // Libraries is not waiting for anyone. Every documented path 404s. Rendering these two the
-        // same way would promise a feature that cannot be delivered over the documented API — the
-        // single most misleading thing this UI could do.
-        assertThat(item("libraries").reach()).isEqualTo(ModuleDto.Reach.NO_API);
+        // Libraries is a third case: every documented REST path 404s, but OTA has LibraryFactory and
+        // BaselineFactory (probe 60), so it waits on the Windows sidecar, not on a screen alone.
+        // ⚠️ The rail said NO_API until 2026-12-03 although the feasibility matrix already scored it OTA (#147).
+        assertThat(item("libraries").reach()).isEqualTo(ModuleDto.Reach.NEEDS_SIDECAR);
 
-        // And the Dashboard entries are a third case again: reachable, but only over the Windows
-        // sidecar, so they stay unavailable in any deployment without it.
-        assertThat(item("analysis-view").reach()).isEqualTo(ModuleDto.Reach.NEEDS_SIDECAR);
-        assertThat(item("dashboard-view").reach()).isEqualTo(ModuleDto.Reach.NEEDS_SIDECAR);
+        // The Dashboard entries were "sidecar only" until probe 61 tried REST: Analysis View is a
+        // panel now, and Dashboard View reads over REST with no screen yet.
+        assertThat(item("analysis-view").reach()).isEqualTo(ModuleDto.Reach.READABLE);
+        assertThat(item("dashboard-view").reach()).isEqualTo(ModuleDto.Reach.BUILDABLE);
     }
 
     @Test

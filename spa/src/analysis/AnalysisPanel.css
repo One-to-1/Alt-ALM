@@ -1,0 +1,117 @@
+/* ALM's Analysis View (#124). index.css tokens only. */
+
+.analysis-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  min-height: 0;
+  height: 100%;
+}
+
+.analysis-header h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+  color: var(--text-h);
+}
+
+.analysis-body {
+  display: grid;
+  grid-template-columns: minmax(240px, 2fr) 3fr;
+  gap: var(--space-4);
+  min-height: 0;
+  flex: 1;
+}
+
+@media (max-width: 760px) {
+  .analysis-body {
+    grid-template-columns: 1fr;
+  }
+}
+
+.analysis-tree {
+  overflow: auto;
+  border-inline-end: 1px solid var(--border);
+  padding-inline-end: var(--space-2);
+}
+
+.analysis-tree ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.analysis-tree ul ul {
+  padding-inline-start: var(--space-4);
+}
+
+.analysis-node {
+  display: block;
+  width: 100%;
+  padding: 3px var(--space-2);
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: start;
+  cursor: pointer;
+}
+
+.analysis-node:hover {
+  background: var(--surface-alt);
+}
+
+.analysis-node:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.analysis-folder {
+  color: var(--text-h);
+}
+
+.analysis-item.is-selected {
+  background: var(--surface-alt);
+  color: var(--text-h);
+}
+
+.analysis-muted {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.analysis-detail {
+  overflow: auto;
+}
+
+.analysis-item-detail h3 {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-md);
+  color: var(--text-h);
+}
+
+.analysis-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-1) var(--space-3);
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.analysis-facts dt {
+  color: var(--text-muted);
+}
+
+.analysis-facts dd {
+  margin: 0;
+  color: var(--text);
+}
+
+.analysis-description {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--text);
+  white-space: pre-line;
+}

@@ -315,6 +315,11 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   `?text=`, SPA tab "Similar Defects" on defects (ratio 10-90, on request). ALM gives ids in its order and no score; the
   BFF names the first 50 with one REST read. Live in Firefox on the sandbox. ✅ PR #48: New Defect form
   has "Check for similar defects" (text search on the typed summary, ratio 50, advisory - never blocks Create).
+  ✅ **Analysis View over REST (PR #50, probes 60/61)**: `analysis-item-folders` + `analysis-items` read the whole tree
+  (sandbox 22/79) - the rail's "sidecar only" was never tried against REST. Panel `analysis-view` (Public/Private, ALM's
+  19 system roots folded), item detail incl. a graph's physical-name axes from `filter-data` XML. Rail: Analysis View
+  READABLE, Dashboard View BUILDABLE (REST reads, no screen), Libraries NEEDS_SIDECAR (was NO_API; matrix said OTA).
+  Next: draw Summary graphs (physical -> logical field, multi-level groups).
   Open: Runs (S2: a
   `Not Completed` PUT per instance via RunService, then a verdict on the run) not started. 1386 BFF + 272 SPA.
   ✅ **#61 RESOLVED (2026-12-02, PR #13)**: the test-set -> cycle field is `assign-rcyc` ("Target Cycle"), a writable
