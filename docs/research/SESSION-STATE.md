@@ -307,6 +307,10 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   absent = 503) -> sidecar writes into `alt-alm.rbt.policy-dir` (must be the same dir). `ApiIsReadOnlyTest` has ONE named
   exemption (`RbtController.refreshPolicy`, user-approved) plus a test that every exemption names a real POST. SPA: Risk panel
   button when no policy is loaded; 503 says there is no sidecar. Live: local BFF -> sidecar -> ALM = 200, file written.
+  ✅ **Office server runs the sidecar (PR #45, 2026-12-03)**: the server already had the OTA client machine-wide
+  (TDAPIClient 20.00.0.174) and .NET 4.8. `redeploy.sh` now ships the sidecar and registers task `AltALM-OTA` (SYSTEM, at
+  boot, loopback 8091, no firewall rule); `run.ps1` sets `alt-alm.ota.sidecar-url` when the exe is present. Live on the
+  server: sidecar UP 32-bit, `POST /api/rbt/policy/refresh` for the sandbox = 200 - OTA works under SYSTEM.
   Open: Runs (S2: a
   `Not Completed` PUT per instance via RunService, then a verdict on the run) not started. 1386 BFF + 272 SPA.
   ✅ **#61 RESOLVED (2026-12-02, PR #13)**: the test-set -> cycle field is `assign-rcyc` ("Target Cycle"), a writable
