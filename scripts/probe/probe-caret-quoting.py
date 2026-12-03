@@ -9,8 +9,9 @@ AlmQuery wraps any value containing whitespace in double quotes (probe 26), so s
   H3  father-name takes the same quote forms, with the value as ALM's favorites write it (^<parent path>^)
   H4  father-name filters a whole SUBTREE by backslash path (checked on a folder with grandchildren)
 
-Result (2026-12-03): H2 and H4 confirmed, double quotes refused on father-name even without whitespace; H1
-untested - no multi-word name in the sandbox. See live-probe-log.md, probe 56.
+Result (2026-12-03): H2 and H4 confirmed, double quotes refused on father-name even without whitespace. H1 is
+FALSE: on requirement status (a multi-word lookup value) ^v^ is a 500 while "v" matches the group - carets quote path
+values only. See live-probe-log.md, probe 56.
 
 READ-ONLY. Sandbox only. Output masked, ASCII: counts and statuses, never names.
 
@@ -94,6 +95,21 @@ def main():
         parents = [r for r in req_rows if fn and first_value(r, 'father-name') == fn]
         if fn:
             cases.append(('requirements.father-name', 'requirements', 'father-name', parents, req_rows))
+
+        # H1 on an ordinary field (2026-12-03): no NAME has a space, but a LOOKUP value does - requirement status
+        # 'Not Completed' (probe 26). Compare each quote form with the group count ALM itself reports.
+        st, body = get('/requirements/groups/status')
+        groups = []
+        for g in (body or {}).get('subLevel', []):   # {"subLevel":[{Name, Value, Expression, size, ..}]}
+            v = g.get('Value')
+            if v and ' ' in v:
+                groups.append((v, g.get('size')))
+        print(f'requirements/groups/status: HTTP {st}, {len(groups)} multi-word value(s)')
+        for v, size in groups:
+            print(f'--- requirements.status, a multi-word value ({len(v)} chars), group size {size}')
+            for form, lit in (('"v"', f'"{v}"'), ('^v^', f'^{v}^'), ('v bare', v)):
+                st2, n = count('requirements', 'status', lit)
+                print(f'  {form:8} -> HTTP {st2}, TotalResults {n}')
 
         for label, coll, field, pool, rows in cases:
             if not pool:
