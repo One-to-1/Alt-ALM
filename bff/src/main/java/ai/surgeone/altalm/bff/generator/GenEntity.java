@@ -47,7 +47,13 @@ public enum GenEntity {
      * instance (probe 49), then given its verdict by a write to the run itself. Nameless; it is found again by
      * its instance ({@code testcycl-id}), and goes with its instance on delete (probe 51).
      */
-    RUN("runs", "run", null, Kind.VALUE);
+    RUN("runs", "run", null, Kind.VALUE),
+    /**
+     * P6: a defect's ATTACHED memo picture (data-generator-spec section 6). Nameless as a row - its file name carries
+     * the provenance - and written as an upload plus a description PUT on its defect. It goes with its defect on
+     * delete (probe 58), so cleanup never deletes one on its own.
+     */
+    MEMO_IMAGE("attachments", "attachment", null, Kind.VALUE);
 
     /** What sort of row an entity is, which decides how it is written and how cleanup recognises it. */
     public enum Kind { NAMED, LINK, VALUE }

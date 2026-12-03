@@ -3126,3 +3126,9 @@ probe 51; the defect was the probe's own).
 - Attachments of the defect: **1 before**; `GET attachments?query={parent-id[<id>];parent-type[defect]}` after:
   **0**; `GET attachments/{attId}` after: **404** `qccore.entity-not-found`. **Attachments cascade with their record.**
 - Consequence: generated attached memo images need no cleanup rows of their own (data-generator-spec section 6).
+
+**Built (generator attached pictures, 2026-12-03):** a sandbox run (2 defects, rich text, `attachedImages`)
+FINISHED with 4 rows - 2 defects, 2 `MEMO_IMAGE` uploads. Each defect then held 1 attachment, and its description's
+`<img src>` was the absolute REST URL of the name ALM STORED (`ALTALM-GEN-<run>-DEF-nnn-chart.png`); no slot was left,
+and the image route served it as a real PNG (426 / 380 bytes). A REPLAY cleanup preview lists only the 2 defects and
+refuses nothing: the pictures go with them (above). The run's records were kept.

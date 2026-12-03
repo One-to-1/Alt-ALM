@@ -1529,6 +1529,8 @@ export interface GenerationOptions {
   defectLookupFields?: string[] | null
   /** P5: formatted memo text, with entity-encoded `<<<parameter>>>` tokens in design steps. Off by default. */
   richText?: boolean | null
+  /** P6: attach each defect's picture instead of inlining it (needs `richText`). Off by default. */
+  attachedImages?: boolean | null
 }
 
 export interface GenerationPlan {

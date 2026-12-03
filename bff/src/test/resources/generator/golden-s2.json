@@ -1,6 +1,7 @@
 {
   "preview": {
     "counts": {
+      "attachments": 0,
       "defect-links": 0,
       "defects": 0,
       "design-steps": 0,
@@ -120,6 +121,7 @@
   },
   "run": {
     "counts": {
+      "attachments": 0,
       "defect-links": 0,
       "defects": 0,
       "design-steps": 0,

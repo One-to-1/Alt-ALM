@@ -12,6 +12,8 @@ export interface PlanDraft {
   defectLookupFields: string
   /** P5: formatted memos, and design steps that name their test's parameters as tokens. */
   richText: boolean
+  /** P6: with rich text, a defect's picture is an attachment its description points at, not inline. */
+  attachedImages: boolean
 }
 
 /**
@@ -50,6 +52,7 @@ export const DEFAULT_DRAFT: PlanDraft = {
   containerTypeId: '',
   defectLookupFields: '',
   richText: false,
+  attachedImages: false,
 }
 
 /** The form's draft as the plan the BFF takes. */
@@ -70,6 +73,7 @@ export function toPlan(project: Project, draft: PlanDraft): GenerationPlan {
       containerTypeId: draft.containerTypeId.trim() || null,
       defectLookupFields: lookups.length > 0 ? lookups : null,
       richText: draft.richText,
+      attachedImages: draft.richText && draft.attachedImages,
     },
   }
 }

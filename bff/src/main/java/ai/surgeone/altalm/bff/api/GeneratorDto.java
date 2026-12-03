@@ -60,7 +60,14 @@ public final class GeneratorDto {
      * @param containerTypeId the requirement subtype of a tree's internal nodes; null for the default
      */
     public record OptionsDto(String testSubtypeId, String dateAnchor, String containerTypeId,
-                             java.util.List<String> defectLookupFields, Boolean richText) {
+                             java.util.List<String> defectLookupFields, Boolean richText,
+                             Boolean attachedImages) {
+
+        /** P5's form: no attached pictures. */
+        public OptionsDto(String testSubtypeId, String dateAnchor, String containerTypeId,
+                          java.util.List<String> defectLookupFields, Boolean richText) {
+            this(testSubtypeId, dateAnchor, containerTypeId, defectLookupFields, richText, null);
+        }
 
         public OptionsDto(String testSubtypeId, String dateAnchor, String containerTypeId,
                           java.util.List<String> defectLookupFields) {
@@ -138,7 +145,8 @@ public final class GeneratorDto {
             return new PlanDto(p.domain(), p.project(), p.seed() == null ? null : Long.toString(p.seed()),
                     CountsDto.of(p.counts()), DensityDto.of(p.density()), new OptionsDto(p.options().testSubtypeId(),
                     p.options().dateAnchor() == null ? null : p.options().dateAnchor().toString(),
-                    p.options().containerTypeId(), p.options().defectLookupFields(), p.options().richText()));
+                    p.options().containerTypeId(), p.options().defectLookupFields(), p.options().richText(),
+                    p.options().attachedImages()));
         }
 
         GenerationPlan toPlan() {
@@ -160,7 +168,8 @@ public final class GeneratorDto {
                     new GenerationPlan.Options(options == null ? null : options.testSubtypeId(), anchor,
                             options == null ? null : options.containerTypeId(),
                             options == null ? null : options.defectLookupFields(),
-                            options != null && Boolean.TRUE.equals(options.richText())));
+                            options != null && Boolean.TRUE.equals(options.richText()),
+                            options != null && Boolean.TRUE.equals(options.attachedImages())));
         }
     }
 

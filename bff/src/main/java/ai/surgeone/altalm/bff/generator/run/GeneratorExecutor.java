@@ -279,6 +279,16 @@ public class GeneratorExecutor {
                 long elapsed = clock.millis() - t0;
                 switch (found.state()) {
                     case FOUND -> {
+                        if (node.entity() == GenEntity.MEMO_IMAGE) {
+                            // P6: the picture was filed; its description PUT is idempotent, so it is sent again.
+                            RowOutcome d = writer.memoImageDescription(permit, body.fields().get("defect-id").getFirst(),
+                                    found.id(), body.fields().get("description").getFirst());
+                            if (!d.settled()) {
+                                return halt(run, manifest, ids, meter, key, d.kind(), d.errorId(),
+                                        "recovered picture " + found.id() + ", but its description was not "
+                                                + "stored: " + d.detail());
+                            }
+                        }
                         if (node.entity() == GenEntity.RUN) {
                             // S2: the earlier attempt started this run, but its verdict may not have stored.
                             // A run's status write is idempotent, so it is simply sent again.
@@ -354,6 +364,12 @@ public class GeneratorExecutor {
                 String testType = test instanceof FieldValue.Ref r ? testTypeOf.get(r.nodeKey()) : null;
                 return writer.createInstance(permit, body.fields().get("cycle-id").getFirst(),
                         body.fields().get("test-id").getFirst(), testType);
+            }
+            // P6: an attached picture is an upload, then its defect's description pointing at it.
+            case MEMO_IMAGE -> {
+                return writer.attachMemoImage(permit, body.fields().get("defect-id").getFirst(),
+                        body.fields().get("name").getFirst(), Long.parseLong(body.fields().get("seed").getFirst()),
+                        body.fields().get("description").getFirst());
             }
             // S2: a run is started on its instance, never created (probe 49).
             case RUN -> {

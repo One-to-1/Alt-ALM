@@ -418,7 +418,7 @@ so the `<img src>` MUST use the name ALM returns, not the name sent.)*
    multipart risk), then reference it via that same absolute URL or a `data:` URI — both confirmed to
    survive intact [api-ref §6.6, data-model §6].
 
-**ATTACHED images — design for the next slice (user-approved 2026-12-02; NOT built as of 2026-12-03).** What
+**ATTACHED images — BUILT 2026-12-03 (P6, user-approved 2026-12-02); plan option `attachedImages`, default off.** What
 ships today is inline (`InlineImage`: a seeded PNG as a `data:` URI, inside the defect description; P5). The attached
 variant needs ordering the inline one avoids, because the attachment's address exists only after both the defect
 and the upload:
@@ -436,8 +436,7 @@ and the upload:
 4. **Cleanup** - ✅ **deleting a defect deletes its attachments** (probe 58, 2026-12-03: by-parent query 1 -> 0,
    the attachment's own id -> 404). The existing defect cleanup therefore covers `MEMO_IMAGE` rows; cleanup only
    has to recognise them as gone with their defect, as it does a run with its instance (probe 51).
-5. **Toggle.** A new plan option beside the existing boolean `Options.richText`, e.g. `imageMode: inline | attached`,
-   defaulting to `inline` so existing plans and their digests do not change. ⚠️ Carry it through
+5. **Toggle.** `Options.attachedImages` (boolean, needs `richText`), defaulting to off - inline - so existing plans and their digests do not change. ⚠️ Carry it through
    `GenerationPlan.withDateAnchor`: the P5 live run found a shorter `Options` constructor there silently resetting
    `richText` on every preview.
 

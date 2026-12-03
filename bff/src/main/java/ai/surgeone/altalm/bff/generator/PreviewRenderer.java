@@ -63,7 +63,13 @@ public final class PreviewRenderer {
             for (String field : order) {
                 body.put(field, node.fields().get(field).stream().map(PreviewRenderer::forValidation).toList());
             }
-            for (AlmWriteValidator.Problem p : validator.validate(context.project(), node.entity().entity(), body)) {
+            // P6: a picture row is an upload plus a defect description PUT, not an attachment entity body - so what
+            // is validated is the one field it writes, against the defect's metadata.
+            String entity = node.entity() == GenEntity.MEMO_IMAGE ? GenEntity.DEFECT.entity() : node.entity().entity();
+            if (node.entity() == GenEntity.MEMO_IMAGE) {
+                body = Map.of("description", body.get("description"));
+            }
+            for (AlmWriteValidator.Problem p : validator.validate(context.project(), entity, body)) {
                 problems.add(new RowProblem(node.key(), p.field(), p.code(), p.detail()));
             }
         }
