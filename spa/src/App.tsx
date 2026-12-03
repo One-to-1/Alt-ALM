@@ -956,6 +956,9 @@ function App() {
                       project={selectedProjectKey}
                       collection={collection}
                       columns={available}
+                      view={gridView}
+                      visibleColumns={columns ?? defaultColumns(available)}
+                      writable={!!activeProject?.writable}
                       onApply={(view, cols) => {
                         changeGridView(view)
                         if (cols) changeColumns(cols)

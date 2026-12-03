@@ -107,3 +107,18 @@
 .groupbar-error {
   color: var(--danger);
 }
+
+/* "Save as ALM favorite" (P6, probe 57): the name form sits inline in the grid toolbar. */
+.favorite-save {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.favorite-save .field {
+  width: 14rem;
+}
+
+.favorite-note-error {
+  color: var(--danger);
+}

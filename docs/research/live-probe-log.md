@@ -3109,3 +3109,7 @@ attributed by a before/after snapshot (favorites answer their own `{"Favorites":
 - **H2** it reads back through `GET favorites` (the grid picker's read) exactly as sent.
 - **H3** `PUT favorites/{id}` with only `<name>` -> **200**, renamed in place, `Filter` and `Layout` kept.
 - Not probed: DELETE, a JSON PUT, private favorites, folders other than the module root.
+- **Built (same PR):** "Save as ALM favorite" on the requirements and defects grids. Live through the BFF on the
+  sandbox: `POST /api/records/requirements/favorites` -> **201 COMMITTED** (id 1002); it read back through the picker
+  with filters, sort and columns intact, `Not Completed` stored quoted (`"Not Completed"`) and sendable again (200).
+  A tests grid is refused 400 (module number unverified).
