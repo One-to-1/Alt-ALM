@@ -339,8 +339,12 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   (analysis-item-id + grid position). Panel: folder tree + the page on ALM's grid, each cell via the shared `GraphView`
   (sandbox: 2 of 4 drawn, Age/Trend say why). `customization/entities` lists all 74 collections with their URLs -
   read it before guessing names. Business Models: only `bpm-folder` + `bpm-link` exist, no model entity on REST.
-  Open next: Progress/Trend/Age graphs (need history), a resource create form, Business Models (folders only on
-  REST - OTA for models?). 1511 BFF + 323 SPA tests.
+  ✅ **Age graphs (PR #58, probe 66)**: ALM builds them - sidecar `GET /age-graph` runs `BugFactory.BuildAgeGraph`
+  (⚠️ Filter must be a real TDFilter, else E_INVALIDARG). Rows = ALM's age periods; `AgeGrouping` is NOT applied by the
+  server, so a preset is drawn ungrouped with a `note` the chart shows. Progress/Trend also build over OTA (factory
+  `Build*Graph` with FRDate; `GraphBuilder` + `SetPropertyByName`).
+  Open next: Progress/Trend graphs via OTA (line chart), a resource create form, Business Models (folders only on
+  REST - OTA for models?). 1514 BFF + 324 SPA tests.
   Open: Runs (S2: a
   `Not Completed` PUT per instance via RunService, then a verdict on the run) not started. 1386 BFF + 272 SPA.
   ✅ **#61 RESOLVED (2026-12-02, PR #13)**: the test-set -> cycle field is `assign-rcyc` ("Target Cycle"), a writable

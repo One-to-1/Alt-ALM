@@ -12,6 +12,7 @@ ota-sidecar/bin/Release/net48/altalm-ota-sidecar.exe --credentials <ALM_API_cred
 |---|---|
 | `GET /health` | `{status, bits, otaRegistered}` - registered is not connectable; only an export proves the client/server pair |
 | `GET /similar-defects?domain=D&project=P&ratio=R&(id=N\|text=T)` | ALM's Find Similar Defects (probe 59), read-only: `{ratio, ids}` in ALM's order, no score; with `id` the defect itself is left out |
+| `GET /age-graph?domain=D&project=P[&groupBy=COL][&field=COL&cond=C]...` | ALM's defect Age graph (probe 66), read-only: `BugFactory.BuildAgeGraph` with a `TDFilter` built from the conditions (physical columns, ALM filter grammar) - `{columns, rows:[{name, cells}], total}` |
 | `POST /rbt-policy?domain=D&project=P` | reads the four RBQM tables over OTA (read-only in ALM), writes `D__P.json` into `--policy-dir` (the BFF's `alt-alm.rbt.policy-dir`), returns it |
 
 Refused with 403: a `Host` other than `localhost`/`127.0.0.1` (DNS rebinding), any request carrying `Origin`

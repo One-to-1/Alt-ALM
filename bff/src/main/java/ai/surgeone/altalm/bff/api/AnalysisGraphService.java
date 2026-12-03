@@ -5,7 +5,10 @@ import ai.surgeone.altalm.bff.alm.metadata.FieldDescriptor;
 import ai.surgeone.altalm.bff.alm.read.AlmProjectRef;
 import ai.surgeone.altalm.bff.alm.read.AlmQuery;
 import ai.surgeone.altalm.bff.alm.read.AlmReadRetry;
+import ai.surgeone.altalm.bff.ota.OtaSidecarClient;
 import org.springframework.stereotype.Service;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.List;
 import java.util.Map;
@@ -30,9 +33,16 @@ public class AnalysisGraphService {
     public record AppliedFilter(String field, String label, String condition) {
     }
 
-    /** {@code buckets} is the grid's group shape: {@code value, label, size, children}. */
+    /**
+     * {@code buckets} is the grid's group shape: {@code value, label, size, children}. {@code note} says how what is
+     * drawn differs from ALM's own rendering, when it does - null when it does not.
+     */
     public record Graph(String collection, Axis x, Axis groupBy, List<AppliedFilter> filters,
-                        List<Map<String, Object>> buckets) {
+                        List<Map<String, Object>> buckets, String note) {
+        public Graph(String collection, Axis x, Axis groupBy, List<AppliedFilter> filters,
+                     List<Map<String, Object>> buckets) {
+            this(collection, x, groupBy, filters, buckets, null);
+        }
     }
 
     public static final class Unsupported extends RuntimeException {
@@ -44,17 +54,25 @@ public class AnalysisGraphService {
     private final AnalysisService analysis;
     private final AlmMetadataCatalog metadata;
     private final GridService grids;
+    private final OtaSidecarClient ota;
 
-    public AnalysisGraphService(AnalysisService analysis, AlmMetadataCatalog metadata, GridService grids) {
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+
+    public AnalysisGraphService(AnalysisService analysis, AlmMetadataCatalog metadata, GridService grids,
+                                OtaSidecarClient ota) {
         this.analysis = analysis;
         this.metadata = metadata;
         this.grids = grids;
+        this.ota = ota;
     }
 
     /** @throws NoSuchElementException when the item does not exist */
     public Graph draw(AlmProjectRef project, String id) {
         AnalysisService.Detail detail = analysis.detail(project, id).orElseThrow();
         AnalysisService.Item item = detail.item();
+        if ("AgeGraph".equals(item.subType())) {
+            return age(project, item, detail.graph());
+        }
         if (!"SummaryGraph".equals(item.subType())) {
             throw new Unsupported("Only summary graphs are drawn so far; this one is " + kindOf(item.subType()) + ".");
         }
@@ -96,6 +114,112 @@ public class AnalysisGraphService {
             // unfiltered.
             throw new Unsupported("ALM would not apply this graph's filter over REST, so it is not drawn.");
         }
+    }
+
+    /** ALM's age-grouping presets (probe 65 definitions; the help's "Group at 1 Week" ... "Group at 1 Year"). */
+    private static final Map<String, String> AGE_GROUPING = Map.of(
+            "OneWeek", "at 1 week", "OneMonth", "at 1 month", "SixMonth", "at 6 months", "OneYear", "at 1 year");
+
+    /**
+     * A defect Age graph, computed by ALM itself: the OTA sidecar runs {@code BugFactory.BuildAgeGraph} (probe 66), so
+     * every number is ALM's. Rows are the age periods ALM names ("2D", "3W", "4M"); columns the group-by values.
+     *
+     * <p>⚠️ ALM's server returns the UNGROUPED periods whatever the definition's {@code AgeGrouping} - setting it on
+     * an OTA graph definition changed nothing (probe 66), so ALM's client regroups them. Where ALM's period names fall
+     * against a "1 month" boundary is not documented, so Alt-ALM does not regroup: it draws the periods and says so.
+     */
+    private Graph age(AlmProjectRef project, AnalysisService.Item item, AnalysisService.GraphDefinition def) {
+        if (def == null) {
+            throw new Unsupported("This graph's definition could not be read.");
+        }
+        if (def.sumOfField() != null) {
+            throw new Unsupported("This graph adds up a field rather than counting records; Alt-ALM draws counts only.");
+        }
+        if (!"defect".equals(item.module())) {
+            throw new Unsupported("Age graphs are about defects; this one names another record type.");
+        }
+        String maxAge = def.attribute("MaxAge");
+        if (maxAge != null && !"0".equals(maxAge)) {
+            throw new Unsupported("This age graph leaves out defects older than " + maxAge + " days, a limit Alt-ALM "
+                    + "has not verified ALM applies when it builds the graph for us.");
+        }
+        if (!ota.configured()) {
+            throw new Unsupported("ALM computes age graphs itself, through the OTA sidecar - which this server does "
+                    + "not run.");
+        }
+        List<FieldDescriptor> fields = metadata.fields(project, "defect");
+        Resolver resolve = new Resolver(project, "defects", fields);
+        Axis groupBy = def.groupByField() == null ? null : ownAxis(resolve, def.groupByField(), "splits by");
+
+        Map<String, String> where = new java.util.LinkedHashMap<>();
+        List<AppliedFilter> applied = new java.util.ArrayList<>();
+        List<FrecFilter.Condition> conditions;
+        try {
+            conditions = FrecFilter.conditions(def.filter());
+        } catch (IllegalArgumentException e) {
+            throw new Unsupported("This graph has a filter in a form Alt-ALM does not read. Drawing it without the "
+                    + "filter would show different numbers from ALM's.");
+        }
+        for (FrecFilter.Condition c : conditions) {
+            Axis field = ownAxis(resolve, c.column(), "filters on");
+            String column = c.column().toUpperCase(java.util.Locale.ROOT);
+            if (where.putIfAbsent(column, c.logicalFilter()) != null) {
+                throw new Unsupported("This graph filters " + field.label() + " twice, which Alt-ALM does not combine.");
+            }
+            applied.add(new AppliedFilter(field.name(), field.label(), c.logicalFilter()));
+        }
+
+        OtaSidecarClient.Outcome outcome = ota.ageGraph(project,
+                def.groupByField() == null ? null : def.groupByField().toUpperCase(java.util.Locale.ROOT), where);
+        if (outcome.status() == 0) {
+            throw new Unsupported("The OTA sidecar is not answering, so ALM cannot build this age graph.");
+        }
+        if (!outcome.ok()) {
+            throw new Unsupported("ALM could not build this age graph over OTA.");
+        }
+        JsonNode body = MAPPER.readTree(outcome.body());
+        List<String> columns = new java.util.ArrayList<>();
+        body.path("columns").forEach(c -> columns.add(c.asString()));
+        List<Map<String, Object>> buckets = new java.util.ArrayList<>();
+        for (JsonNode row : body.path("rows")) {
+            String period = row.path("name").asString();
+            long size = 0;
+            List<Map<String, Object>> children = new java.util.ArrayList<>();
+            for (int c = 0; c < columns.size(); c++) {
+                long n = row.path("cells").path(c).asLong();
+                size += n;
+                if (groupBy != null && n > 0) {
+                    children.add(bucket(columns.get(c), n, List.of()));
+                }
+            }
+            buckets.add(bucket(period, size, children));
+        }
+        String grouping = def.attribute("AgeGrouping");
+        String note = grouping == null || "All".equals(grouping) ? null
+                : "ALM groups this graph's ages " + AGE_GROUPING.getOrDefault(grouping, "in custom groups")
+                        + "; these are the ungrouped age periods ALM computes, which Alt-ALM does not regroup.";
+        return new Graph("defects", new Axis("age", "Age"), groupBy, List.copyOf(applied), buckets, note);
+    }
+
+    private static Map<String, Object> bucket(String value, long size, List<Map<String, Object>> children) {
+        Map<String, Object> b = new java.util.LinkedHashMap<>();
+        b.put("value", value);
+        b.put("label", value);
+        b.put("size", size);
+        b.put("expression", "");
+        b.put("drill", value);
+        b.put("children", children);
+        return b;
+    }
+
+    /** OTA filters and groups the defect table only: a related record's column is refused, not followed. */
+    private static Axis ownAxis(Resolver resolve, String physical, String verb) {
+        Axis a = resolve.axis(physical, verb);
+        if (a.name().contains(".")) {
+            throw new Unsupported("This age graph " + verb + " a related record's field, which ALM's age graph "
+                    + "builder does not take from Alt-ALM.");
+        }
+        return a;
     }
 
     /** Characters that would let a filter value close its own clause and start another. */
