@@ -109,6 +109,15 @@ public final class HtmlText {
                 + InlineImage.WIDTH + "\" height=\"" + InlineImage.HEIGHT + "\"></p>";
     }
 
+    /** Stands where an ATTACHED image's address goes; the writer replaces it with the stored name's URL. */
+    public static final String IMAGE_SLOT = "altalm-memo-image-slot";
+
+    /** The image paragraph for an ATTACHED picture: same markup as {@link #image}, its src a {@link #IMAGE_SLOT}. */
+    public static String imageSlot(String alt) {
+        return "<p><img src=\"" + IMAGE_SLOT + "\" alt=\"" + encode(alt) + "\" width=\""
+                + InlineImage.WIDTH + "\" height=\"" + InlineImage.HEIGHT + "\"></p>";
+    }
+
     /** A whole memo document from blocks this class built. */
     public static String document(List<String> blocks) {
         return "<html><body>" + String.join("", blocks) + "</body></html>";

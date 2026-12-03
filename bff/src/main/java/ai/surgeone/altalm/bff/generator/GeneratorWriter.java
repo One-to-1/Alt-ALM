@@ -4,6 +4,8 @@ import ai.surgeone.altalm.bff.alm.read.AlmAccessPolicy;
 import ai.surgeone.altalm.bff.alm.read.AlmProjectRef;
 import ai.surgeone.altalm.bff.alm.read.AlmReadRetry;
 import ai.surgeone.altalm.bff.alm.write.AlmWriteValidator;
+import ai.surgeone.altalm.bff.alm.read.AlmAttachmentClient;
+import ai.surgeone.altalm.bff.api.AttachmentService;
 import ai.surgeone.altalm.bff.api.LinkService;
 import ai.surgeone.altalm.bff.api.InstanceService;
 import ai.surgeone.altalm.bff.api.RecordService;
@@ -54,15 +56,25 @@ public class GeneratorWriter {
     private final LinkService links;
     private final InstanceService instances;
     private final RunService runs;
+    private final AttachmentService attachments;
+    private final AlmAttachmentClient attachmentReads;
 
     @org.springframework.beans.factory.annotation.Autowired
     public GeneratorWriter(GeneratorGate gate, RecordService records, LinkService links, InstanceService instances,
-                           RunService runs) {
+                           RunService runs, AttachmentService attachments, AlmAttachmentClient attachmentReads) {
         this.gate = gate;
         this.records = records;
         this.links = links;
         this.instances = instances;
         this.runs = runs;
+        this.attachments = attachments;
+        this.attachmentReads = attachmentReads;
+    }
+
+    /** P4b S2 wiring: runs, no attached pictures. */
+    public GeneratorWriter(GeneratorGate gate, RecordService records, LinkService links, InstanceService instances,
+                           RunService runs) {
+        this(gate, records, links, instances, runs, null, null);
     }
 
     /** P4b S1 wiring: instances, no runs. */
@@ -108,6 +120,70 @@ public class GeneratorWriter {
                     v.settled() ? started.detail()
                             : "the run started (" + started.id() + ") but its verdict was not stored: " + v.detail(),
                     started.requests() + v.requests());
+        } catch (RuntimeException e) {
+            return fromException(e, permit.project());
+        }
+    }
+
+    /**
+     * P6: files a defect's generated picture as an ATTACHMENT and points its description at it - two writes, like
+     * {@link #startRun}: the upload ({@link AttachmentService#uploadMemoImage}, rich content, verified on a 5xx by
+     * size), then the description with {@link ai.surgeone.altalm.bff.generator.plan.HtmlText#IMAGE_SLOT} replaced
+     * by the absolute address of the name ALM STORED (probe 40 renames a duplicate; probe 37 resolves by name).
+     *
+     * <p>A picture filed whose description did not store comes back unsettled WITH the attachment's id; resume finds
+     * it by its file name and sends the description again ({@link #memoImageDescription}), an idempotent PUT.
+     */
+    public RowOutcome attachMemoImage(WritePermit permit, String defectId, String fileName, long seed,
+                                      String description) {
+        Objects.requireNonNull(permit, "permit");
+        try {
+            if (attachments == null || attachmentReads == null) {
+                throw new IllegalStateException("this writer was built without attachment support");
+            }
+            gate.requireExecutable(permit);
+            WriteDto.WriteResponse up = attachments.uploadMemoImage(permit.project(), GenEntity.DEFECT.collection(),
+                    defectId, fileName, ai.surgeone.altalm.bff.generator.plan.InlineImage.png(seed));
+            // The upload lists the attachments before and verifies after a 5xx: two reads around the write.
+            RowOutcome filed = plusRequests(classify(up, permit.project()), 1);
+            if (!filed.settled()) {
+                return filed;
+            }
+            RowOutcome d = memoImageDescription(permit, defectId, filed.id(), description);
+            return new RowOutcome(d.settled() ? filed.kind() : d.kind(), filed.id(), filed.outcome(),
+                    filed.verified(), filed.retried(), d.settled() ? filed.errorId() : d.errorId(),
+                    d.settled() ? filed.detail()
+                            : "the picture was filed (" + filed.id() + ") but the description was not stored: "
+                                    + d.detail(),
+                    filed.requests() + d.requests());
+        } catch (RuntimeException e) {
+            return fromException(e, permit.project());
+        }
+    }
+
+    /** Puts a defect's description back with its filed picture's address in the slot. Idempotent. */
+    public RowOutcome memoImageDescription(WritePermit permit, String defectId, String attachmentId,
+                                           String description) {
+        Objects.requireNonNull(permit, "permit");
+        try {
+            gate.requireExecutable(permit);
+            String stored = attachmentReads.list(permit.project(), GenEntity.DEFECT.collection(), defectId).stream()
+                    .filter(a -> a.id().equals(attachmentId)).map(AlmAttachmentClient.AlmAttachment::name)
+                    .findFirst()
+                    .orElseThrow(() -> new IllegalStateException("picture " + attachmentId
+                            + " is not listed on defect " + defectId));
+            String src = attachmentReads.memoSrc(permit.project(), GenEntity.DEFECT.collection(), defectId, stored);
+            String html = description.replace(ai.surgeone.altalm.bff.generator.plan.HtmlText.IMAGE_SLOT,
+                    src.replace("&", "&amp;").replace("\"", "&quot;"));
+            WriteDto.WriteResponse w = records.update(permit.project(), GenEntity.DEFECT.collection(), defectId,
+                    Map.of("description", List.of(html)), Map.of());
+            boolean took = w != null && ("COMMITTED".equals(w.outcome())
+                    || ("UNKNOWN".equals(w.outcome()) && w.verified()));
+            RowOutcome c = classify(w, permit.project());
+            return took
+                    ? new RowOutcome(RowOutcome.Kind.COMMITTED, attachmentId, w.outcome(), w.verified(), w.retried(),
+                            "", "picture filed and shown in the description", c.requests() + 1)
+                    : plusRequests(c, 1);
         } catch (RuntimeException e) {
             return fromException(e, permit.project());
         }
@@ -278,6 +354,8 @@ public class GeneratorWriter {
             // instance, and the generator starts at most one run per instance (the gate).
             List<String> ids = entity == GenEntity.RUN
                     ? requireRuns().runsOf(permit.project(), identity.get("testcycl-id"))
+                    : entity == GenEntity.MEMO_IMAGE
+                    ? memoImagesOf(permit, identity.get("defect-id"), identity.get("name"))
                     : records.findByIdentity(permit.project(), entity.collection(), identity);
             if (ids.isEmpty()) {
                 return new Lookup(Lookup.State.ABSENT, null, "");
@@ -295,6 +373,22 @@ public class GeneratorWriter {
         } catch (RuntimeException e) {
             return new Lookup(Lookup.State.FAILED, null, describe(e));
         }
+    }
+
+    /**
+     * A defect's attachments filed under this picture's name - or under ALM's rename of it ({@code x.png} ->
+     * {@code x1.png}, probe 40). The name carries the run's provenance, so nothing else can match.
+     */
+    private List<String> memoImagesOf(WritePermit permit, String defectId, String fileName) {
+        if (attachmentReads == null) {
+            throw new IllegalStateException("this writer was built without attachment support");
+        }
+        String stem = fileName.endsWith(".png") ? fileName.substring(0, fileName.length() - 4) : fileName;
+        java.util.regex.Pattern renamed = java.util.regex.Pattern.compile(
+                java.util.regex.Pattern.quote(stem) + "[0-9]*\\.png");
+        return attachmentReads.list(permit.project(), GenEntity.DEFECT.collection(), defectId).stream()
+                .filter(a -> renamed.matcher(a.name()).matches())
+                .map(AlmAttachmentClient.AlmAttachment::id).toList();
     }
 
     /**

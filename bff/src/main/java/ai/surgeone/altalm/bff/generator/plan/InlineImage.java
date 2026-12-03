@@ -22,7 +22,7 @@ import java.util.Base64;
  * <p>Deterministic: the same seed draws the same pixels, and the PNG encoder writes no timestamp, so the digest
  * of a plan with images is stable across resolves. Headless - no display is touched.
  */
-final class InlineImage {
+public final class InlineImage {
 
     static final int WIDTH = 120;
     static final int HEIGHT = 48;
@@ -33,6 +33,18 @@ final class InlineImage {
 
     /** A bar chart as {@code data:image/png;base64,...}. */
     static String barChart(SplitMix64 r) {
+        return "data:image/png;base64," + Base64.getEncoder().encodeToString(png(r));
+    }
+
+    /**
+     * The same picture as PNG bytes - what an ATTACHED memo image uploads. Re-drawn from its seed at send time, so
+     * the bytes never sit in the plan or its digest; the same seed always gives the same bytes.
+     */
+    public static byte[] png(long seed) {
+        return png(new SplitMix64(seed));
+    }
+
+    private static byte[] png(SplitMix64 r) {
         BufferedImage img = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_INT_RGB);
         int background = 0xF4F6F9;
         for (int y = 0; y < HEIGHT; y++) {
@@ -61,7 +73,7 @@ final class InlineImage {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-        return "data:image/png;base64," + Base64.getEncoder().encodeToString(out.toByteArray());
+        return out.toByteArray();
     }
 
     private static int darker(int rgb, int step) {

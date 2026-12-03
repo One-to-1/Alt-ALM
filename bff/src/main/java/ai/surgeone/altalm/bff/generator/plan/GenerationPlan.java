@@ -212,9 +212,14 @@ public record GenerationPlan(String domain, String project, Long seed, Counts co
      *                        not (probe 44: {@code severity} is required on the sandbox). A field
      *                        that is not a LookupList with a non-empty list is a preview problem,
      *                        never an invented value
+     * @param richText        P5: formatted memos and parameter tokens
+     * @param attachedImages  P6: with {@code richText}, a defect's picture is an ATTACHMENT its description points
+     *                        at ({@link GenEntity#MEMO_IMAGE}) rather than an inline {@code data:} PNG. Off by
+     *                        default, so a plan that does not ask resolves to exactly the nodes - and digest - it did
      */
     public record Options(String testSubtypeId, LocalDate dateAnchor, String containerTypeId,
-                          java.util.List<String> defectLookupFields, boolean richText) {
+                          java.util.List<String> defectLookupFields, boolean richText,
+                          boolean attachedImages) {
 
         public static final String DEFAULT_TEST_SUBTYPE = "MANUAL";
         /**
@@ -233,10 +238,16 @@ public record GenerationPlan(String domain, String project, Long seed, Counts co
                     : defectLookupFields.stream().map(f -> f == null ? "" : f.strip()).distinct().toList();
         }
 
+        /** P5's options: inline pictures. */
+        public Options(String testSubtypeId, LocalDate dateAnchor, String containerTypeId,
+                       java.util.List<String> defectLookupFields, boolean richText) {
+            this(testSubtypeId, dateAnchor, containerTypeId, defectLookupFields, richText, false);
+        }
+
         /** S7's options: plain memo text. */
         public Options(String testSubtypeId, LocalDate dateAnchor, String containerTypeId,
                        java.util.List<String> defectLookupFields) {
-            this(testSubtypeId, dateAnchor, containerTypeId, defectLookupFields, false);
+            this(testSubtypeId, dateAnchor, containerTypeId, defectLookupFields, false, false);
         }
 
         /** S6's options: the default defect lookups. */
@@ -275,6 +286,6 @@ public record GenerationPlan(String domain, String project, Long seed, Counts co
     public GenerationPlan withDateAnchor(LocalDate anchor) {
         return new GenerationPlan(domain, project, seed, counts, density,
                 new Options(options.testSubtypeId(), anchor, options.containerTypeId(),
-                        options.defectLookupFields(), options.richText()));
+                        options.defectLookupFields(), options.richText(), options.attachedImages()));
     }
 }

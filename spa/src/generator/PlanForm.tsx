@@ -155,6 +155,20 @@ export function PlanForm({ draft, onChange, disabled }: Props) {
             which ALM binds to the parameters the generator creates first.
           </InfoTip>
         </label>
+        <label className="gen-field gen-check">
+          <input
+            type="checkbox"
+            checked={draft.richText && draft.attachedImages}
+            disabled={!draft.richText}
+            onChange={(e) => onChange({ ...draft, attachedImages: e.target.checked })}
+          />
+          <span>Attach each defect&apos;s picture instead of embedding it</span>
+          <InfoTip label="attached pictures">
+            Off: the picture is part of the description itself. On: each defect is created first, its picture is
+            filed as an attachment, and the description is updated to show it - one more row per defect. Needs rich
+            text. The pictures go with their defects when a run is cleaned up.
+          </InfoTip>
+        </label>
       </fieldset>
     </form>
   )

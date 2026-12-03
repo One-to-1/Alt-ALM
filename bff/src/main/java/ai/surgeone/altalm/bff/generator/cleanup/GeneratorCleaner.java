@@ -235,6 +235,10 @@ public class GeneratorCleaner {
                 // runs are not a collection the record API deletes. Recorded only to tell ours from others'.
                 continue;
             }
+            if (GenEntity.ofCollection(s.collection()).orElseThrow() == GenEntity.MEMO_IMAGE) {
+                // P6: an attached memo picture goes with its defect (probe 58) - never deleted on its own.
+                continue;
+            }
             byCollection.computeIfAbsent(s.collection(), c -> new ArrayList<>()).add(s);
         }
 

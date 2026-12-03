@@ -84,6 +84,37 @@ class RichTextPlanTest {
                         .contains("<img src=\"data:image/png;base64,iVBORw0KGgo"));
     }
 
+    private ResolvedRun resolveAttached() {
+        GenerationPlan.Counts counts = new GenerationPlan.Counts(1, 2, 0, 1, 0, 0, 0, 0, 0, 2, 2, 2);
+        GenerationPlan plan = new GenerationPlan("DOM", "SANDBOX", 11L, counts, new GenerationPlan.Density(0),
+                new GenerationPlan.Options("MANUAL", ANCHOR, null, null, true, true));
+        return resolver.resolve(plan, ctx, "000000", 11L);
+    }
+
+    @Test
+    @DisplayName("P6 attached pictures: each defect is followed by its MEMO_IMAGE row, the defect created without one")
+    void attachedImages() {
+        List<GenNode> nodes = resolveAttached().nodes();
+        List<GenNode> defects = nodes.stream().filter(n -> n.entity() == GenEntity.DEFECT).toList();
+        List<GenNode> images = nodes.stream().filter(n -> n.entity() == GenEntity.MEMO_IMAGE).toList();
+        assertThat(images).hasSameSizeAs(defects).isNotEmpty();
+        for (GenNode d : defects) {
+            assertThat(text(d, "description")).contains("<table").doesNotContain("<img");
+            GenNode img = nodes.get(nodes.indexOf(d) + 1);
+            assertThat(img.entity()).isEqualTo(GenEntity.MEMO_IMAGE);
+            assertThat(img.dependsOn()).containsExactly(d.key());
+            assertThat(text(img, "name")).isEqualTo(text(d, "name") + "-chart.png");
+            // The description it puts back is the defect's own, plus the picture whose address fills the slot.
+            assertThat(text(img, "description")).startsWith(text(d, "description").replace("</body></html>", ""))
+                    .contains("<img src=\"" + HtmlText.IMAGE_SLOT + "\"").doesNotContain("data:image");
+            assertThat(InlineImage.png(Long.parseLong(text(img, "seed"))))
+                    .startsWith((byte) 0x89, (byte) 'P', (byte) 'N', (byte) 'G');
+        }
+        // Deterministic, and a different plan from inline - the inline one's digest is untouched (offIsPlain).
+        assertThat(resolveAttached().digest()).isEqualTo(resolveAttached().digest())
+                .isNotEqualTo(resolve(true).digest());
+    }
+
     @Test
     @DisplayName("a generated picture is a real PNG, the same for the same seed, different for another")
     void inlineImageDeterministic() {

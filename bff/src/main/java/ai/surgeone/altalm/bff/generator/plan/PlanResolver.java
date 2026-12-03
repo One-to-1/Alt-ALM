@@ -571,6 +571,7 @@ public final class PlanResolver {
         for (int i = 1; i <= count; i++) {
             String key = key(GenEntity.DEFECT.code(), i);
             SequencedMap<String, FieldValue> extra = new LinkedHashMap<>();
+            AttachedImage attached = null;
             // The order probes 38 and 44 committed: name, detected-by, creation-time, severity.
             extra.put("detected-by", FieldValue.literal(FieldStrategies.user(context.users(), defRng)));
             extra.put("creation-time", FieldValue.literal(
@@ -591,13 +592,26 @@ public final class PlanResolver {
                 blocks.add(HtmlText.table(List.of(
                         List.of("Environment", ENVIRONMENTS.get(rr.nextInt(ENVIRONMENTS.size()))),
                         List.of("Build", "1." + rr.nextInt(10) + "." + rr.nextInt(100)))));
-                // And the picture a reporter attaches: an inline PNG (InlineImage says why not an attachment).
-                blocks.add(HtmlText.image(rr, "Response times before and after the failure"));
-                extra.put("description", FieldValue.literal(HtmlText.document(blocks)));
+                String alt = "Response times before and after the failure";
+                if (plan.options().attachedImages()) {
+                    // P6: the defect is created without its picture; a MEMO_IMAGE row then uploads it and puts
+                    // the description back WITH it, pointing at the name ALM stored (spec section 6).
+                    extra.put("description", FieldValue.literal(HtmlText.document(blocks)));
+                    blocks.add(HtmlText.imageSlot(alt));
+                    attached = new AttachedImage(rr.nextLong(), HtmlText.document(blocks));
+                } else {
+                    // The picture a reporter attaches, as an inline PNG.
+                    blocks.add(HtmlText.image(rr, alt));
+                    extra.put("description", FieldValue.literal(HtmlText.document(blocks)));
+                }
             } else {
                 extra.put("description", FieldValue.literal(HtmlText.paragraphs(symptoms)));
             }
-            nodes.add(named(key, GenEntity.DEFECT, 0, runId, i, null, List.of(), extra));
+            GenNode defect = named(key, GenEntity.DEFECT, 0, runId, i, null, List.of(), extra);
+            nodes.add(defect);
+            if (attached != null) {
+                nodes.add(memoImage(key, i, defect, attached));
+            }
             defectKeys.add(key);
         }
 
@@ -846,6 +860,31 @@ public final class PlanResolver {
      * as inserted). Identity is {@code {name, parent-id}}: unique per run, and probe 42 showed ALM
      * matches names case-insensitively, which these upper-case, run-scoped names survive.
      */
+    /** An attached picture's seed, and the description its defect gets once the picture is filed. */
+    private record AttachedImage(long seed, String description) {
+    }
+
+    /**
+     * A defect's ATTACHED picture (P6): a nameless row keyed by its defect and its file name - the defect's own
+     * generated name plus {@code -chart.png}, so the provenance is in the file name. The seed re-draws the PNG at
+     * send time ({@link InlineImage#png}); the description carries {@link HtmlText#IMAGE_SLOT} for its address.
+     */
+    static final String MEMO_IMAGE_TAG = "IMG";
+
+    private GenNode memoImage(String defectKey, int ordinal, GenNode defect, AttachedImage image) {
+        String file = ((FieldValue.Literal) defect.single("name")).value() + "-chart.png";
+        SequencedMap<String, List<FieldValue>> fields = new LinkedHashMap<>();
+        fields.put("defect-id", List.of(FieldValue.ref(defectKey)));
+        fields.put("name", List.of(FieldValue.literal(file)));
+        fields.put("seed", List.of(FieldValue.literal(Long.toString(image.seed()))));
+        fields.put("description", List.of(FieldValue.literal(image.description())));
+        SequencedMap<String, FieldValue> identity = new LinkedHashMap<>();
+        identity.put("defect-id", FieldValue.ref(defectKey));
+        identity.put("name", FieldValue.literal(file));
+        return new GenNode(key(MEMO_IMAGE_TAG, ordinal), GenEntity.MEMO_IMAGE, 1, fields, identity,
+                List.of(defectKey));
+    }
+
     private GenNode named(String key, GenEntity entity, int level, String runId, int ordinal,
                           FieldValue parent, List<String> dependsOn, SequencedMap<String, FieldValue> extra) {
         FieldValue name = FieldValue.literal(ProvenanceNames.name(prefix, runId, entity, ordinal));
