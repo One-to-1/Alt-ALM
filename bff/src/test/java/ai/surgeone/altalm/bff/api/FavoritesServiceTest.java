@@ -14,7 +14,7 @@ class FavoritesServiceTest {
     private static final String JSON = """
             {"Favorites":[
               {"id":7,"name":"Open high","is-public":true,
-               "Filter":{"Where":{"Field":[{"Name":"status","Value":"Open"},{"Name":"priority","Value":"1-High OR 2-Medium"}]},
+               "Filter":{"Where":{"Field":[{"Name":"status","Value":"Open"},{"Name":"priority","Value":"1-High OR 2-Medium"},{"Name":"father-name","Value":"^Requirements\\\\A B^"}]},
                          "Sort":{"Field":[{"Name":"name","Direction":"ASC","Order":2},{"Name":"id","Direction":"DESC","Order":1}]},
                          "Grouping":{"Field":[]},"KeepHierarchical":false,"KeepDescendants":false,"Entity":"defect"},
                "Layout":{"ViewLogicalName":"x","columns":[{"Name":"id","Width":60,"Entity":"defect"},{"Name":"name","Width":200,"Entity":"defect"}]}},
@@ -29,10 +29,24 @@ class FavoritesServiceTest {
         assertThat(f).hasSize(1);
         FavoritesService.Favorite open = f.getFirst();
         assertThat(open.name()).isEqualTo("Open high");
-        assertThat(open.filters()).isEqualTo(Map.of("status", "Open", "priority", "1-High OR 2-Medium"));
+        // An OR expression is not a literal the grid can send; a caret-quoted path is (probe 56).
+        assertThat(open.filters()).isEqualTo(Map.of("status", "Open", "father-name", "^Requirements\\A B^"));
+        assertThat(open.unsentFilters()).containsExactly("priority");
         assertThat(open.sort()).isEqualTo("id");
         assertThat(open.desc()).isTrue();
         assertThat(open.columns()).containsExactly("id", "name");
+    }
+
+    @Test
+    @DisplayName("only a bare token or ONE wrapped literal is sendable - never an expression")
+    void sendable() {
+        assertThat(FavoritesService.sendable("5-High")).isTrue();
+        assertThat(FavoritesService.sendable("\"2-Medium x\"")).isTrue();
+        assertThat(FavoritesService.sendable("^Root\\Folder A^")).isTrue();
+        assertThat(FavoritesService.sendable("5-High Or \"2-Medium x\"")).isFalse();
+        assertThat(FavoritesService.sendable("\"a\" Or \"b\"")).isFalse();
+        assertThat(FavoritesService.sendable("Not Completed")).isFalse();
+        assertThat(FavoritesService.sendable("")).isFalse();
     }
 
     @Test
