@@ -160,7 +160,6 @@ public final class GeneratorFixtures {
      */
     public static GeneratorProperties executingProperties(Path manifestDir) {
         GeneratorProperties p = new GeneratorProperties();
-        p.setAllowedProjects(List.of(GeneratorProperties.SANDBOX));
         p.setExecuteEnabled(true);
         p.setManifestDir(manifestDir);
         return p;

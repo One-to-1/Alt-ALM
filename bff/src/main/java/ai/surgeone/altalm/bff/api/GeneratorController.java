@@ -135,7 +135,7 @@ public class GeneratorController {
         HttpStatus status;
         String error;
         switch (r.code()) {
-            case NOT_ALLOWLISTED, NOT_ENROLLED, NON_SANDBOX, EXECUTE_DISABLED, PROJECT_MISMATCH -> {
+            case NOT_ENROLLED, NON_SANDBOX, EXECUTE_DISABLED, PROJECT_MISMATCH -> {
                 status = HttpStatus.FORBIDDEN;
                 error = "access-denied";
             }

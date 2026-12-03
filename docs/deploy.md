@@ -41,7 +41,8 @@ alt-alm.alm.readable-projects=DOM1/PROJ1,DOM2/PROJ2,DOMAIN/PROJECT
 ```
 
 It appears in the project picker after the restart and is writable at once. The record generator follows the same list
-(`alt-alm.generator.allowed-projects=@enrolled`, `execute-enabled=true`), so it can generate into it too. Risk
+(enrolment is its only allowlist since 2026-12-03; `execute-enabled=true`), so it can generate into it too. An old
+`alt-alm.generator.allowed-projects` line is ignored and can be deleted. Risk
 analysis needs that project's policy file once: open an analysis-type requirement, Risk Analysis tab, **Read policy from
 ALM** (uses the OTA sidecar). Nothing else needs setting up per project.
 

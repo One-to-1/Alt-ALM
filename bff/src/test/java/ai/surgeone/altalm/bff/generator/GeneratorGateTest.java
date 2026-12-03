@@ -27,16 +27,15 @@ class GeneratorGateTest {
 
     private final AlmAccessPolicy policy = new AlmAccessPolicy(SANDBOX, Set.of(OTHER));
 
-    private static GeneratorProperties props(List<String> allowed, boolean nonSandbox, boolean execute) {
+    private static GeneratorProperties props(boolean nonSandbox, boolean execute) {
         GeneratorProperties p = new GeneratorProperties();
-        p.setAllowedProjects(allowed);
         p.setAllowNonSandbox(nonSandbox);
         p.setExecuteEnabled(execute);
         return p;
     }
 
-    private GeneratorGate gate(List<String> allowed, boolean nonSandbox, boolean execute) {
-        return new GeneratorGate(props(allowed, nonSandbox, execute), policy);
+    private GeneratorGate gate(boolean nonSandbox, boolean execute) {
+        return new GeneratorGate(props(nonSandbox, execute), policy);
     }
 
     private static Refusal.Code codeOf(Runnable r) {
@@ -49,57 +48,36 @@ class GeneratorGateTest {
     }
 
     @Test
-    @DisplayName("⚠️ the default — an empty allowlist — refuses even the sandbox")
-    void emptyAllowlistRefusesEverything() {
+    @DisplayName("2026-12-03: no second allowlist - every enrolled project is a target, the sandbox included")
+    void enrolmentIsTheAllowlist() {
         GeneratorGate g = new GeneratorGate(new GeneratorProperties(), policy);
-        assertThat(codeOf(() -> g.requirePlannable(SANDBOX))).isEqualTo(Refusal.Code.NOT_ALLOWLISTED);
-    }
-
-    @Test
-    @DisplayName("'@sandbox' means the credentialed project")
-    void sandboxSymbol() {
-        assertThat(gate(List.of("@sandbox"), false, false).requirePlannable(SANDBOX)).isEqualTo(SANDBOX);
-    }
-
-    @Test
-    @DisplayName("enrolled is not allowlisted: being editable is not consent to fill a project with fake rows")
-    void enrolledButNotAllowlisted() {
-        assertThat(codeOf(() -> gate(List.of("@sandbox"), true, true).requirePlannable(OTHER)))
-                .isEqualTo(Refusal.Code.NOT_ALLOWLISTED);
-    }
-
-    @Test
-    @DisplayName("allowlisting a project that is not enrolled fails startup, naming the property and never the value")
-    void allowlistedButNotEnrolledFailsStartup() {
-        assertThatThrownBy(() -> gate(List.of("DOM/NOT-ENROLLED"), true, true))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("allowed-projects[0]")
-                .hasMessageNotContaining("NOT-ENROLLED");
-        assertThatThrownBy(() -> gate(List.of("no-slash"), true, true))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageNotContaining("no-slash");
+        assertThat(g.requirePlannable(SANDBOX)).isEqualTo(SANDBOX);
+        assertThat(g.requirePlannable(OTHER)).isEqualTo(OTHER);
+        assertThat(g.allowedProjects()).containsExactlyInAnyOrder(SANDBOX, OTHER);
+        // Execution is still a separate switch, off by default.
+        assertThat(codeOf(() -> g.permit(SANDBOX, "d", preview("abc123", "d")))).isEqualTo(Refusal.Code.EXECUTE_DISABLED);
     }
 
     @Test
     @DisplayName("a non-sandbox project is refused unless allow-non-sandbox is on")
     void nonSandbox() {
-        assertThat(codeOf(() -> gate(List.of("DOM/OTHER-TEAM"), false, true).requirePlannable(OTHER)))
+        assertThat(codeOf(() -> gate(false, true).requirePlannable(OTHER)))
                 .isEqualTo(Refusal.Code.NON_SANDBOX);
-        assertThat(gate(List.of("DOM/OTHER-TEAM"), true, true).requirePlannable(OTHER)).isEqualTo(OTHER);
+        assertThat(gate(true, true).requirePlannable(OTHER)).isEqualTo(OTHER);
     }
 
     @Test
     @DisplayName("a project nobody enrolled is refused, and so is no project at all")
     void strangers() {
-        GeneratorGate g = gate(List.of("@sandbox"), true, true);
-        assertThat(codeOf(() -> g.requirePlannable(STRANGER))).isEqualTo(Refusal.Code.NOT_ALLOWLISTED);
-        assertThat(codeOf(() -> g.requirePlannable(null))).isEqualTo(Refusal.Code.NOT_ALLOWLISTED);
+        GeneratorGate g = gate(true, true);
+        assertThat(codeOf(() -> g.requirePlannable(STRANGER))).isEqualTo(Refusal.Code.NOT_ENROLLED);
+        assertThat(codeOf(() -> g.requirePlannable(null))).isEqualTo(Refusal.Code.NOT_ENROLLED);
     }
 
     @Test
     @DisplayName("execution is off by default: preview works, permit is refused")
     void executeDisabledByDefault() {
-        GeneratorGate g = gate(List.of("@sandbox"), false, false);
+        GeneratorGate g = gate(false, false);
         g.requirePlannable(SANDBOX); // planning is fine
         assertThat(codeOf(() -> g.permit(SANDBOX, "d", preview("abc123", "d")))).isEqualTo(Refusal.Code.EXECUTE_DISABLED);
     }
@@ -107,7 +85,7 @@ class GeneratorGateTest {
     @Test
     @DisplayName("⚠️ a run whose digest differs from the approved preview is refused")
     void planChanged() {
-        GeneratorGate g = gate(List.of("@sandbox"), false, true);
+        GeneratorGate g = gate(false, true);
         assertThat(codeOf(() -> g.permit(SANDBOX, "previewed", preview("abc123", "now-different"))))
                 .isEqualTo(Refusal.Code.PLAN_CHANGED);
         assertThat(codeOf(() -> g.permit(SANDBOX, null, preview("abc123", "x")))).isEqualTo(Refusal.Code.PLAN_CHANGED);
@@ -123,7 +101,7 @@ class GeneratorGateTest {
     @Test
     @DisplayName("⚠️ a run executes only if its current preview has ZERO problems")
     void problemsRefuseThePermit() {
-        GeneratorGate g = gate(List.of("@sandbox"), false, true);
+        GeneratorGate g = gate(false, true);
         DryRunPreview withProblem = preview("abc123", "same", new RowProblem(RowProblem.PLAN,
                 "options.testSubtypeId", "unknown-subtype", "'X' is not a test subtype"));
 
@@ -142,13 +120,15 @@ class GeneratorGateTest {
     @Test
     @DisplayName("a permit is re-checked before each write: gates 1–3 and the execute switch")
     void requireExecutable() {
-        WritePermit permit = gate(List.of("@sandbox"), false, true).permit(SANDBOX, "d", preview("abc123", "d"));
-        gate(List.of("@sandbox"), false, true).requireExecutable(permit); // still fine
-        assertThat(codeOf(() -> gate(List.of(), false, true).requireExecutable(permit)))
-                .isEqualTo(Refusal.Code.NOT_ALLOWLISTED);
-        assertThat(codeOf(() -> gate(List.of("@sandbox"), false, false).requireExecutable(permit)))
+        WritePermit permit = gate(false, true).permit(SANDBOX, "d", preview("abc123", "d"));
+        gate(false, true).requireExecutable(permit); // still fine
+        GeneratorGate unenrolled = new GeneratorGate(props(false, true),
+                new AlmAccessPolicy(new AlmProjectRef("DOM", "ELSEWHERE"), Set.of()));
+        assertThat(codeOf(() -> unenrolled.requireExecutable(permit)))
+                .isEqualTo(Refusal.Code.NOT_ENROLLED);
+        assertThat(codeOf(() -> gate(false, false).requireExecutable(permit)))
                 .isEqualTo(Refusal.Code.EXECUTE_DISABLED);
-        assertThat(codeOf(() -> gate(List.of("@sandbox"), false, true).requireExecutable(null)))
+        assertThat(codeOf(() -> gate(false, true).requireExecutable(null)))
                 .isEqualTo(Refusal.Code.EXECUTE_DISABLED);
     }
 
@@ -160,7 +140,7 @@ class GeneratorGateTest {
     @Test
     @DisplayName("refusal details name projects by pseudonym only")
     void detailsArePseudonymous() {
-        GeneratorGate g = gate(List.of("@sandbox"), false, false);
+        GeneratorGate g = gate(false, false);
         for (Runnable r : List.<Runnable>of(() -> g.requirePlannable(OTHER), () -> g.requirePlannable(STRANGER))) {
             try {
                 r.run();
@@ -179,7 +159,7 @@ class GeneratorGateTest {
     @Test
     @DisplayName("checkPlan: a well-formed plan passes, and the seed is not its business")
     void checkPlanAccepts() {
-        GeneratorGate g = gate(List.of(), false, false);
+        GeneratorGate g = gate(false, false);
         g.checkPlan(plan(null, 2, 3, 4, 0.7));
         g.checkPlan(plan(1L, 0, 0, 1, 1.0));
     }
@@ -187,7 +167,7 @@ class GeneratorGateTest {
     @Test
     @DisplayName("checkPlan: negative counts, density outside [0,1] and an empty plan are PLAN_INVALID")
     void checkPlanRefusesMalformed() {
-        GeneratorGate g = gate(List.of(), false, false);
+        GeneratorGate g = gate(false, false);
         for (GenerationPlan bad : List.of(plan(1L, -1, 1, 1, 0.5), plan(1L, 1, -1, 1, 0.5),
                 plan(1L, 1, 1, -1, 0.5), plan(1L, 1, 1, 1, -0.01), plan(1L, 1, 1, 1, 1.01),
                 plan(1L, 1, 1, 1, Double.NaN), plan(1L, 0, 0, 0, 0.5))) {
@@ -199,7 +179,7 @@ class GeneratorGateTest {
     @Test
     @DisplayName("checkPlan: tests with no folder to hold them are refused — the root refuses tests (probe 38)")
     void checkPlanRefusesTestsWithoutFolders() {
-        assertThat(codeOf(() -> gate(List.of(), false, false).checkPlan(plan(1L, 0, 5, 0, 0))))
+        assertThat(codeOf(() -> gate(false, false).checkPlan(plan(1L, 0, 5, 0, 0))))
                 .isEqualTo(Refusal.Code.PLAN_INVALID);
     }
 
@@ -219,7 +199,7 @@ class GeneratorGateTest {
     @Test
     @DisplayName("P4b: sets need a folder, instances need sets, and never more per set than the run has tests")
     void checkPlanTestLab() {
-        GeneratorGate g = gate(List.of(), false, false);
+        GeneratorGate g = gate(false, false);
         g.checkPlan(lab(1, 3, 1, 2, 3));
         g.checkPlan(lab(0, 0, 2, 0, 0));
         java.util.Map<GenerationPlan, String> bad = new java.util.LinkedHashMap<>();
@@ -236,7 +216,7 @@ class GeneratorGateTest {
     @Test
     @DisplayName("P4b S2: runsPerInstance is 0 or 1, needs instances, and counts one row per instance")
     void checkPlanRuns() {
-        GeneratorGate g = gate(List.of(), false, false);
+        GeneratorGate g = gate(false, false);
         java.util.function.IntFunction<GenerationPlan> runs = n -> new GenerationPlan("DOM", "SANDBOX", 1L,
                 new GenerationPlan.Counts(1, 3, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, n),
                 new GenerationPlan.Density(0), GenerationPlan.Options.defaults());
@@ -255,7 +235,7 @@ class GeneratorGateTest {
     @Test
     @DisplayName("S7: the test chain and defects are accepted when each has what it hangs on")
     void checkPlanS7Accepts() {
-        GeneratorGate g = gate(List.of(), false, false);
+        GeneratorGate g = gate(false, false);
         g.checkPlan(s7(1, 2, 0, 3, 2, 4, 0.5, 0.5));
         g.checkPlan(s7(0, 0, 0, 0, 0, 2, 0, 1));
         g.checkPlan(s7(0, 0, 1, 0, 0, 1, 0, 1));
@@ -264,7 +244,7 @@ class GeneratorGateTest {
     @Test
     @DisplayName("S7: steps/params need tests, step-parameters need both, defect links need a defect and a far end")
     void checkPlanS7Refuses() {
-        GeneratorGate g = gate(List.of(), false, false);
+        GeneratorGate g = gate(false, false);
         java.util.Map<GenerationPlan, String> bad = new java.util.LinkedHashMap<>();
         bad.put(s7(0, 0, 1, 2, 0, 0, 0, 0), "need at least one test");
         bad.put(s7(1, 1, 0, 2, 0, 0, 0.5, 0), "stepParameterDensity needs design steps and parameters");
@@ -296,7 +276,7 @@ class GeneratorGateTest {
     @Test
     @DisplayName("checkPlan S6: trees, release branches and traces that can be placed pass")
     void checkPlanS6Accepts() {
-        GeneratorGate g = gate(List.of(), false, false);
+        GeneratorGate g = gate(false, false);
         g.checkPlan(s6(3, 2, 1, 2, 2, 1, 0.3));
         g.checkPlan(s6(1, 0, 0, 0, 0, 0, 0.5));
         g.checkPlan(s6(6, 1, 0, 0, 0, 0, 0));
@@ -305,7 +285,7 @@ class GeneratorGateTest {
     @Test
     @DisplayName("checkPlan S6: shapes that cannot be placed are PLAN_INVALID, each with its reason")
     void checkPlanS6Refuses() {
-        GeneratorGate g = gate(List.of(), false, false);
+        GeneratorGate g = gate(false, false);
         java.util.Map<GenerationPlan, String> bad = new java.util.LinkedHashMap<>();
         bad.put(s6(3, 0, 0, 0, 0, 0, 0), "requirementFanout of at least 1");
         bad.put(s6(1, 2, 0, 0, 0, 0, 0), "no effect");
@@ -335,7 +315,7 @@ class GeneratorGateTest {
     @Test
     @DisplayName("checkPlan: the row limit is checked against the worst case, never one seed's draw")
     void checkPlanRowLimit() {
-        GeneratorProperties p = props(List.of(), false, false);
+        GeneratorProperties p = props(false, false);
         p.setMaxRowsPerRun(30);
         GeneratorGate g = new GeneratorGate(p, policy);
         // 2 + 10 + 6 = 18 rows without coverage; worst-case coverage adds 6 × 3 = 18 → 36 > 30.
@@ -349,7 +329,7 @@ class GeneratorGateTest {
     @Test
     @DisplayName("requireSeed: execution without the previewed seed is MISSING_SEED")
     void requireSeed() {
-        GeneratorGate g = gate(List.of(), false, false);
+        GeneratorGate g = gate(false, false);
         assertThat(codeOf(() -> g.requireSeed(plan(null, 1, 1, 1, 0)))).isEqualTo(Refusal.Code.MISSING_SEED);
         assertThat(g.requireSeed(plan(7L, 1, 1, 1, 0))).isEqualTo(7L);
     }
@@ -365,7 +345,7 @@ class GeneratorGateTest {
     @Test
     @DisplayName("a provenance prefix that does not start ALTALM- fails startup")
     void prefixRule() {
-        GeneratorProperties p = props(List.of(), false, false);
+        GeneratorProperties p = props(false, false);
         p.setPrefix("GEN");
         assertThatThrownBy(() -> new GeneratorGate(p, policy)).isInstanceOf(IllegalStateException.class);
         p.setPrefix("ALTALM-gen");

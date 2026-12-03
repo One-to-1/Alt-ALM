@@ -72,9 +72,8 @@ class ProjectContextLoaderTest {
         catalog = mock(AlmMetadataCatalog.class);
         entities = mock(AlmEntityClient.class);
         links = mock(LinkShapes.class);
-        AlmAccessPolicy policy = new AlmAccessPolicy(SANDBOX, Set.of(OTHER));
+        AlmAccessPolicy policy = new AlmAccessPolicy(SANDBOX, Set.of());
         GeneratorProperties props = new GeneratorProperties();
-        props.setAllowedProjects(List.of("@sandbox"));
         loader = new ProjectContextLoader(catalog, entities, links, new GeneratorGate(props, policy));
 
         when(entities.treeRoots(SANDBOX)).thenAnswer(inv -> new AlmTreeRoots(roots));
@@ -145,9 +144,9 @@ class ProjectContextLoaderTest {
     }
 
     @Test
-    @DisplayName("AC1: a project that is not allowlisted causes zero ALM calls — not even a metadata read")
+    @DisplayName("AC1: a project that is not enrolled causes zero ALM calls — not even a metadata read")
     void refusedProjectCostsNothing() {
-        assertThat(codeOf(() -> loader.load(OTHER))).isEqualTo(Refusal.Code.NOT_ALLOWLISTED);
+        assertThat(codeOf(() -> loader.load(OTHER))).isEqualTo(Refusal.Code.NOT_ENROLLED);
         verifyNoInteractions(catalog, entities, links);
     }
 

@@ -114,14 +114,14 @@ class GeneratorServiceTest {
     // ---- preview --------------------------------------------------------------------------------
 
     @Test
-    @DisplayName("a preview for a project not on the allowlist is refused before any metadata is loaded")
+    @DisplayName("a preview for a project nobody enrolled is refused before any metadata is loaded")
     void previewRefusedWithoutReads() {
         GenerationPlan elsewhere = new GenerationPlan("OTHER", "PROJECT", 1L, plan(1L).counts(),
                 plan(1L).density(), plan(1L).options());
 
         assertThatThrownBy(() -> service.preview(elsewhere))
                 .isInstanceOfSatisfying(GeneratorRefusedException.class,
-                        e -> assertThat(e.refusal().code()).isEqualTo(Refusal.Code.NOT_ALLOWLISTED));
+                        e -> assertThat(e.refusal().code()).isEqualTo(Refusal.Code.NOT_ENROLLED));
         verifyNoInteractions(loader);
     }
 
@@ -309,7 +309,6 @@ class GeneratorServiceTest {
 
         GeneratorProperties both = GeneratorFixtures.executingProperties(dir.resolve("runs"));
         AlmProjectRef other = new AlmProjectRef("DOM", "OTHER");
-        both.setAllowedProjects(List.of(GeneratorProperties.ENROLLED));
         GeneratorGate gate = new GeneratorGate(both,
                 new ai.surgeone.altalm.bff.alm.read.AlmAccessPolicy(context.project(), java.util.Set.of(other)));
         GeneratorService s = new GeneratorService(gate, writer, loader, GeneratorFixtures.validator(context),
@@ -337,11 +336,10 @@ class GeneratorServiceTest {
     }
 
     @Test
-    @DisplayName("@enrolled allowlists every enrolled project, and non-sandbox targets are on by default")
+    @DisplayName("every enrolled project is a target - no second allowlist (2026-12-03) - and non-sandbox is on")
     void enrolledMeansEnrolled() {
         AlmProjectRef other = new AlmProjectRef("DOM", "OTHER");
         GeneratorProperties p = new GeneratorProperties();
-        p.setAllowedProjects(List.of(GeneratorProperties.ENROLLED));
         GeneratorGate gate = new GeneratorGate(p,
                 new ai.surgeone.altalm.bff.alm.read.AlmAccessPolicy(context.project(), java.util.Set.of(other)));
 
@@ -349,8 +347,7 @@ class GeneratorServiceTest {
         assertThat(gate.requirePlannable(other)).isEqualTo(other);
         assertThatThrownBy(() -> gate.requirePlannable(new AlmProjectRef("DOM", "NOT-ENROLLED")))
                 .isInstanceOfSatisfying(GeneratorRefusedException.class,
-                        e -> assertThat(e.refusal().code()).isEqualTo(Refusal.Code.NOT_ALLOWLISTED));
-        assertThat(new GeneratorProperties().getAllowedProjects()).as("still empty by default").isEmpty();
+                        e -> assertThat(e.refusal().code()).isEqualTo(Refusal.Code.NOT_ENROLLED));
         assertThat(new GeneratorProperties().isExecuteEnabled()).as("still dry-run by default").isFalse();
     }
 
@@ -364,7 +361,7 @@ class GeneratorServiceTest {
 
         GeneratorService.Config refused = service.config(new AlmProjectRef("X", "Y"));
         assertThat(refused.plannable()).isFalse();
-        assertThat(refused.refusal().code()).isEqualTo(Refusal.Code.NOT_ALLOWLISTED);
+        assertThat(refused.refusal().code()).isEqualTo(Refusal.Code.NOT_ENROLLED);
         verifyNoInteractions(loader);
     }
 }

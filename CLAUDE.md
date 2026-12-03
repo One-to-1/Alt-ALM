@@ -82,7 +82,9 @@ scripts.
   2026-08-18 the *code* no longer restricts writes to it alone (above), so this is now a judgement
   the operator makes by enrolling projects rather than one the policy enforces for you. **Probe
   scripts still write to the sandbox and nowhere else.** The record generator is dry-run by default
-  and must refuse any target not on an explicit allowlist.
+  and must refuse any target not on an explicit allowlist. ⚠️ **Since 2026-12-03 (user) that allowlist IS
+  enrolment** (`alt-alm.alm.readable-projects`): the generator's own `alt-alm.generator.allowed-projects` was
+  removed - it was `@enrolled` everywhere. A leftover line for it in a properties file is ignored.
 - **Never invent API behaviour.** Unverified claims get labelled `UNVERIFIED` with the experiment
   that would confirm them. A marked unknown is fine; a confident fabrication is not.
 

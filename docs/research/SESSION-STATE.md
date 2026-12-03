@@ -358,6 +358,8 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   all six integration/migration panels (changes-since-T is a LIVE query - deletions need an ids-only marker, since
   `deleted-asset-infos` is 403 and `event-logs` 405); P7c rotate the API key from the portal (guard = user decision);
   P7d Libraries built against a sandbox library created over OTA (approved).
+  ✅ **Generator allowlist removed (PR #64, user 2026-12-03)**: `alt-alm.generator.allowed-projects` and its
+  `NOT_ALLOWLISTED` gate are gone - the generator targets the enrolled projects; execute stays off by default.
   1523 BFF + 338 SPA tests.
   Open: Runs (S2: a
   `Not Completed` PUT per instance via RunService, then a verdict on the run) not started. 1386 BFF + 272 SPA.
