@@ -39,3 +39,15 @@
   margin: var(--space-2) 0 var(--space-3);
   font-size: var(--text-sm);
 }
+
+/* P6 #108: the pre-filing similar-defects check. */
+.similar-check {
+  padding: 0 var(--space-4) var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.similar-check-list {
+  margin: var(--space-1) 0 0;
+  padding-inline-start: var(--space-4);
+  color: var(--text);
+}

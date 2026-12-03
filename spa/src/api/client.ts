@@ -1767,6 +1767,13 @@ export function fetchSimilarDefects(project: string, defectId: string, ratio: nu
   )
 }
 
+/** #108 before filing: defects whose summary or description is like this text (probe 59). */
+export function fetchSimilarDefectsToText(project: string, text: string, ratio: number): Promise<SimilarDefects> {
+  return apiGet<SimilarDefects>(
+    `/api/similar-defects${projectQuery(project)}&ratio=${ratio}&text=${encodeURIComponent(text)}`,
+  )
+}
+
 /**
  * ADR 0003: asks the BFF's OTA sidecar to re-read this project's risk policy from ALM (reads only, in ALM).
  * 503 = no sidecar on this server, 502 = OTA failed (the detail says why, masked).

@@ -3,6 +3,7 @@ import type { Choice, FieldValue, GridColumn, WriteResult } from '../api/client.
 import { createRecord, fetchChoices } from '../api/client.ts'
 import { fieldBlamedBy, mayKeepEditing, outcomeMessage } from './writeOutcome.ts'
 import { FieldInput } from './FieldInput.tsx'
+import { SimilarTextCheck } from './SimilarDefectsPanel.tsx'
 import { editableColumns } from './fieldRules.ts'
 import './RecordEditor.css'
 import './RecordCreator.css'
@@ -238,6 +239,11 @@ export function RecordCreator({
           </div>
         ))}
       </dl>
+
+      {/* P6 #108: ALM's own duplicate check, before filing - advisory, never a gate. */}
+      {collection === 'defects' && !locked && (
+        <SimilarTextCheck project={project} text={(draft['name'] ?? [])[0] ?? ''} />
+      )}
 
       <p className="detail-note">
         Nothing here is marked required, and that is deliberate: ALM&rsquo;s own field metadata does
