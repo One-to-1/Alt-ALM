@@ -32,6 +32,25 @@ jobs:
           distribution: 'temurin'
           cache: maven
 
+      # The wrapper downloads Maven itself, and that download from repo.maven.apache.org has failed
+      # outright three times (PRs #30, #46, #48) - a flake, not a build failure. Cache the unpacked
+      # distribution, and on a cache miss fetch it with retries before the real build starts.
+      - name: Cache the Maven distribution
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/wrapper
+          key: maven-wrapper-${{ hashFiles('bff/.mvn/wrapper/maven-wrapper.properties') }}
+
+      - name: Fetch Maven (retried)
+        working-directory: bff
+        run: |
+          for attempt in 1 2 3 4; do
+            ./mvnw -B -q --version >/dev/null && exit 0
+            echo "Maven download failed (attempt $attempt), retrying in $((attempt * 10))s"
+            sleep $((attempt * 10))
+          done
+          exit 1
+
       # ./mvnw, not mvn: the wrapper pins the Maven version so CI and local builds agree.
       - name: Build and test
         working-directory: bff
