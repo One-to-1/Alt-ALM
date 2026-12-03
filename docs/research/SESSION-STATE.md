@@ -288,6 +288,12 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   folder (one API user: private would be private to everybody). Module 3 = requirements, 0 = defects; other grids
   refused (module numbers UNVERIFIED). Sort tokens `Ascending`/`Descending` (`DESC` -> 500). Live: BFF 201 + browser
   save on the sandbox (picker 3 -> 4). Not built: rename/delete of a favorite, favorite folders.
+  ✅ **Probe 56 H1 (PR #37)**: carets are NOT a general quote form - `^v^` on requirement `status` is a 500; they
+  quote PATH values only (father-name, target-rcyc, target-rel). Double quotes stay the default.
+  🟡 **Generated ATTACHED memo images - designed, not built (PR #38, data-generator-spec section 6)**: a `MEMO_IMAGE`
+  value row (PNG re-drawn from the seed), create defect -> upload -> PUT memo with the STORED name's absolute URL;
+  toggle defaults to `inline`. ✅ Probe 58 (PR #39): deleting a defect deletes its attachments, so no cleanup rows.
+  NEXT: build that slice (plan + executor + live generator run), then the OTA sidecar (.NET Framework 4.8 x86).
   Open: OTA sidecar - .NET recommended, awaiting go-ahead. Runs (S2: a
   `Not Completed` PUT per instance via RunService, then a verdict on the run) not started. 1386 BFF + 272 SPA.
   ✅ **#61 RESOLVED (2026-12-02, PR #13)**: the test-set -> cycle field is `assign-rcyc` ("Target Cycle"), a writable
