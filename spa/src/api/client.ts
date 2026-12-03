@@ -1788,6 +1788,19 @@ export interface AnalysisDetail {
   graph: GraphDefinition | null
 }
 
+/** A Summary graph drawn from ALM's own group-by counts; `buckets` nest by the group-by field. */
+export interface AnalysisGraph {
+  collection: string
+  x: { name: string; label: string }
+  groupBy: { name: string; label: string } | null
+  buckets: GroupBucket[]
+}
+
+/** 422 `unsupported` (with the reason in `detail`) when the graph cannot be drawn faithfully. */
+export function fetchAnalysisGraph(project: string, id: string): Promise<AnalysisGraph> {
+  return apiGet<AnalysisGraph>(`/api/analysis/items/${encodeURIComponent(id)}/graph${projectQuery(project)}`)
+}
+
 export function fetchAnalysisTree(project: string): Promise<AnalysisTree> {
   return apiGet<AnalysisTree>(`/api/analysis/tree${projectQuery(project)}`)
 }

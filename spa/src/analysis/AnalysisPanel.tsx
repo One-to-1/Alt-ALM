@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { AnalysisDetail, AnalysisFolder, AnalysisItem, AnalysisTree } from '../api/client.ts'
-import { ApiError, fetchAnalysisItem, fetchAnalysisTree } from '../api/client.ts'
+import type { AnalysisDetail, AnalysisFolder, AnalysisGraph, AnalysisItem, AnalysisTree } from '../api/client.ts'
+import { ApiError, fetchAnalysisGraph, fetchAnalysisItem, fetchAnalysisTree } from '../api/client.ts'
 import { memoToPlainText } from '../detail/richText.ts'
 import { EmptyState } from '../shell/EmptyState.tsx'
 import { InfoTip } from '../shell/InfoTip.tsx'
+import { SummaryChart } from './SummaryChart.tsx'
 import './AnalysisPanel.css'
 
 interface Props {
@@ -207,13 +208,39 @@ function ItemDetail({ project, id }: { project: string; id: string }) {
         )}
       </dl>
       {description && <p className="analysis-description">{description}</p>}
-      {graph && (
-        <p className="analysis-muted">
-          Alt-ALM shows what this graph is built from; drawing it is not built yet.
-        </p>
-      )}
+      {graph && <GraphView project={project} id={item.id} />}
     </div>
   )
+}
+
+/** Draws the graph from ALM's own counts, or says plainly why it cannot be drawn faithfully. */
+function GraphView({ project, id }: { project: string; id: string }) {
+  const [graph, setGraph] = useState<AnalysisGraph | null>(null)
+  const [reason, setReason] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    fetchAnalysisGraph(project, id).then(
+      (g) => {
+        if (!cancelled) setGraph(g)
+      },
+      (err) => {
+        if (cancelled) return
+        setReason(
+          err instanceof ApiError && err.status === 422 && err.detail
+            ? err.detail
+            : 'The counts for this graph could not be read.',
+        )
+      },
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [project, id])
+
+  if (reason) return <p className="analysis-muted" role="status">{reason}</p>
+  if (!graph) return <p className="analysis-muted" role="status">Counting…</p>
+  return <SummaryChart graph={graph} />
 }
 
 /** The pseudo-folder ALM's own roots are gathered under. Not an id ALM uses (its ids are numbers). */
