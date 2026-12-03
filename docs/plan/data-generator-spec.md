@@ -433,10 +433,9 @@ and the upload:
 3. **Resume/verify.** FOUND = an attachment of the defect whose name starts with the generated name and whose size
    equals the re-drawn PNG's (the same rule `AttachmentService` uses for a 5xx upload). The memo `PUT` is
    idempotent, so a resume re-sends it.
-4. **Cleanup** - ⚠️ **UNVERIFIED: whether deleting a defect deletes its attachments.** Probe before building it:
-   sandbox, one `ALTALM-*` defect plus one attachment, delete the defect, then
-   `GET attachments?query={parent-id[<id>];parent-type[defect]}`. If they do not cascade, cleanup must delete each
-   `MEMO_IMAGE` row before its defect.
+4. **Cleanup** - ✅ **deleting a defect deletes its attachments** (probe 58, 2026-12-03: by-parent query 1 -> 0,
+   the attachment's own id -> 404). The existing defect cleanup therefore covers `MEMO_IMAGE` rows; cleanup only
+   has to recognise them as gone with their defect, as it does a run with its instance (probe 51).
 5. **Toggle.** A new plan option beside the existing boolean `Options.richText`, e.g. `imageMode: inline | attached`,
    defaulting to `inline` so existing plans and their digests do not change. ⚠️ Carry it through
    `GenerationPlan.withDateAnchor`: the P5 live run found a shorter `Options` constructor there silently resetting
