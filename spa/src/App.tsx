@@ -45,6 +45,7 @@ const COLLECTIONS = [
   'runs',
   'defects',
   'releases',
+  'resources',
 ] as const
 type Collection = (typeof COLLECTIONS)[number]
 
@@ -68,6 +69,7 @@ const MODULES = [
   'runs',
   'defects',
   'releases',
+  'resources',
 ] as const satisfies readonly Collection[]
 
 /**
@@ -106,6 +108,7 @@ const COLLECTION_LABELS: Record<Collection, string> = {
   runs: 'Runs',
   defects: 'Defects',
   releases: 'Releases',
+  resources: 'Test Resources',
 }
 
 /** Which tree collection navigates each module. Absent = that module has no tree. */
@@ -115,7 +118,15 @@ const TREE_FOR: Partial<Record<Collection, string>> = {
   'test-sets': 'test-set-folders',
   // P3: the release tree's root is discovered like every other (probe 15 found id 1 "Releases"), never assumed.
   releases: 'release-folders',
+  // Probe 64: one root ("Resources", parent-id 0), found the same way as every other tree.
+  resources: 'resource-folders',
 }
+
+/**
+ * Modules shown but not written by Alt-ALM, even on a writable project - the BFF's AlmCollections.READ_ONLY_MODULES,
+ * which also reports `writable: false` for their grids. Here it only hides New, which is decided before any grid loads.
+ */
+const READ_ONLY_MODULES: ReadonlySet<string> = new Set(['resources'])
 
 const DENSITIES = ['comfortable', 'compact', 'condensed'] as const
 type Density = (typeof DENSITIES)[number]
@@ -733,7 +744,7 @@ function App() {
           Back
         </button>
 
-        {activeProject.writable && (
+        {activeProject.writable && !READ_ONLY_MODULES.has(collection) && (
           <button
             type="button"
             className="btn btn-quiet"

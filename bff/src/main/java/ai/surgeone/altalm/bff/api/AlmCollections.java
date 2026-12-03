@@ -38,7 +38,21 @@ public final class AlmCollections {
             Map.entry("resource-folders", "resource-folder"),
             Map.entry("bpm-folders", "bpm-folder"),
             Map.entry("run-steps", "run-step"),
-            Map.entry("test-configs", "test-config"));
+            Map.entry("test-configs", "test-config"),
+            // Test Resources (probe 64): reads cleanly; a create needs location-type and a real owner that metadata
+            // does not mark required, so the module is read-only - see READ_ONLY_MODULES.
+            Map.entry("resources", "resource"));
+
+    /**
+     * Modules Alt-ALM shows but does not write, even on a writable project. Probe 64: a resource create 500s on
+     * {@code RSC_LOCATION_TYPE} (read-only in metadata), then on {@code RSC_CREATED_BY}; the single probe-9 retry
+     * would send an empty value for both, and an empty owner is refused - so the generic form cannot create one.
+     */
+    private static final java.util.Set<String> READ_ONLY_MODULES = java.util.Set.of("resources");
+
+    public static boolean isReadOnlyModule(String collection) {
+        return READ_ONLY_MODULES.contains(collection);
+    }
 
     /**
      * Entity → collection for the <strong>related</strong> reads that fill detail-pane tabs.
