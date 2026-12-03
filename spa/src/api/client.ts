@@ -1742,6 +1742,60 @@ export function fetchRiskAnalysis(project: string, requirementId: string): Promi
  * "Analyze and Apply to Children": the server recomputes from fresh reads (never from a preview sent back)
  * and writes each analyzed requirement's level, hours, date and "based on". One outcome per write.
  */
+/** Analysis View (#124), read over REST (probe 61). */
+export interface AnalysisFolder {
+  id: string
+  name: string | null
+  parentId: string | null
+  isPublic: boolean
+  owner: string | null
+  /** `hp.analysis.public` / `hp.analysis.private` are the browsable roots; other `hp.*` roots are ALM's own. */
+  logicalName: string | null
+}
+
+export interface AnalysisItem {
+  id: string
+  name: string | null
+  parentId: string | null
+  /** `Graph`, `TemplateReport`, ... - ALM's own tokens. */
+  type: string | null
+  /** `SummaryGraph`, `ProgressGraph`, `TrendGraph`, `AgeGraph`, `TemplateBasedReport`, ... */
+  subType: string | null
+  /** The entity the item is about (`defect`, `requirement`, ...), or `UnspecifiedEntity`. */
+  module: string | null
+  isPublic: boolean
+  owner: string | null
+  lastModified: string | null
+}
+
+export interface AnalysisTree {
+  folders: AnalysisFolder[]
+  items: AnalysisItem[]
+}
+
+/** A graph's axes by ALM's PHYSICAL column names; `filtered` = the definition carries a filter. */
+export interface GraphDefinition {
+  xAxisField: string | null
+  groupByField: string | null
+  sumOfField: string | null
+  filtered: boolean
+}
+
+export interface AnalysisDetail {
+  item: AnalysisItem
+  /** Memo HTML - render through the memo sanitiser, never raw. */
+  description: string | null
+  graph: GraphDefinition | null
+}
+
+export function fetchAnalysisTree(project: string): Promise<AnalysisTree> {
+  return apiGet<AnalysisTree>(`/api/analysis/tree${projectQuery(project)}`)
+}
+
+export function fetchAnalysisItem(project: string, id: string): Promise<AnalysisDetail> {
+  return apiGet<AnalysisDetail>(`/api/analysis/items/${encodeURIComponent(id)}${projectQuery(project)}`)
+}
+
 /** One match from ALM's Find Similar Defects (#108). Name/status are null when REST did not return the defect. */
 export interface SimilarDefect {
   id: string

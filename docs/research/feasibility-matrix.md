@@ -257,7 +257,7 @@ Evidence citation shorthand: `[probeN]` = `live-probe-log.md` Probe *N*; `[api-r
 
 | # | Feature | Verdict | API route(s) | Evidence | Notes |
 |---|---|---|---|---|---|
-| 124 | Analysis View tree (read existing) | PARTIAL | `GET reports/{id}?alt={mime}` | FULL for Project Reports; Entity/Composite/Business-View/PPT graphs and Health Reports read-path unconfirmed | Create/design NO across all types |
+| 124 | Analysis View tree (read existing) | FULL | `GET analysis-item-folders`, `GET analysis-items` | **Probe 61 (2026-12-03)**: whole tree over REST - 22 folders, 79 items; a graph's axes are in `filter-data` XML. BUILT: Analysis View panel (tree + item detail). Drawing graphs not built | Create/design NO across all types |
 | 125 | Dashboard View (pages, compose) | FULL* [^clientside] | Client-side dashboard layer built from raw entity-query data | Alt-ALM builds its own dashboard layer; not dependent on ALM's dashboard-authoring API | |
 | 126 | Entity Graphs (read existing) | UNVERIFIED | `graphs/{ID}/layouts/{name}` | Tech-Preview endpoint 404'd this round | Exp: re-check live Swagger; try `reports/{id}?alt=mime` against an Entity-Graph item |
 | 127 | Create/configure new Entity Graph | FULL* [^clientside] | Client-side rendering from raw entity queries | | |

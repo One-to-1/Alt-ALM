@@ -38,7 +38,7 @@ public class ModuleService {
      * interpolates a collection into {@code /api/grid/{c}}, and {@code AlmCollections.ENTITY_OF} is a
      * security allowlist, so "generator" stays out of both.
      */
-    public static final java.util.Set<String> PANELS = java.util.Set.of("generator");
+    public static final java.util.Set<String> PANELS = java.util.Set.of("generator", "analysis-view");
 
     /** The rail, in ALM's own order and grouping. */
     public ModuleDto.Rail rail() {
@@ -50,19 +50,19 @@ public class ModuleService {
                                         + "not one we can open"))),
 
                 new ModuleDto.Group("Dashboard", List.of(
-                        item("analysis-view", "Analysis View", "", ModuleDto.Reach.NEEDS_SIDECAR,
-                                "Business views and graphs are OTA-readable only: probe 12 found 37 "
-                                        + "BusinessViews plus GraphBuilder, with no REST surface"),
-                        item("dashboard-view", "Dashboard View", "", ModuleDto.Reach.NEEDS_SIDECAR,
-                                "Report templates are OTA-readable only: probe 12 found 79 "
-                                        + "ReportProjectTemplates, with no REST surface"))),
+                        // A panel (see PANELS): probe 61 found the whole Analysis View tree over REST -
+                        // analysis-item-folders + analysis-items - which the "OTA only" verdict never tried.
+                        new ModuleDto.Item("analysis-view", "Analysis View", "", ModuleDto.Reach.READABLE, ""),
+                        item("dashboard-view", "Dashboard View", "", ModuleDto.Reach.BUILDABLE,
+                                "dashboard-folders and dashboard-pages read over REST (probe 61); "
+                                        + "nothing renders them yet"))),
 
                 new ModuleDto.Group("Management", List.of(
                         item("releases", "Releases", "releases", ModuleDto.Reach.READABLE, ""),
-                        item("libraries", "Libraries", "", ModuleDto.Reach.NO_API,
-                                "Libraries and baselines are absent from REST entirely: every "
-                                        + "documented path 404s, and a 1,111-operation inventory of "
-                                        + "the API has zero hits for them"))),
+                        item("libraries", "Libraries", "", ModuleDto.Reach.NEEDS_SIDECAR,
+                                "Libraries and baselines are absent from REST (every documented path "
+                                        + "404s), but OTA has LibraryFactory and BaselineFactory "
+                                        + "(probe 60); nothing renders them yet"))),
 
                 new ModuleDto.Group("Requirements", List.of(
                         item("requirements", "Requirements", "requirements",
