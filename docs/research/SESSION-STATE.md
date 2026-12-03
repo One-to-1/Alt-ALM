@@ -353,6 +353,7 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   ✅ **Business Models (PR #61, probe 67)**: OTA-only models (sidecar `/bpm-models`, `/bpm-model`), REST folders;
   panel draws ALM's stored diagram (EPC connector ends are `<GUID>_<occ>`; units vary ~200 vs ~36,000; frame on shapes
   not lanes). Sandbox has 0 models; PROJECT-5 has 5. Every rail module is now built except My Homepage and Libraries.
+  Probe 68: OTA has Library/Baseline factories, but 0 libraries in all 9 projects - nothing to build Libraries against.
   1523 BFF + 338 SPA tests.
   Open: Runs (S2: a
   `Not Completed` PUT per instance via RunService, then a verdict on the run) not started. 1386 BFF + 272 SPA.

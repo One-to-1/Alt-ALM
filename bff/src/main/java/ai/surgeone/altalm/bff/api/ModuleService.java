@@ -63,7 +63,8 @@ public class ModuleService {
                         item("libraries", "Libraries", "", ModuleDto.Reach.NEEDS_SIDECAR,
                                 "Libraries and baselines are absent from REST (every documented path "
                                         + "404s), but OTA has LibraryFactory and BaselineFactory "
-                                        + "(probe 60); nothing renders them yet"))),
+                                        + "(probe 60); no enrolled project has a library yet (probe 68), "
+                                        + "so nothing renders them"))),
 
                 new ModuleDto.Group("Requirements", List.of(
                         item("requirements", "Requirements", "requirements",
