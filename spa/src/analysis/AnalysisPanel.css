@@ -115,3 +115,124 @@
   color: var(--text);
   white-space: pre-line;
 }
+
+/* Summary graph: horizontal stacked bars (dataviz: thin marks, 2px surface gap, rounded data end, text tokens for
+   every label, series colour only on marks). */
+.summary-chart {
+  margin: var(--space-3) 0 0;
+}
+
+.summary-chart-caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--text);
+}
+
+.summary-chart-caption strong {
+  color: var(--text-h);
+  font-weight: 600;
+}
+
+.summary-chart-toggle {
+  margin-inline-start: auto;
+}
+
+.summary-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-xs);
+  color: var(--text);
+}
+
+.summary-chart-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.summary-chart-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.summary-chart-bars {
+  display: grid;
+  gap: 6px;
+}
+
+.summary-chart-row {
+  display: grid;
+  grid-template-columns: minmax(80px, 30%) 1fr;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+}
+
+.summary-chart-label {
+  overflow: hidden;
+  color: var(--text);
+  text-align: end;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.summary-chart-track {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.summary-chart-bar {
+  display: flex;
+  gap: 2px;
+  height: 14px;
+  min-width: 2px;
+  overflow: hidden;
+  border-radius: 0 4px 4px 0;
+  background: var(--surface);
+}
+
+.summary-chart-segment {
+  min-width: 2px;
+  height: 100%;
+}
+
+.summary-chart-total {
+  color: var(--text-h);
+  font-variant-numeric: tabular-nums;
+}
+
+.summary-chart-table {
+  border-collapse: collapse;
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.summary-chart-table th,
+.summary-chart-table td {
+  padding: 3px var(--space-2);
+  border-bottom: 1px solid var(--border);
+  text-align: end;
+}
+
+.summary-chart-table th[scope='row'],
+.summary-chart-table thead th:first-child {
+  text-align: start;
+  color: var(--text-h);
+  font-weight: 500;
+}
+
+.summary-chart-table thead th {
+  color: var(--text-muted);
+  font-weight: 500;
+}

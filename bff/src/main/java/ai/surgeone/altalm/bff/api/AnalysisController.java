@@ -19,10 +19,12 @@ import java.util.Map;
 public class AnalysisController {
 
     private final AnalysisService analysis;
+    private final AnalysisGraphService graphs;
     private final AlmCredentials credentials;
 
-    public AnalysisController(AnalysisService analysis, AlmCredentials credentials) {
+    public AnalysisController(AnalysisService analysis, AnalysisGraphService graphs, AlmCredentials credentials) {
         this.analysis = analysis;
+        this.graphs = graphs;
         this.credentials = credentials;
     }
 
@@ -36,6 +38,22 @@ public class AnalysisController {
             @RequestParam(required = false) String project) {
         return analysis.detail(resolve(project), id).map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
+    /** A Summary graph's counts, by ALM's own group-by. 422 with the reason when it cannot be drawn faithfully. */
+    @GetMapping("/items/{id}/graph")
+    public ResponseEntity<AnalysisGraphService.Graph> graph(@PathVariable String id,
+            @RequestParam(required = false) String project) {
+        try {
+            return ResponseEntity.ok(graphs.draw(resolve(project), id));
+        } catch (java.util.NoSuchElementException e) {
+            return ResponseEntity.notFound().build();
+        }
+    }
+
+    @ExceptionHandler(AnalysisGraphService.Unsupported.class)
+    public ResponseEntity<Map<String, String>> unsupported(AnalysisGraphService.Unsupported e) {
+        return ResponseEntity.status(422).body(Map.of("error", "unsupported", "detail", e.getMessage()));
     }
 
     @ExceptionHandler(AlmAccessPolicy.AccessDeniedException.class)

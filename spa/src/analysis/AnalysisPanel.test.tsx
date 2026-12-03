@@ -33,12 +33,23 @@ const DETAIL = {
   graph: { xAxisField: 'BG_STATUS', groupByField: 'BG_SEVERITY', sumOfField: null, filtered: true },
 }
 
-function serve() {
+const GRAPH = {
+  collection: 'defects',
+  x: { name: 'status', label: 'Status' },
+  groupBy: null,
+  buckets: [
+    { value: 'Open', label: 'Open', size: 3, expression: '', drill: 'Open', children: [] },
+    { value: 'Closed', label: 'Closed', size: 1, expression: '', drill: 'Closed', children: [] },
+  ],
+}
+
+function serve(graph: { status: number; body: unknown } = { status: 200, body: GRAPH }) {
   const calls: string[] = []
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => {
       calls.push(url)
+      if (url.includes('/graph')) return { ok: graph.status === 200, status: graph.status, json: async () => graph.body }
       const body = url.startsWith('/api/analysis/tree') ? TREE : DETAIL
       return { ok: true, status: 200, json: async () => body }
     }),
@@ -74,8 +85,11 @@ describe('AnalysisPanel', () => {
     expect(screen.getByRole('button', { name: /Defects Analysis Menu/ })).toBeTruthy()
   })
 
-  it('a chosen graph shows its kind, its axes, its description as text, and that its filter is not read', async () => {
-    const calls = serve()
+  it('a chosen graph shows its kind, its axes, its description as text, and why it cannot be drawn', async () => {
+    const calls = serve({
+      status: 422,
+      body: { error: 'unsupported', detail: 'This graph has a filter Alt-ALM cannot read yet.' },
+    })
     render(<AnalysisPanel project="D/P" />)
     await userEvent.click(await screen.findByRole('button', { name: /Quality/ }))
     await userEvent.click(screen.getByRole('button', { name: /Defects by status/ }))
@@ -87,7 +101,18 @@ describe('AnalysisPanel', () => {
     expect(screen.getByText('BG_SEVERITY')).toBeTruthy()
     expect(screen.getByText(/Open work, by status\./)).toBeTruthy()
     expect(screen.getByText(/does not read yet/)).toBeTruthy()
+    expect((await screen.findByText(/has a filter Alt-ALM cannot read yet/)).textContent).toBeTruthy()
     // Memo HTML never reaches the DOM as markup.
     expect(document.querySelector('.analysis-description p')).toBeNull()
+  })
+
+  it('a drawable graph is drawn from the server\u2019s counts', async () => {
+    const calls = serve()
+    render(<AnalysisPanel project="D/P" />)
+    await userEvent.click(await screen.findByRole('button', { name: /Quality/ }))
+    await userEvent.click(screen.getByRole('button', { name: /Defects by status/ }))
+    const chart = await screen.findByRole('img')
+    expect(chart.getAttribute('aria-label')).toBe('defects by Status: Open 3, Closed 1')
+    expect(calls).toContain('/api/analysis/items/1001/graph?project=D%2FP')
   })
 })

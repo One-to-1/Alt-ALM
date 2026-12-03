@@ -3197,3 +3197,11 @@ templates over OTA).
 menus and reports", item detail (kind, entity, owner, sharing, modified, description as text, a graph's axes and
 whether it has a filter). XML parsed with DOCTYPE refused. Live in Firefox on the sandbox. Not built: drawing graphs
 (the axes map to fields; the multi-level group-by from #157 can count them), Dashboard View.
+
+**Built (2026-12-03, PR #51) - Summary graphs drawn:** `GET /api/analysis/items/{id}/graph` maps the definition's
+physical axes to this project's fields (`FieldDescriptor.physicalName`) and counts with the grid's own nested group-by
+(#157). Sandbox, all 23 graphs: **5 drawn** (requirement Author/Priority and Direct Cover Status, test Designer/Status,
+defect Assigned To/Status - totals 182 / 182 / 23 / 14, matching the record counts), **18 refused with the reason**:
+13 not Summary (Progress/Trend/Age), 3 component (module not read), 2 test-instance graphs counting by `TS_RESPONSIBLE` -
+a column of the related TEST, not of the instance (ALM graphs can count by a related record's field), 2 with a
+non-empty filter (run, test-instance). Refusing beats approximating: unfiltered counts would look right and differ.
