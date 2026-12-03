@@ -3324,3 +3324,26 @@ period and list-value names).
 own-field group-by and filter conditions, `MaxAge` other than 0 refused) and says, in a `note` the chart always shows,
 when the definition groups ages ALM's server did not. Sandbox: both Age graphs drawn; the dashboard draws 3 of 4 cells.
 Next: Progress/Trend over the same route shape, with a time-series form (dataviz: a line, not bars).
+
+### Probe 66, continued - GraphBuilder Progress / Trend per module (2026-12-03)
+
+SANDBOX ONLY, READ-ONLY (`probe-ota-graphs.ps1` parts 4-5).
+
+- `GraphBuilder.CreateGraphDefinition(module, PROGRESS=2|TREND=3)` + `Property(GROUP_BY=1)` + `Property(START_DATE=3)`
+  builds for defects (0), tests (1), test instances (2) and requirements (3). Progress from today-7: **8 rows, names
+  `0 *1 *2 3 ...`** - day offsets 0..7, `StartDate` = the date given. Trend starts at its **first recorded change**
+  (11/30, 12/01 here), not at the date given; tests and defects had none ("Empty graph data").
+- ⚠️ The definition's own `Filter` is **null**: take a `TDFilter` from the module's factory (`BugFactory`,
+  `ReqFactory`, `TestFactory`, **`TSTestFactory`** - which `TDConnection` does expose), set conditions, assign it.
+  Verified per module: each condition narrowed the columns to exactly that value.
+- ⚠️ **An empty graph builds fine and reports 0 x 0; `GraphTotal` then throws "Empty graph data."** The first sidecar
+  caught it only around `BuildGraph` and answered 502 for every empty Trend; the Age route had the same latent bug.
+- Not documented, so guarded rather than assumed: the time resolution (the help names "Resolution" without values) -
+  the BFF requires day offsets 0, 1, 2 ... reaching today within a day; "Regular" is taken as the help's "Raw Data".
+  Whether ALM's "Last 7 days" starts at today-7 or today-6 is UNVERIFIED (Alt-ALM sends today-7).
+
+**Built (PR #59):** sidecar `GET /time-graph`; the BFF draws ProgressGraph / TrendGraph items (defects, requirements,
+tests, test instances; counts; "Last N days/weeks/months/years"; Auto resolution) as a `progress`/`trend` kind the SPA
+renders as lines (`TimeChart`: legend, crosshair readout, table view). Sandbox: 9 of 11 time graphs drawn (two Trends
+empty, shown as "no changes"); refused - the two component graphs and one requirement Trend with "show not-covered
+parents".

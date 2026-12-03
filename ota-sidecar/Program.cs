@@ -19,6 +19,8 @@ namespace AltAlm.OtaSidecar
     ///                                              - ALM's Find Similar Defects (read-only): {ratio, ids} in ALM's order
     ///   GET  /age-graph?domain&amp;project&amp;[groupBy=COL]&amp;[field=COL&amp;cond=C]...
     ///                                              - ALM's defect Age graph (read-only): {columns, rows, total}
+    ///   GET  /time-graph?domain&amp;project&amp;type=progress|trend&amp;module=M&amp;since=yyyy-MM-dd&amp;[groupBy]...
+    ///                                              - ALM's Progress/Trend graph (read-only): {startDate, columns, rows, total}
     ///
     /// Refuses: a Host other than localhost/127.0.0.1 (DNS rebinding), any request carrying Origin (a browser),
     /// and running as a 64-bit process (the OTA client is 32-bit and would fail later, less clearly).
@@ -129,28 +131,33 @@ namespace AltAlm.OtaSidecar
                     Send(ctx, 200, ota.Run(domain, project, td => SimilarDefects.Find(td, id, text, ratio)));
                     return;
                 }
-                if (req.HttpMethod == "GET" && path == "/age-graph")
+                if (req.HttpMethod == "GET" && (path == "/age-graph" || path == "/time-graph"))
                 {
                     string domain = req.QueryString["domain"];
                     string project = req.QueryString["project"];
                     string groupBy = req.QueryString["groupBy"] ?? "";
-                    string[] fields = req.QueryString.GetValues("field") ?? new string[0];
-                    string[] conds = req.QueryString.GetValues("cond") ?? new string[0];
-                    bool ok = !string.IsNullOrEmpty(domain) && !string.IsNullOrEmpty(project)
-                        && (groupBy.Length == 0 || IsColumn(groupBy)) && fields.Length == conds.Length
-                        && fields.Length <= 20;
-                    var where = new List<KeyValuePair<string, string>>();
-                    for (int i = 0; ok && i < fields.Length; i++)
+                    var where = Conditions(req);
+                    bool ok = !string.IsNullOrEmpty(domain) && !string.IsNullOrEmpty(project) && where != null
+                        && (groupBy.Length == 0 || IsColumn(groupBy));
+                    if (ok && path == "/age-graph")
                     {
-                        ok = IsColumn(fields[i]) && conds[i].Trim().Length > 0 && conds[i].Length <= 500;
-                        where.Add(new KeyValuePair<string, string>(fields[i], conds[i]));
+                        Send(ctx, 200, ota.Run(domain, project, td => AgeGraph.Build(td, groupBy, where)));
+                        return;
                     }
+                    string type = req.QueryString["type"];
+                    string module = req.QueryString["module"];
+                    DateTime since = DateTime.MinValue;
+                    ok = ok && (type == "progress" || type == "trend") && TimeGraph.IsModule(module)
+                        && DateTime.TryParseExact(req.QueryString["since"] ?? "", "yyyy-MM-dd",
+                            System.Globalization.CultureInfo.InvariantCulture,
+                            System.Globalization.DateTimeStyles.None, out since);
                     if (!ok)
                     {
                         Send(ctx, 400, new Dictionary<string, object> { { "error", "bad-request" } });
                         return;
                     }
-                    Send(ctx, 200, ota.Run(domain, project, td => AgeGraph.Build(td, groupBy, where)));
+                    Send(ctx, 200, ota.Run(domain, project,
+                        td => TimeGraph.Build(td, type, module, groupBy, since, where)));
                     return;
                 }
                 Send(ctx, 404, new Dictionary<string, object> { { "error", "no-route" } });
@@ -163,6 +170,27 @@ namespace AltAlm.OtaSidecar
                 Console.Error.WriteLine("request failed: " + msg);
                 Send(ctx, 502, new Dictionary<string, object> { { "error", "ota-failed" }, { "detail", msg } });
             }
+        }
+
+        /// <summary>Paired field=COL&amp;cond=C parameters, or null when any is malformed.</summary>
+        static List<KeyValuePair<string, string>> Conditions(HttpListenerRequest req)
+        {
+            string[] fields = req.QueryString.GetValues("field") ?? new string[0];
+            string[] conds = req.QueryString.GetValues("cond") ?? new string[0];
+            if (fields.Length != conds.Length || fields.Length > 20)
+            {
+                return null;
+            }
+            var where = new List<KeyValuePair<string, string>>();
+            for (int i = 0; i < fields.Length; i++)
+            {
+                if (!IsColumn(fields[i]) || conds[i].Trim().Length == 0 || conds[i].Length > 500)
+                {
+                    return null;
+                }
+                where.Add(new KeyValuePair<string, string>(fields[i], conds[i]));
+            }
+            return where;
         }
 
         /// <summary>A physical column name (BG_STATUS, BG_USER_05) - nothing else reaches a COM filter.</summary>

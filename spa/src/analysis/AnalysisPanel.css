@@ -286,3 +286,75 @@
     grid-row: auto;
   }
 }
+
+/* Progress / Trend graphs (probe 66): 2px lines in the categorical slots, recessive grid, text tokens for every label,
+   a crosshair + tooltip on hover (dataviz). */
+.time-chart-plot {
+  position: relative;
+  /* The SVG scales with its width; capping it keeps tick text near its intended size. */
+  max-width: 760px;
+}
+
+.time-chart-plot svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.time-chart-grid {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.time-chart-tick {
+  fill: var(--text-muted);
+  font-size: 11px;
+}
+
+.time-chart-line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.time-chart-hover line {
+  stroke: var(--text-muted);
+  stroke-width: 1;
+}
+
+.time-chart-hover circle {
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+.time-chart-hit {
+  fill: transparent;
+  cursor: crosshair;
+}
+
+.time-chart-key {
+  display: inline-block;
+  width: 12px;
+  height: 2px;
+  margin-inline-end: var(--space-1);
+  vertical-align: middle;
+  border-radius: 1px;
+}
+
+.time-chart-tooltip {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-xs);
+  pointer-events: none;
+  white-space: nowrap;
+}

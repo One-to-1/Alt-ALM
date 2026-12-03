@@ -1798,6 +1798,8 @@ export interface AnalysisGraph {
   buckets: GroupBucket[]
   /** How this differs from ALM's own rendering (an Age graph's grouping, probe 66), or null. Always shown. */
   note?: string | null
+  /** `progress` / `trend` buckets are days (ISO dates) and draw as lines; the rest as bars. */
+  kind?: 'summary' | 'age' | 'progress' | 'trend'
 }
 
 /** 422 `unsupported` (with the reason in `detail`) when the graph cannot be drawn faithfully. */

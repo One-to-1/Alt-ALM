@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { AnalysisGraph } from '../api/client.ts'
 import { ApiError, fetchAnalysisGraph } from '../api/client.ts'
 import { SummaryChart } from './SummaryChart.tsx'
+import { TimeChart } from './TimeChart.tsx'
 
 /** Draws an analysis item's graph from ALM's own counts, or says plainly why it cannot be drawn faithfully. */
 export function GraphView({ project, id }: { project: string; id: string }) {
@@ -30,5 +31,5 @@ export function GraphView({ project, id }: { project: string; id: string }) {
 
   if (reason) return <p className="analysis-muted" role="status">{reason}</p>
   if (!graph) return <p className="analysis-muted" role="status">Counting…</p>
-  return <SummaryChart graph={graph} />
+  return graph.kind === 'progress' || graph.kind === 'trend' ? <TimeChart graph={graph} /> : <SummaryChart graph={graph} />
 }
