@@ -3397,3 +3397,15 @@ READ-ONLY (`scripts/probe/probe-ota-bpm.ps1`). Sandbox, then the enrolled projec
 models) and `/{id}`; the rail's Business Models is a panel. The SPA draws a model from ALM's geometry (shape by element
 family; connectors from points, else centre to centre trimmed to the shapes; framed on shapes, not lanes; labels and
 arrowheads scaled to the model), with facts, paths and every element. Without the sidecar: 503 with the reason.
+
+## Probe 68 - Libraries and baselines: OTA has them, no project uses them (rail "Libraries", 2026-12-03)
+
+READ-ONLY (`scripts/probe/probe-ota-libraries.ps1`), every enrolled project by alias, counts only.
+
+- `TDConnection.LibraryFactory` (`LIB_*`: name, type, parent, created by/date, imported-library `LIB_CFR_*` fields),
+  `BaselineFactory` (`BL_*`: name, library id, capture state, created by/date) and `LibraryFolderFactory` (`LIBFOL_*`)
+  all answer.
+- **0 libraries and 0 baselines in all nine projects**, the sandbox included. (`LibraryFolderFactory.NewList` returned
+  no countable list - UNVERIFIED why.)
+- Consequence: a Libraries view would be built and verified against nothing. It stays NEEDS_SIDECAR on the rail until
+  someone creates a library (a sandbox OTA write - not done; it needs the user's go-ahead) or a project gains one.
