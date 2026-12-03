@@ -1,0 +1,188 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Net;
+using System.Text;
+using System.Web.Script.Serialization;
+
+namespace AltAlm.OtaSidecar
+{
+    /// <summary>
+    /// The OTA sidecar (ADR 0003): the one process in Alt-ALM that loads COM. It listens on LOOPBACK only,
+    /// for the BFF on the same machine; the browser never reaches it.
+    ///
+    /// Routes:
+    ///   GET  /health                               - process bitness and whether the OTA client is registered
+    ///   POST /rbt-policy?domain=D&amp;project=P   - read the project's RBQM policy over OTA (read-only in ALM),
+    ///                                                write DOMAIN__PROJECT.json into --policy-dir, return it
+    ///
+    /// Refuses: a Host other than localhost/127.0.0.1 (DNS rebinding), any request carrying Origin (a browser),
+    /// and running as a 64-bit process (the OTA client is 32-bit and would fail later, less clearly).
+    /// </summary>
+    public static class Program
+    {
+        public static int Main(string[] args)
+        {
+            var opts = Options.Parse(args);
+            if (opts == null)
+            {
+                Console.Error.WriteLine("usage: altalm-ota-sidecar --credentials <file> --policy-dir <dir> [--port 8091]");
+                return 2;
+            }
+            if (IntPtr.Size != 4)
+            {
+                Console.Error.WriteLine("refusing to start: the OTA client is 32-bit and this process is not");
+                return 1;
+            }
+            Credentials creds;
+            try
+            {
+                creds = Credentials.Load(opts.CredentialsFile);
+            }
+            catch (Exception e)
+            {
+                // Name the file's problem, never a value from it.
+                Console.Error.WriteLine("cannot read credentials: " + e.GetType().Name);
+                return 1;
+            }
+            var ota = new OtaRunner(creds);
+            var listener = new HttpListener();
+            listener.Prefixes.Add("http://localhost:" + opts.Port + "/");
+            listener.Prefixes.Add("http://127.0.0.1:" + opts.Port + "/");
+            listener.Start();
+            Console.WriteLine("ota sidecar listening on loopback port " + opts.Port + " (32-bit)");
+            while (listener.IsListening)
+            {
+                HttpListenerContext ctx;
+                try
+                {
+                    ctx = listener.GetContext();
+                }
+                catch (HttpListenerException)
+                {
+                    break;
+                }
+                // One request at a time: OTA work is serialised anyway, and the BFF is the only caller.
+                Handle(ctx, ota, opts, creds);
+            }
+            return 0;
+        }
+
+        static void Handle(HttpListenerContext ctx, OtaRunner ota, Options opts, Credentials creds)
+        {
+            var req = ctx.Request;
+            try
+            {
+                string host = (req.Url.Host ?? "").ToLowerInvariant();
+                if (host != "localhost" && host != "127.0.0.1")
+                {
+                    Send(ctx, 403, new Dictionary<string, object> { { "error", "unknown-host" } });
+                    return;
+                }
+                if (!string.IsNullOrEmpty(req.Headers["Origin"]))
+                {
+                    Send(ctx, 403, new Dictionary<string, object> { { "error", "cross-origin" } });
+                    return;
+                }
+                string path = req.Url.AbsolutePath.TrimEnd('/');
+                if (req.HttpMethod == "GET" && path == "/health")
+                {
+                    Send(ctx, 200, Health.Read());
+                    return;
+                }
+                if (req.HttpMethod == "POST" && path == "/rbt-policy")
+                {
+                    string domain = req.QueryString["domain"];
+                    string project = req.QueryString["project"];
+                    if (string.IsNullOrEmpty(domain) || string.IsNullOrEmpty(project))
+                    {
+                        Send(ctx, 400, new Dictionary<string, object> { { "error", "domain-and-project-required" } });
+                        return;
+                    }
+                    var policy = ota.Run(domain, project, RbtPolicyReader.Read);
+                    string json = Json.Write(policy);
+                    Directory.CreateDirectory(opts.PolicyDir);
+                    File.WriteAllText(Path.Combine(opts.PolicyDir, RbtPolicyReader.FileName(domain, project)), json,
+                        new UTF8Encoding(false));
+                    SendRaw(ctx, 200, json);
+                    return;
+                }
+                Send(ctx, 404, new Dictionary<string, object> { { "error", "no-route" } });
+            }
+            catch (Exception e)
+            {
+                // A COM error can carry the ALM host (the version-mismatch message names a server DLL path).
+                var masker = new Masker(creds, req.QueryString["domain"], req.QueryString["project"]);
+                string msg = masker.Mask(Com.Unwrap(e).Message);
+                Console.Error.WriteLine("request failed: " + msg);
+                Send(ctx, 502, new Dictionary<string, object> { { "error", "ota-failed" }, { "detail", msg } });
+            }
+        }
+
+        static void Send(HttpListenerContext ctx, int status, object body)
+        {
+            SendRaw(ctx, status, Json.Write(body));
+        }
+
+        static void SendRaw(HttpListenerContext ctx, int status, string json)
+        {
+            byte[] bytes = new UTF8Encoding(false).GetBytes(json);
+            ctx.Response.StatusCode = status;
+            ctx.Response.ContentType = "application/json";
+            ctx.Response.Headers["X-Content-Type-Options"] = "nosniff";
+            ctx.Response.ContentLength64 = bytes.Length;
+            ctx.Response.OutputStream.Write(bytes, 0, bytes.Length);
+            ctx.Response.Close();
+        }
+    }
+
+    sealed class Options
+    {
+        public string CredentialsFile;
+        public string PolicyDir;
+        public int Port = 8091;
+
+        public static Options Parse(string[] args)
+        {
+            var o = new Options();
+            for (int i = 0; i + 1 < args.Length; i += 2)
+            {
+                switch (args[i])
+                {
+                    case "--credentials": o.CredentialsFile = args[i + 1]; break;
+                    case "--policy-dir": o.PolicyDir = args[i + 1]; break;
+                    case "--port":
+                        if (!int.TryParse(args[i + 1], out o.Port) || o.Port < 1 || o.Port > 65535) return null;
+                        break;
+                    default: return null;
+                }
+            }
+            return o.CredentialsFile == null || o.PolicyDir == null ? null : o;
+        }
+    }
+
+    static class Json
+    {
+        public static string Write(object o)
+        {
+            return new JavaScriptSerializer().Serialize(o);
+        }
+    }
+
+    static class Health
+    {
+        public const string ProgId = "TDApiOle80.TDConnection";
+
+        public static Dictionary<string, object> Read()
+        {
+            return new Dictionary<string, object>
+            {
+                { "status", "UP" },
+                { "bits", IntPtr.Size * 8 },
+                // Registered is not the same as connectable: a client older than the server is refused at
+                // connect time (19.00 client vs 20.00 server, 2026-12-01). Only an export proves the pair works.
+                { "otaRegistered", Type.GetTypeFromProgID(ProgId, false) != null },
+            };
+        }
+    }
+}
