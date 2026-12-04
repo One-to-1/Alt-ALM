@@ -330,7 +330,7 @@
 .app-side-left.is-sliver:not(.is-expanded) .rail-modules-heading::before {
   content: '';
   position: absolute;
-  inset-inline-start: 12px;
+  inset-inline-start: 14px; /* centred under the 18px glyphs */
   inset-block-start: 50%;
   width: 20px;
   border-block-start: 1px solid var(--border-strong);
@@ -346,12 +346,12 @@
 .app-side-left.is-sliver:not(.is-expanded) .rail-module:hover:not(.is-disabled) .rail-module-icon {
   border-radius: 3px;
   background: var(--accent-bg);
-  box-shadow: 0 0 0 7px var(--accent-bg);
+  box-shadow: 0 0 0 5px var(--accent-bg);
 }
 
 .app-side-left.is-sliver:not(.is-expanded) .rail-module:hover:not(.is-disabled):not(.is-active) .rail-module-icon {
   background: var(--surface);
-  box-shadow: 0 0 0 7px var(--surface);
+  box-shadow: 0 0 0 5px var(--surface);
 }
 
 /* The preview's sliver starts below the grid's toolbar (App measures it into --side-top), closed or open, so opening

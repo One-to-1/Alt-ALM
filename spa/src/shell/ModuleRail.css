@@ -70,8 +70,8 @@
 
 .rail-module-icon {
   flex: 0 0 auto;
-  width: 14px;
-  height: 14px;
+  width: 18px; /* user: "bigger icons?" - the sliver is all glyphs */
+  height: 18px;
   color: var(--text-muted);
 }
 
