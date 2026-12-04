@@ -729,6 +729,9 @@ scoped to P4/P5 generator cleanup-path work, not this phase.)*
 Agreed with the user on 2026-12-03, in this order unless they reorder it. Each item is its own branch and PR.
 
 ### P7a — Warm frosted-glass design system
+🔁 **Re-coloured 2026-12-04: slate + indigo** (user: "i dont like the pink theme"; picked from cool-blue / grey-teal /
+slate-indigo / warm-without-pink). Same glass roles; only the scheme ingredients changed. Every text token >= 5.0:1 on
+its worst ground in both schemes, glass over the strongest glow included; series palette re-validated unchanged.
 ✅ **BUILT 2026-12-04** (branch `p7/glass-design`). What shipped, where it differs from the plan below:
 - Warm palette on every token, both schemes; contrast computed for every text token on every surface **and** on each
   glass role flattened over the most saturated point of the wash (muted text >= 5.0:1 light, >= 4.7:1 dark). The chart
