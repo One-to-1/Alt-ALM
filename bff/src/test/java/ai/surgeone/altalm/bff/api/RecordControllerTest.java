@@ -94,6 +94,29 @@ class RecordControllerTest {
     @MockitoBean
     private FavoritesService favorites;
 
+    @MockitoBean
+    private DuplicateService duplicates;
+
+    @Test
+    @DisplayName("duplicate: 201 with the copy's counts when its create committed; 502 when that create is unknown")
+    void duplicateRoute() throws Exception {
+        WriteDto.WriteResponse ok = new WriteDto.WriteResponse("COMMITTED", "77", false, false, null, null, List.of());
+        org.mockito.Mockito.when(duplicates.duplicate(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq("tests"),
+                org.mockito.ArgumentMatchers.eq("5"))).thenReturn(new DuplicateService.Result(ok, "T (copy)", 1, 0, 3, 0));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/records/tests/5/duplicate")
+                        )
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isCreated())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.stepsCopied").value(3))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.record.id").value("77"));
+
+        WriteDto.WriteResponse unknown = new WriteDto.WriteResponse("UNKNOWN", null, false, false, null, null, List.of());
+        org.mockito.Mockito.when(duplicates.duplicate(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq("defects"),
+                org.mockito.ArgumentMatchers.eq("6"))).thenReturn(new DuplicateService.Result(unknown, "D (copy)", 0, 0, 0, 0));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/records/defects/6/duplicate")
+                        )
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isBadGateway());
+    }
+
     @Test
     @DisplayName("P6 probe 57: saving a favorite reaches the service with the grid's view, 201 when committed")
     void saveFavoriteRoute() throws Exception {

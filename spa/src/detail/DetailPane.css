@@ -484,3 +484,30 @@
   flex-basis: 100%;
   margin: 0;
 }
+
+/* The header's record actions (Edit, Delete, Copy link, Duplicate), right-aligned as one group; a tool's note wraps
+   onto its own line under them. */
+.detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.detail-actions .detail-edit {
+  margin-left: 0;
+}
+
+.detail-tool-note {
+  flex-basis: 100%;
+  text-align: right;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.detail-tool-note.is-success { color: var(--success); }
+.detail-tool-note.is-warning { color: var(--warning); }
+.detail-tool-note.is-error { color: var(--danger); }

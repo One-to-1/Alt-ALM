@@ -9,6 +9,7 @@ import type { GridView as SavedView } from './grid/viewState.ts'
 import { readView, writeView } from './grid/viewState.ts'
 import { GroupBar } from './grid/GroupBar.tsx'
 import { TreeGrid } from './tree/TreeGrid.tsx'
+import { ExportCsv } from './grid/ExportCsv.tsx'
 import { DetailPane } from './detail/DetailPane.tsx'
 import { RecordCreator } from './detail/RecordCreator.tsx'
 import { Splitter } from './shell/Splitter.tsx'
@@ -893,6 +894,12 @@ function App() {
           )}
         </nav>
 
+        <div className="app-subtools">
+        <GoToId
+          key={collection}
+          noun={COLLECTION_LABELS[collection]}
+          onGo={(id) => revealRecord({ entity: '', collection, id, name: '' })}
+        />
         {!showTree && (
           <form
             className="app-search"
@@ -932,6 +939,7 @@ function App() {
             )}
           </form>
         )}
+        </div>
       </div>
       )}
 
@@ -1076,6 +1084,16 @@ function App() {
                     )}
                   </span>
                   <div className="grid-toolbar-right">
+                    <ExportCsv
+                      project={selectedProjectKey}
+                      collection={collection}
+                      columns={(columns ?? defaultColumns(available))
+                        .map((n) => available.find((c) => c.name === n))
+                        .filter((c): c is GridColumn => c !== undefined)}
+                      filters={filters}
+                      sort={gridView.sort}
+                      desc={gridView.desc}
+                    />
                     <AlmFavorites
                       project={selectedProjectKey}
                       collection={collection}
@@ -1165,6 +1183,17 @@ function App() {
               setSelectedRowId(null)
               setListReloadToken((n) => n + 1)
             }}
+            onDuplicated={(id) => {
+              // The list must show the copy either way; select it when its id is known (an unknown outcome
+              // without one leaves the original selected - the reloaded list is where to look).
+              setListReloadToken((n) => n + 1)
+              if (id) {
+                pushHistory()
+                setTreeRowId(null)
+                setSelectedRowId(id)
+                setRevealId(id)
+              }
+            }}
             onDrillIn={(rowsCollection, table, parentId, parentLabel) => {
               // The rows' OWN collection, never the table's targetCollection — that names the far
               // end a row links to, and filtering it by this scope column would 404.
@@ -1190,3 +1219,36 @@ function App() {
 }
 
 export default App
+
+/**
+ * Jump to a record by its id - ALM's "Go to Requirement/Test/Defect" (user, 2026-12-04). Opens it in the current module
+ * exactly as a link would; an id that does not exist shows the pane's own "not found", which says so plainly.
+ */
+function GoToId({ noun, onGo }: { noun: string; onGo: (id: string) => void }) {
+  const [draft, setDraft] = useState('')
+  const valid = /^\d+$/.test(draft.trim())
+  return (
+    <form
+      className="app-goto"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (!valid) return
+        onGo(draft.trim())
+        setDraft('')
+      }}
+    >
+      <label className="sr-only" htmlFor="goto-id">
+        Go to a {noun} record by ID
+      </label>
+      <input
+        id="goto-id"
+        className="field app-goto-input"
+        inputMode="numeric"
+        placeholder="Go to ID…"
+        title={`Open a record of ${noun} by its ID`}
+        value={draft}
+        onChange={(e) => setDraft(e.target.value.replace(/[^\d]/g, ''))}
+      />
+    </form>
+  )
+}

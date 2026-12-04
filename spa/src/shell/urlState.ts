@@ -76,3 +76,13 @@ export function writeUrlState(state: UrlState): void {
     // A locked-down browser just will not get shareable URLs.
   }
 }
+
+/**
+ * An absolute link that opens one record (Copy link, user 2026-12-04). Built from the record, not copied from the
+ * address bar: the bar names the MODULE's collection, so a Test Lab folder picked in the tree would reopen as the test
+ * set with the folder's id. Grid view, so the record opens in its own collection whatever the reader's last view was.
+ */
+export function recordLink(project: string, collection: string, id: string): string {
+  const params = new URLSearchParams({ project, module: collection, view: 'grid', id })
+  return `${window.location.origin}${window.location.pathname}?${params.toString()}`
+}

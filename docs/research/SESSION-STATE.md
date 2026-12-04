@@ -379,6 +379,11 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   before the module-switch clear - now applied inside it, like the scope); revealing a test set in the tree walked the
   FOLDER collection with the set's id (`path?leaf=test-sets` now walks its folder).
   🎨 **Theme re-coloured slate + indigo (2026-12-04, user "i dont like the pink theme")** - index.css scheme tokens only.
+  ✅ **Record tools from the stock-client survey (2026-12-04, user picked them)**: **Duplicate** (requirements, tests
+  with parameters + design steps, test sets, defects; "X (copy)" beside the original; probe 70), **Copy link** (built
+  from the record, not the address bar; legacy copy fallback because the office server is plain http - no
+  navigator.clipboard there), **Go to ID** in the sub bar, **Export CSV** (every row the filters match, shown columns,
+  memo as text, formula-injection guarded, 10,000-row cap). The "new version" banner was declined.
   🧭 **NEXT = P7** (implementation-plan.md, user 2026-12-03): P7a warm frosted-glass design system; P7b My Homepage with
   all six integration/migration panels (changes-since-T is a LIVE query - deletions need an ids-only marker, since
   `deleted-asset-infos` is 403 and `event-logs` 405); P7c rotate the API key from the portal (guard = user decision);

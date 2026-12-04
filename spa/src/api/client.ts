@@ -1349,6 +1349,64 @@ export function addTestToSet(project: string, testSetId: string, testId: string)
   )
 }
 
+/** What a duplicate did: the copy's own create, its name, and the children copied with it (a test's). */
+export interface DuplicateResult {
+  /** The copy's create - the outcome that matters. ⚠️ `unknown` may still have made the copy: never offer a retry. */
+  result: WriteResult
+  name: string
+  parametersCopied: number
+  parametersFailed: number
+  stepsCopied: number
+  stepsFailed: number
+}
+
+/**
+ * Duplicates one record beside the original, as ALM's Copy/Paste does (user, 2026-12-04): "{name} (copy)" in the same
+ * folder, plus a test's parameters and design steps. Requirements, tests, test sets and defects.
+ */
+export async function duplicateRecord(project: string, collection: string, id: string): Promise<DuplicateResult> {
+  let response: Response
+  try {
+    response = await fetch(
+      `/api/records/${encodeURIComponent(collection)}/${encodeURIComponent(id)}/duplicate${projectQuery(project)}`,
+      { method: 'POST', headers: { Accept: 'application/json' } },
+    )
+  } catch {
+    // A write: the copy may have been made before the connection dropped. Not retryable - go and look.
+    throw new ApiError({
+      kind: 'network',
+      message: 'The connection failed while copying. A copy may or may not have been made - reload the list first.',
+      retryable: false,
+      status: null,
+    })
+  }
+  let parsed: unknown = null
+  try {
+    parsed = await response.json()
+  } catch {
+    // handled below
+  }
+  const body = parsed as Partial<DuplicateResult> & { record?: unknown }
+  // As in apiWrite: whenever the body carries the copy's outcome, the BODY decides, not the status (502 = unknown).
+  if (body && isWriteResponseBody(body.record)) {
+    return {
+      result: toWriteResult(body.record),
+      name: String(body.name ?? ''),
+      parametersCopied: Number(body.parametersCopied ?? 0),
+      parametersFailed: Number(body.parametersFailed ?? 0),
+      stepsCopied: Number(body.stepsCopied ?? 0),
+      stepsFailed: Number(body.stepsFailed ?? 0),
+    }
+  }
+  if (!response.ok) throw toApiErrorFrom(response, parsed)
+  throw new ApiError({
+    kind: 'unknown',
+    message: 'The server returned a response this app could not interpret.',
+    retryable: false,
+    status: response.status,
+  })
+}
+
 /** Creates one record. `fields` is logical field name → value; order is irrelevant. */
 export function createRecord(
   project: string,
