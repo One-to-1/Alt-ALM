@@ -6,7 +6,8 @@
   flex-direction: column;
   height: 100vh;
   min-height: 0;
-  background: var(--bg);
+  /* The warm wash the glass panes blur (index.css --backdrop); none in solid mode. */
+  background: var(--backdrop), var(--bg);
   color: var(--text);
 }
 
@@ -32,8 +33,15 @@
   flex: 0 0 auto;
   height: 42px;
   padding-inline: var(--space-3);
-  border-bottom: 1px solid var(--border);
-  background: var(--texture-grain), var(--surface); /* chrome */
+  border-bottom: 1px solid var(--glass-border);
+  background: var(--texture-grain), var(--glass-chrome); /* chrome */
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: var(--glass-shine);
+  /* backdrop-filter makes a stacking context; a z-index keeps anything that drops out of the bar above
+     the panes below it. */
+  position: relative;
+  z-index: 3;
 }
 
 .app-brand {
@@ -88,7 +96,12 @@
 .app-themebtn.is-active {
   background: var(--surface);
   color: var(--accent);
-  box-shadow: 0 1px 2px rgb(16 24 40 / 12%);
+  box-shadow: 0 1px 2px rgb(70 40 15 / 14%);
+}
+
+.app-themebtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 /* ---- sub bar: where you are, and how to get back ---- */
@@ -100,8 +113,12 @@
   flex: 0 0 auto;
   min-height: 34px;
   padding-inline: var(--space-3);
-  border-bottom: 1px solid var(--border);
-  background: var(--surface-alt);
+  border-bottom: 1px solid var(--glass-border);
+  background: var(--glass-side);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  position: relative;
+  z-index: 2;
 }
 
 .app-viewtoggle {
@@ -220,6 +237,8 @@
   flex: 1 1 auto;
   min-height: 0;
   min-width: 0;
+  /* The gutter the floating panes sit in (0 in solid mode). */
+  padding: var(--pane-gap);
 }
 
 /* Main pane takes whatever the detail pane does not. min-width:0 is what lets the grid's own
@@ -252,11 +271,38 @@
   container-type: inline-size;
 }
 
+/* Two classes, so it outranks the generic .app-pane below. Inside the pane the surface tokens are
+   redefined to their glass versions: every rule in DetailPane.css and friends keeps saying
+   var(--surface) and gets the translucent one, and in solid mode the roles resolve back to the opaque
+   tokens. Floating things inside (pickers, tooltips) use --glass-pop and are unaffected. */
+.app-pane.app-pane-detail {
+  --surface: var(--pane-surface);
+  --surface-alt: var(--pane-surface-alt);
+  --surface-sunken: var(--pane-sunken);
+  border-inline-start-width: var(--pane-rule);
+  background: var(--glass-pane);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: var(--glass-shine), var(--pane-ring);
+}
+
+/* Panels (Analysis, Dashboard, Business Models, Generator) sit on the wash; their sidebars are glass and
+   their content stays on a solid card (analysis/AnalysisPanel.css). */
+.app-pane.app-pane-panel {
+  background: transparent;
+  box-shadow: none;
+}
+
 .app-pane {
   display: flex;
   flex-direction: column;
   min-height: 0;
   background: var(--surface);
+  /* A floating card in glass mode. overflow:hidden clips the grid's square header to the corner; the
+     popovers inside (filter, columns, InfoTips) open within the pane, so nothing they need is cut. */
+  border-radius: var(--pane-radius);
+  box-shadow: var(--pane-ring);
+  overflow: hidden;
 }
 
 /* ---- grid toolbar content owned by the shell ---- */

@@ -16,10 +16,13 @@
   flex-direction: column;
   width: 292px;
   max-height: 380px;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--glass-border);
   border-radius: var(--radius-md);
-  background: var(--surface);
   box-shadow: var(--shadow-pop);
+  background: var(--glass-pop);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: var(--shadow-pop), var(--glass-shine);
 }
 
 .colpick-head {

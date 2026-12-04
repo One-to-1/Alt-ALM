@@ -442,3 +442,22 @@ export function Spark(props: IconProps) {
     </Svg>
   )
 }
+
+/** Frosted glass surfaces: two overlapping panes, the front one showing the back one's edge through it. */
+export function GlassPanes(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <rect x="2" y="2.5" width="8.5" height="8.5" rx="1.5" />
+      <rect x="5.5" y="5" width="8.5" height="8.5" rx="1.5" strokeDasharray="1.6 1.4" />
+    </Svg>
+  )
+}
+
+/** Solid surfaces: one opaque pane. */
+export function SolidPane(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <rect x="3" y="3" width="10" height="10" rx="1.5" fill="currentColor" fillOpacity={0.35} />
+    </Svg>
+  )
+}

@@ -29,10 +29,16 @@
   }
 }
 
+/* A panel's sidebar is a glass pane on the wash; its content is a solid card (.analysis-detail). */
 .analysis-tree {
   overflow: auto;
-  border-inline-end: 1px solid var(--border);
-  padding-inline-end: var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-md);
+  background: var(--glass-pane);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: var(--glass-shine);
 }
 
 .analysis-tree ul {
@@ -84,6 +90,10 @@
 
 .analysis-detail {
   overflow: auto;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
 }
 
 .analysis-item-detail h3 {

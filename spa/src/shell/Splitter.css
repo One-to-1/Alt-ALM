@@ -1,8 +1,9 @@
 .splitter {
   position: relative;
   flex: 0 0 auto;
-  width: 5px;
-  background: var(--border);
+  /* In glass mode the splitter IS the gutter between the grid and the detail pane, and shows only on hover. */
+  width: max(5px, var(--pane-gap));
+  background: var(--splitter-line, var(--border));
   cursor: col-resize;
   touch-action: none;
   transition: background 120ms ease;
