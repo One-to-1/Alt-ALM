@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { GridColumn, TreeRow } from '../api/client.ts'
 import { ApiError, fetchTreeRoots, fetchTreeRows } from '../api/client.ts'
 import { renderCell } from '../grid/renderers.tsx'
-import { ChevronDown, ChevronRight, Doc, FolderIcon } from '../shell/icons.tsx'
+import { ChevronDown, ChevronRight, Doc, FolderIcon, Stack } from '../shell/icons.tsx'
 import './TreeGrid.css'
 
 interface Props {
@@ -10,6 +10,11 @@ interface Props {
   /** Tree collection, e.g. "requirements". */
   collection: string
   selectedId: string | null
+  /**
+   * The selection's collection when it is a LEAF (a test set in Test Lab's tree), null when it is one of the tree's
+   * own nodes. Needed because ids are per collection: folder 18 and test set 18 are different rows.
+   */
+  selectedCollection?: string | null
   onSelect: (row: TreeRow) => void
   /** Scope the flat grid to this node. Double-click, never a plain click. */
   onOpenInGrid?: (row: TreeRow) => void
@@ -46,6 +51,9 @@ interface Props {
 /** Children keyed by parent id; absent = not fetched, empty = fetched and childless. */
 type ChildMap = Record<string, TreeRow[]>
 
+/** A row's identity: its id, qualified by its collection when it is a leaf from another collection. */
+const rowKey = (row: TreeRow) => (row.collection ? `${row.collection}:${row.id}` : row.id)
+
 /** One rendered line: a node plus how deep it sits. */
 interface Line {
   row: TreeRow
@@ -64,6 +72,7 @@ export function TreeGrid({
   project,
   collection,
   selectedId,
+  selectedCollection = null,
   onSelect,
   onOpenInGrid,
   onColumnsLoaded,
@@ -261,12 +270,15 @@ export function TreeGrid({
       if (!expanded.has(parentId)) return
       for (const child of children[parentId] ?? []) {
         out.push({ row: child, depth })
-        walk(child.id, depth + 1)
+        // A leaf has no children - and its id may equal an open folder's, whose children must not appear under it.
+        if (!child.collection) walk(child.id, depth + 1)
       }
     }
     walk(root.id, 1)
     return out
   }, [root, children, expanded])
+
+  const folderTree = collection.endsWith('-folders')
 
   const shownColumns = useMemo(() => {
     // The name column IS the tree column, so it never repeats as an ordinary column.
@@ -326,14 +338,18 @@ export function TreeGrid({
           </thead>
           <tbody>
             {lines.map(({ row, depth }) => {
-              const isOpen = expanded.has(row.id)
-              const isSelected = selectedId === row.id
-              const isLoading = loadingIds.has(row.id)
+              const leaf = Boolean(row.collection)
+              const isOpen = !leaf && expanded.has(row.id)
+              const isSelected = selectedId === row.id && (row.collection ?? null) === selectedCollection
+              const isLoading = !leaf && loadingIds.has(row.id)
               const name = row.values['name']?.[0] ?? `#${row.id}`
+              // In a folder tree every node is a folder, childless or not; only leaves and requirement-like nodes
+              // without children are documents.
+              const folder = !leaf && (row.hasChildren || folderTree)
 
               return (
                 <tr
-                  key={row.id}
+                  key={rowKey(row)}
                   ref={isSelected ? selectedRef : undefined}
                   className={
                     [row.error ? 'row-degraded' : '', isSelected ? 'row-selected' : '']
@@ -343,7 +359,8 @@ export function TreeGrid({
                   aria-selected={isSelected}
                   tabIndex={0}
                   onClick={() => handleSelect(row)}
-                  onDoubleClick={() => onOpenInGrid?.(row)}
+                  // Open-in-grid scopes the grid to a FOLDER; a leaf is a record, not a scope.
+                  onDoubleClick={() => (leaf ? undefined : onOpenInGrid?.(row))}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault()
@@ -382,23 +399,28 @@ export function TreeGrid({
                         <span className="treegrid-twisty treegrid-twisty-leaf" aria-hidden="true" />
                       )}
                       <span
-                        className={`treegrid-icon${row.hasChildren ? ' is-folder' : ''}`}
+                        className={`treegrid-icon${folder ? ' is-folder' : ''}${leaf ? ' is-leaf' : ''}`}
                         aria-hidden="true"
                       >
-                        {row.hasChildren ? <FolderIcon open={isOpen} /> : <Doc />}
+                        {leaf ? <Stack /> : folder ? <FolderIcon open={isOpen} /> : <Doc />}
                       </span>
-                      <span className="treegrid-name" title={name}>
+                      <span className="treegrid-name" title={leaf ? `${name} (#${row.id})` : name}>
                         {name}
                       </span>
                       {isLoading && <span className="treegrid-spinner" aria-hidden="true" />}
                     </div>
                   </td>
 
-                  {shownColumns.map((c) => (
-                    <td key={c.name} title={(row.values[c.name] ?? []).join(', ')}>
-                      {renderCell(c, row.values[c.name] ?? [])}
-                    </td>
-                  ))}
+                  {shownColumns.map((c) => {
+                    // The columns are the FOLDER's. A leaf shares most field names (modified, description...), but
+                    // its id is not a folder id, so it does not go under that header.
+                    const values = leaf && c.name === 'id' ? [] : (row.values[c.name] ?? [])
+                    return (
+                      <td key={c.name} title={values.join(', ')}>
+                        {renderCell(c, values)}
+                      </td>
+                    )
+                  })}
                 </tr>
               )
             })}

@@ -562,14 +562,34 @@ function App() {
     [columnsKey],
   )
 
-  /** Tree click: show the record, never navigate away from the tree. */
+  /**
+   * Tree click: show the record, never navigate away from the tree. A LEAF (a test set in Test Lab's folder tree) is a
+   * record of the module's own collection, so it is selected like a grid row - not as a tree row, whose id would be
+   * looked up in the folder collection.
+   */
   const handleTreeSelect = useCallback(
     (row: TreeRow) => {
       pushHistory()
       setSelectedRowId(row.id)
-      setTreeRowId(row.id)
+      setTreeRowId(row.collection ? null : row.id)
     },
     [pushHistory],
+  )
+
+  /**
+   * Tree <-> Grid. A FOLDER picked in the tree is not a record of the grid's collection: carried across, the pane looked
+   * up test set 18 for folder 18 and said "not found" (or, where ids collide, showed someone else's record). So a
+   * folder selection is dropped; a selection of the module's own records survives the switch.
+   */
+  const switchView = useCallback(
+    (next: View) => {
+      if (next === view) return
+      pushHistory()
+      if (treeRowId !== null && treeRowId === selectedRowId && treeCollection !== collection) setSelectedRowId(null)
+      setTreeRowId(null)
+      setView(next)
+    },
+    [view, treeRowId, selectedRowId, treeCollection, collection, pushHistory],
   )
 
   /** Double-click: scope the flat grid to this node and switch to it. */
@@ -835,7 +855,7 @@ function App() {
                 type="button"
                 className={`app-viewbtn${view === v ? ' is-active' : ''}`}
                 aria-pressed={view === v}
-                onClick={() => setView(v)}
+                onClick={() => switchView(v)}
               >
                 {v === 'tree' ? <TreeView /> : <GridView />}
                 {v === 'tree' ? 'Tree' : 'Grid'}
@@ -985,6 +1005,10 @@ function App() {
               collection={treeCollection}
               reloadToken={listReloadToken}
               selectedId={selectedRowId}
+              // A folder row (or a row of a tree that IS its module, like Requirements) vs a leaf of the module.
+              selectedCollection={
+                (treeRowId !== null && treeRowId === selectedRowId) || treeCollection === collection ? null : collection
+              }
               onSelect={handleTreeSelect}
               onOpenInGrid={handleOpenInGrid}
               onColumnsLoaded={resolveColumns}

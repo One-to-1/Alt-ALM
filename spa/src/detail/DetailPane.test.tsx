@@ -330,3 +330,29 @@ describe('the delete button', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull()
   })
 })
+
+describe('a test set', () => {
+  it('opens on its Execution Grid, where its instances are (user report, 2026-12-04)', async () => {
+    const set = { ...detail('Nightly set'), collection: 'test-sets' }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        const path = String(url)
+        const body = path.includes('/api/detail/')
+          ? set
+          : path.includes('/api/grid/')
+            ? { collection: 'test-instances', writable: true, columns: [], rows: [], page: {} }
+            : path.includes('/api/tabs/')
+              ? { tabs: [] }
+              : path.includes('/api/history/')
+                ? { entries: [], partial: false }
+                : {}
+        return { ok: true, status: 200, json: async () => body }
+      }),
+    )
+    render(pane({ collection: 'test-sets' }))
+
+    const exec = await screen.findByRole('tab', { name: /Execution Grid/ })
+    await waitFor(() => expect(exec.getAttribute('aria-selected')).toBe('true'))
+  })
+})
