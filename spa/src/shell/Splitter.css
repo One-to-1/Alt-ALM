@@ -1,9 +1,10 @@
 .splitter {
   position: relative;
   flex: 0 0 auto;
-  /* The hairline between the main pane and the preview; ::before widens the grab area. */
+  /* The preview's inner edge: invisible on glass (the gutter separates), a hairline in solid mode; shows on hover.
+     ::before widens the grab area. */
   width: 1px;
-  background: var(--border);
+  background: var(--splitter-line, var(--border));
   z-index: 1;
   cursor: col-resize;
   touch-action: none;

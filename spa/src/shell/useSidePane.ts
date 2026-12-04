@@ -3,24 +3,31 @@ import type { RefObject } from 'react'
 import { readString, writeString } from './prefs.ts'
 
 /**
- * A side pane that slides over the main pane, or docks beside it when pinned (user, 2026-12-04).
+ * A side pane beside the main pane: the menu (left) and the preview (right) (user, 2026-12-04).
  *
- * The main pane is the centre of the app and owns the width. The menu (left) and the preview (right) are
- * frosted overlays: resting the pointer at that edge of the window slides one in, leaving it slides it
- * back out, and pinning it - a double-click on its toggle, or Shift+Enter - docks it so it takes its
- * own column again.
+ * The main pane is the centre and owns the width. Unpinned, a side pane is a SLIVER - the menu's module icons, the
+ * preview's section icons - which expands over the main pane on frosted glass. Pinned (a double-click on its toggle,
+ * or Shift+Enter) it is docked at full width, the way the detail pane's own tab rail works (DetailRail).
  *
- * A pinned pane that would squeeze the main pane below {@link MAIN_MIN} is shown as an overlay anyway:
- * the person's choice is kept (`pinned`), only the layout gives way (`docked`). That is the whole
- * responsive story - at 200% zoom the grid keeps its width instead of collapsing to a sliver.
+ * How it was opened decides how it closes, and that is the whole UX:
+ * - **peek** - the pointer rested on the sliver. Transient: moving away closes it.
+ * - **stick** - a deliberate act: a click on the toggle or inside the pane, keyboard focus, or the app asking
+ *   (picking a record opens the preview). It stays until dismissed - Escape, the toggle, or a press elsewhere -
+ *   and never because the pointer wandered off. (The first version closed the preview as soon as the pointer
+ *   was not over it, right after a record was clicked: "literally un-usable".)
+ *
+ * A pinned pane that would squeeze the main pane below {@link MAIN_MIN} goes back to being a sliver: the choice is
+ * kept (`pinned`), only the layout gives way (`docked`). That is the responsive story - no breakpoints.
  */
 export interface SidePane {
   /** The person's choice, persisted. */
   pinned: boolean
-  /** Pinned AND there is room: the pane takes its own column. */
+  /** Pinned AND there is room: full width in the flow. */
   docked: boolean
-  /** On screen, docked or slid in. */
-  shown: boolean
+  /** Full width on screen - docked, peeking or stuck open. */
+  expanded: boolean
+  /** Opened deliberately (stays until dismissed) rather than peeked. */
+  stuck: boolean
   show: () => void
   hide: () => void
   toggle: () => void
@@ -29,19 +36,20 @@ export interface SidePane {
   toggleRef: RefObject<HTMLButtonElement | null>
   onPointerEnter: () => void
   onPointerLeave: () => void
+  onFocus: () => void
 }
 
-/** The narrowest the main pane may get before a pinned side pane gives way and floats instead. */
+/** The narrowest the main pane may get before a pinned side pane gives way to its sliver. */
 export const MAIN_MIN = 520
 
-/** How close to the window edge counts as "at the edge", in CSS px. */
-const EDGE = 4
-/** How long the pointer rests at the edge before the pane comes in - long enough that passing by does not. */
-const DWELL_MS = { left: 140, right: 260 }
-/** Grace after the pointer leaves a slid-in pane, so a wobble past its border does not snap it shut. */
-const LEAVE_MS = 350
+/** How long the pointer rests on a sliver before it peeks - long enough that crossing it on the way past does not. */
+const PEEK_MS = 140
+/** Grace after the pointer leaves a peeking pane, so a wobble past its border does not snap it shut. */
+const LEAVE_MS = 300
 
-/** A field the person may be typing into - a pane holding one never slides away under them. */
+type Open = 'closed' | 'peek' | 'stick'
+
+/** A field the person may be typing into - a pane holding one never closes under them. */
 function isEditing(pane: HTMLElement | null): boolean {
   const el = document.activeElement
   if (!pane || !el || !pane.contains(el)) return false
@@ -49,13 +57,17 @@ function isEditing(pane: HTMLElement | null): boolean {
     || (el instanceof HTMLElement && el.isContentEditable)
 }
 
-export function useSidePane(prefKey: string, side: 'left' | 'right', fits: boolean, enabled = true): SidePane {
+/**
+ * @param keepOpenOn a selector for presses outside the pane that must NOT dismiss it - for the preview, the main
+ *   pane's record rows: clicking another record switches the preview, it does not close it.
+ */
+export function useSidePane(prefKey: string, fits: boolean, enabled = true, keepOpenOn?: string): SidePane {
   const [pinned, setPinned] = useState(() => readString(prefKey, 'no', ['yes', 'no'] as const) === 'yes')
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState<Open>('closed')
   const paneRef = useRef<HTMLDivElement | null>(null)
   const toggleRef = useRef<HTMLButtonElement | null>(null)
+  const peekTimer = useRef<number | undefined>(undefined)
   const leaveTimer = useRef<number | undefined>(undefined)
-  const dwellTimer = useRef<number | undefined>(undefined)
 
   const docked = pinned && fits
   const floating = enabled && !docked
@@ -63,72 +75,48 @@ export function useSidePane(prefKey: string, side: 'left' | 'right', fits: boole
   useEffect(() => writeString(prefKey, pinned ? 'yes' : 'no'), [prefKey, pinned])
 
   const clearTimers = () => {
+    window.clearTimeout(peekTimer.current)
     window.clearTimeout(leaveTimer.current)
-    window.clearTimeout(dwellTimer.current)
-    dwellTimer.current = undefined
   }
 
   const show = useCallback(() => {
     clearTimers()
-    setOpen(true)
+    setOpen('stick')
   }, [])
   const hide = useCallback(() => {
     clearTimers()
-    setOpen(false)
+    setOpen('closed')
   }, [])
   const toggle = useCallback(() => {
     clearTimers()
-    setOpen((o) => !o)
+    setOpen((o) => (o === 'stick' ? 'closed' : 'stick'))
   }, [])
   const togglePin = useCallback(() => {
     clearTimers()
     setPinned((p) => !p)
-    // Unpinning slides it away; pinning docks it, where `open` no longer matters.
-    setOpen(false)
+    setOpen('closed')
   }, [])
 
-  // Rest the pointer at the window edge to slide the pane in. A document listener rather than a hot strip
-  // over the main pane: the grid's scrollbar lives at the right edge, and a strip there would eat its clicks.
+  // Dismissal: Escape, or a press anywhere else. A press INSIDE a peeking pane makes it stick - the person is using it.
   useEffect(() => {
-    if (!floating || open) return
-    const onMove = (e: PointerEvent) => {
-      const atEdge = e.buttons === 0 && (side === 'left' ? e.clientX <= EDGE : e.clientX >= window.innerWidth - EDGE)
-      const body = paneRef.current?.parentElement?.getBoundingClientRect()
-      const inBody = !body || (e.clientY >= body.top && e.clientY <= body.bottom)
-      if (atEdge && inBody) {
-        if (dwellTimer.current === undefined) {
-          dwellTimer.current = window.setTimeout(() => {
-            dwellTimer.current = undefined
-            setOpen(true)
-          }, DWELL_MS[side])
-        }
-      } else if (dwellTimer.current !== undefined) {
-        window.clearTimeout(dwellTimer.current)
-        dwellTimer.current = undefined
-      }
-    }
-    document.addEventListener('pointermove', onMove)
-    return () => {
-      document.removeEventListener('pointermove', onMove)
-      window.clearTimeout(dwellTimer.current)
-      dwellTimer.current = undefined
-    }
-  }, [floating, open, side])
-
-  // A slid-in pane goes away on Escape or a press anywhere else - except its own toggle, which has its own say.
-  useEffect(() => {
-    if (!floating || !open) return
+    if (!floating || open === 'closed') return
     const onDown = (e: PointerEvent) => {
       const t = e.target as Node | null
-      if (!t || paneRef.current?.contains(t) || toggleRef.current?.contains(t)) return
-      // A popup the pane opened (a menu rendered at the document root) is still the pane's.
-      if (t instanceof Element && t.closest('[data-pane-popup]')) return
-      setOpen(false)
+      if (!t) return
+      if (paneRef.current?.contains(t)) {
+        setOpen('stick')
+        return
+      }
+      if (toggleRef.current?.contains(t)) return // the toggle has its own say
+      if (t instanceof Element && (t.closest('[data-pane-popup]') || (keepOpenOn && t.closest(keepOpenOn)))) return
+      setOpen('closed')
     }
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return
+      // An editor's own Escape (cancel an edit) comes first; that one is preventDefault-ed or handled inside.
+      if (isEditing(paneRef.current)) return
       const hadFocus = paneRef.current?.contains(document.activeElement) ?? false
-      setOpen(false)
+      setOpen('closed')
       if (hadFocus) toggleRef.current?.focus()
     }
     document.addEventListener('pointerdown', onDown)
@@ -137,23 +125,40 @@ export function useSidePane(prefKey: string, side: 'left' | 'right', fits: boole
       document.removeEventListener('pointerdown', onDown)
       document.removeEventListener('keydown', onKey)
     }
-  }, [floating, open])
+  }, [floating, open, keepOpenOn])
 
   useEffect(() => () => clearTimers(), [])
 
-  const onPointerEnter = useCallback(() => window.clearTimeout(leaveTimer.current), [])
+  const onPointerEnter = useCallback(() => {
+    window.clearTimeout(leaveTimer.current)
+    if (!floating || open !== 'closed') return
+    window.clearTimeout(peekTimer.current)
+    peekTimer.current = window.setTimeout(() => setOpen((o) => (o === 'closed' ? 'peek' : o)), PEEK_MS)
+  }, [floating, open])
+
   const onPointerLeave = useCallback(() => {
-    if (!floating || !open) return
+    window.clearTimeout(peekTimer.current)
+    // Only a peek closes on leave. A pane opened on purpose stays open wherever the pointer goes.
+    if (!floating || open !== 'peek') return
     window.clearTimeout(leaveTimer.current)
     leaveTimer.current = window.setTimeout(() => {
-      if (!isEditing(paneRef.current)) setOpen(false)
+      if (!isEditing(paneRef.current)) setOpen((o) => (o === 'peek' ? 'closed' : o))
     }, LEAVE_MS)
+  }, [floating, open])
+
+  // Tabbing into the sliver opens it: what has focus must be on screen.
+  const onFocus = useCallback(() => {
+    if (floating && open !== 'stick') {
+      clearTimers()
+      setOpen('stick')
+    }
   }, [floating, open])
 
   return {
     pinned,
     docked,
-    shown: enabled && (docked || open),
+    expanded: enabled && (docked || open !== 'closed'),
+    stuck: open === 'stick',
     show,
     hide,
     toggle,
@@ -162,5 +167,6 @@ export function useSidePane(prefKey: string, side: 'left' | 'right', fits: boole
     toggleRef,
     onPointerEnter,
     onPointerLeave,
+    onFocus,
   }
 }

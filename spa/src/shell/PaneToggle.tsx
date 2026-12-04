@@ -12,7 +12,7 @@ export function PaneToggle({ pane, name, icon }: { pane: SidePane; name: string;
       ref={pane.toggleRef}
       type="button"
       className={`btn btn-quiet app-panetoggle${pane.pinned ? ' is-pinned' : ''}`}
-      aria-expanded={pane.shown}
+      aria-expanded={pane.expanded}
       aria-label={pane.pinned ? `${name} (pinned)` : name}
       title={
         pane.pinned
