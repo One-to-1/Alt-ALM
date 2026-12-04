@@ -319,9 +319,10 @@
   inset-inline-end: 0;
 }
 
-/* Open over the main pane, the preview starts below the grid's toolbar (App measures it into --side-top) so the
-   grid's own tools are never under it. */
-.app-side-right.is-sliver.is-expanded .app-side-panel {
+/* The preview's sliver starts below the grid's toolbar (App measures it into --side-top), closed or open, so opening
+   is one movement - a width - and the grid's own tools are never under it. (Offsetting only the open state made the
+   pane jump down as it opened.) */
+.app-side-right.is-sliver .app-side-panel {
   inset-block-start: var(--side-top, 0);
 }
 
@@ -342,10 +343,19 @@
   opacity: 0;
 }
 
+/* Hidden, not removed: with display: none the header popped in as the pane opened and shoved the section icons
+   down mid-animation. visibility keeps the layout still; the icons just sit where they will be. */
 .app-side-right.is-sliver:not(.is-expanded) .splitter,
 .app-side-right.is-sliver:not(.is-expanded) .detail-head,
 .app-side-right.is-sliver:not(.is-expanded) .detail-alert {
-  display: none;
+  visibility: hidden;
+}
+
+/* The section rail's own hover-expand (labels over the body) must not fire inside the closed sliver too - it is the
+   PANE that opens on hover there; two things sliding out at once read as a glitch. */
+.app-side-right.is-sliver:not(.is-expanded) .rail.is-open {
+  width: 40px;
+  box-shadow: none;
 }
 
 /* A pinned side pane: its toggle is drawn pressed, so the bar shows which panes are docked. */
