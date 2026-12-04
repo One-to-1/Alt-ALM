@@ -57,6 +57,13 @@
   min-width: 0;
 }
 
+/* Faded out while the menu is a sliver (App.css); the transition matches the pane's width. */
+.rail-module-text,
+.rail-modules-heading,
+.rail-module-badge {
+  transition: opacity 150ms ease;
+}
+
 .rail-module-icon {
   flex: 0 0 auto;
   width: 14px;

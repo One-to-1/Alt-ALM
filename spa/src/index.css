@@ -109,6 +109,14 @@
   --glass-shine: inset 0 1px 0 var(--glass-sheen);
   --glass-filter: blur(20px) saturate(160%);
   --rail-wash: color-mix(in srgb, var(--accent-bg) 75%, transparent);
+  /* Glass only reads where its edge meets what is behind it, so in glass mode the rail, the grid and the
+     detail pane FLOAT: a gutter of wash around each, rounded corners, a lit ring. Solid mode zeroes all
+     three and the layout is the flush one it always was. */
+  --pane-gap: 8px;
+  --pane-radius: 12px;
+  --pane-rule: 0px;                     /* the 1px seams between flush panes; the gutter replaces them */
+  --pane-ring: 0 0 0 1px var(--glass-edge), 0 12px 32px -16px var(--pane-shade);
+  --splitter-line: transparent;
 
   /* ---- density: set per app shell via [data-density] ---- */
   --row-height: 30px;
@@ -273,6 +281,11 @@
   --glass-border: var(--border);
   --glass-shine: 0 0 #0000;
   --glass-filter: none;
+  --pane-gap: 0px;
+  --pane-radius: 0px;
+  --pane-rule: 1px;
+  --pane-ring: 0 0 #0000;
+  --splitter-line: var(--border);
 }
 
 @media (prefers-reduced-transparency: reduce) {
@@ -288,6 +301,11 @@
     --glass-border: var(--border);
     --glass-shine: 0 0 #0000;
     --glass-filter: none;
+    --pane-gap: 0px;
+    --pane-radius: 0px;
+    --pane-rule: 1px;
+    --pane-ring: 0 0 #0000;
+    --splitter-line: var(--border);
   }
 }
 
@@ -304,6 +322,11 @@
     --glass-border: var(--border);
     --glass-shine: 0 0 #0000;
     --glass-filter: none;
+    --pane-gap: 0px;
+    --pane-radius: 0px;
+    --pane-rule: 1px;
+    --pane-ring: 0 0 #0000;
+    --splitter-line: var(--border);
   }
 }
 
@@ -451,6 +474,11 @@ body {
     --glass-border: var(--border);
     --glass-shine: 0 0 #0000;
     --glass-filter: none;
+    --pane-gap: 0px;
+    --pane-radius: 0px;
+    --pane-rule: 1px;
+    --pane-ring: 0 0 #0000;
+    --splitter-line: var(--border);
   }
 }
 

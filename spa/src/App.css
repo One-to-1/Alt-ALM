@@ -234,13 +234,15 @@
 
 /* ---- panes ---- */
 
-/* The main pane is the centre and runs edge to edge, so its toolbars' rules meet the window edges. The menu and
-   the preview are side panes (useSidePane): docked beside it when pinned and there is room, otherwise frosted
-   overlays that slide over it. position: relative anchors the overlays. */
+/* The main pane is the centre. The menu and the preview are side panes (useSidePane): docked beside it when pinned
+   and there is room, otherwise an icon sliver that opens over it. In glass mode all three FLOAT on the wash - a
+   gutter, rounded corners, a lit ring (index.css --pane-*); solid mode zeroes those and the panes sit flush. */
 .app-body {
   position: relative;
   display: flex;
   flex: 1 1 auto;
+  gap: var(--pane-gap);
+  padding: var(--pane-gap);
   min-height: 0;
   min-width: 0;
   /* Nothing in here may grow the page: a hidden overlay sits off screen by design, and an absolutely placed
@@ -248,51 +250,96 @@
   overflow: clip;
 }
 
-/* ---- side panes: the menu (left) and the preview (right) ---- */
+/* ---- side panes: the menu (left) and the preview (right) ----
+   Each is a SLOT in the flow plus a PANEL inside it (useSidePane). Pinned: the slot is the panel's full width.
+   Unpinned: the slot is a sliver - icons only - and the panel, anchored to the slot's outer edge, widens over the
+   main pane when it peeks or is opened. The panel's content is laid out at full width all the time and merely
+   clipped, so opening is one width transition and nothing inside re-flows. */
 
 .app-side {
+  --side-sliver: 44px;
+  position: relative;
   display: flex;
   flex: 0 0 auto;
   min-height: 0;
+}
+
+.app-side-left {
+  --side-open: 204px; /* ModuleRail.css */
+}
+
+.app-side-right {
+  --side-sliver: 41px; /* DetailRail's 40px strip and its hairline */
+}
+
+/* Frosted glass on the wash: the rail on --glass-side (as it always was), the preview on --glass-pane. */
+.app-side-panel {
+  display: flex;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+  border-radius: var(--pane-radius);
   background: var(--glass-pane);
   -webkit-backdrop-filter: var(--glass-filter);
   backdrop-filter: var(--glass-filter);
+  box-shadow: var(--glass-shine), var(--pane-ring);
 }
 
-/* Docked: a column of its own, one hairline to the main pane. The preview's hairline is its splitter. */
-.app-side-left.is-docked {
-  border-inline-end: 1px solid var(--border);
+.app-side-left .app-side-panel {
+  background: var(--glass-side);
 }
 
-/* Floating: over the main pane, off screen until shown. visibility (not just the transform) takes it out of
-   the tab order and the accessibility tree while hidden; `inert` in the markup says the same to React. */
-.app-side.is-overlay {
+/* Solid mode only (--pane-rule is 0 in glass): the hairline a flush pane needs. The preview's is its splitter. */
+.app-side-left .app-side-panel {
+  border-inline-end: var(--pane-rule) solid var(--border);
+}
+
+.app-side-right.is-sliver .app-side-panel {
+  border-inline-start: var(--pane-rule) solid var(--border);
+}
+
+.app-side.is-sliver {
+  width: var(--side-sliver);
+}
+
+.app-side.is-sliver .app-side-panel {
   position: absolute;
   inset-block: 0;
   z-index: 5;
-  visibility: hidden;
-  /* The tint twice (~91%): an overlay floats over TEXT, and blur is not a given - this Firefox reports
-     backdrop-filter support and renders none, so at 70% the grid read straight through the preview. Solid mode
-     resolves both layers to the opaque surface. */
+  width: var(--side-sliver);
+  overflow: hidden;
+  transition: width 180ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 180ms ease;
+}
+
+.app-side-left.is-sliver .app-side-panel {
+  inset-inline-start: 0;
+}
+
+.app-side-right.is-sliver .app-side-panel {
+  inset-inline-end: 0;
+}
+
+/* Open over the main pane: the same glass, lifted. Over the main pane it floats over TEXT, and blur is not a
+   given - this Firefox reports backdrop-filter support and renders none - so the tint is laid twice (~91%) there.
+   Solid mode resolves both layers to the opaque surface. */
+.app-side.is-sliver.is-expanded .app-side-panel {
+  width: var(--side-open);
   background: linear-gradient(var(--glass-pane), var(--glass-pane)), var(--glass-pane);
   box-shadow: var(--glass-shine), 0 0 0 1px var(--glass-border), 0 18px 48px -10px var(--pane-shade);
-  transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s linear 200ms;
 }
 
-.app-side-left.is-overlay {
-  inset-inline-start: 0;
-  transform: translateX(-102%);
+/* What a sliver shows: the menu's module glyphs, the preview's section icons. Labels fade rather than being
+   clipped mid-letter; the record header and the resize handle wait for the pane to open. */
+.app-side-left.is-sliver:not(.is-expanded) .rail-modules-heading,
+.app-side-left.is-sliver:not(.is-expanded) .rail-module-text,
+.app-side-left.is-sliver:not(.is-expanded) .rail-module-badge {
+  opacity: 0;
 }
 
-.app-side-right.is-overlay {
-  inset-inline-end: 0;
-  transform: translateX(102%);
-}
-
-.app-side.is-overlay.is-shown {
-  visibility: visible;
-  transform: none;
-  transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+.app-side-right.is-sliver:not(.is-expanded) .splitter,
+.app-side-right.is-sliver:not(.is-expanded) .detail-head,
+.app-side-right.is-sliver:not(.is-expanded) .detail-alert {
+  display: none;
 }
 
 /* A pinned side pane: its toggle is drawn pressed, so the bar shows which panes are docked. */
@@ -306,8 +353,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .app-side.is-overlay,
-  .app-side.is-overlay.is-shown {
+  .app-side.is-sliver .app-side-panel {
     transition: none;
   }
 }
@@ -352,7 +398,9 @@
   --surface-sunken: var(--pane-sunken);
   /* The glass is the side pane's (.app-side); a second backdrop-filter in here would blur the first. */
   border-inline-start: 0;
+  border-radius: 0;
   background: transparent;
+  box-shadow: none;
 }
 
 /* Panels (Analysis, Dashboard, Business Models, Generator) sit on the wash; their sidebars are glass and
@@ -370,8 +418,10 @@
   flex-direction: column;
   min-height: 0;
   background: var(--surface);
-  /* Flush, not a floating card: the main pane runs to the window edges (user, 2026-12-04). The popovers
-     inside (filter, columns, InfoTips) open within the pane, so overflow: hidden cuts nothing they need. */
+  /* A floating card in glass mode. overflow:hidden clips the grid's square header to the corner; the
+     popovers inside (filter, columns, InfoTips) open within the pane, so nothing they need is cut. */
+  border-radius: var(--pane-radius);
+  box-shadow: var(--pane-ring);
   overflow: hidden;
 }
 

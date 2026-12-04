@@ -16,6 +16,7 @@ import { Splitter } from './shell/Splitter.tsx'
 import { ModuleRail } from './shell/ModuleRail.tsx'
 import { PaneToggle } from './shell/PaneToggle.tsx'
 import { MAIN_MIN, useSidePane } from './shell/useSidePane.ts'
+import type { SidePane } from './shell/useSidePane.ts'
 import { GeneratorPanel } from './generator/GeneratorPanel.tsx'
 import { HomePanel } from './home/HomePanel.tsx'
 import { AnalysisPanel } from './analysis/AnalysisPanel.tsx'
@@ -109,6 +110,12 @@ const MODULES = [
 const PANELS = ['generator', 'analysis-view', 'dashboard-view', 'business-models', 'homepage'] as const
 type Panel = (typeof PANELS)[number]
 
+/** The slot class of a side pane: docked (pinned, full width) or a sliver that may be expanded over the main pane. */
+function sideClass(side: 'left' | 'right', pane: SidePane): string {
+  if (pane.docked) return `app-side app-side-${side} is-docked`
+  return `app-side app-side-${side} is-sliver${pane.expanded ? ' is-expanded' : ''}`
+}
+
 /** A panel's name in the sub bar - the rail's own labels (ModuleService). */
 const PANEL_LABELS: Record<Panel, string> = {
   generator: 'Record Generator',
@@ -177,6 +184,10 @@ const DETAIL_MIN = 280
 const DETAIL_MAX = 900
 /** The module rail's width (ModuleRail.css). */
 const RAIL_WIDTH = 204
+/** An unpinned side pane's sliver - icons only (App.css --side-sliver). */
+const SLIVER = 44
+/** The glass gutters around and between the three panes (index.css --pane-gap x 4). */
+const GUTTERS = 32
 
 /**
  * The main grid narrowed to the records belonging to one other record.
@@ -383,12 +394,13 @@ function App() {
     window.addEventListener('resize', onResize)
     return () => window.removeEventListener('resize', onResize)
   }, [])
-  const menu = useSidePane('menuPinned', 'left', viewportWidth - RAIL_WIDTH >= MAIN_MIN)
+  const menu = useSidePane('menuPinned', viewportWidth - GUTTERS - RAIL_WIDTH - SLIVER >= MAIN_MIN)
   const preview = useSidePane(
     'previewPinned',
-    'right',
-    viewportWidth - (menu.docked ? RAIL_WIDTH : 0) - detailWidth >= MAIN_MIN,
+    viewportWidth - GUTTERS - (menu.docked ? RAIL_WIDTH : SLIVER) - detailWidth >= MAIN_MIN,
     panel === null,
+    // Clicking another record switches the preview; it must not dismiss it.
+    '.app-pane-main tbody tr',
   )
   const { show: showPreview, hide: hidePreview } = preview
   // Picking a record (or starting a new one) is asking to see it: the preview comes in. Clearing the
@@ -1003,12 +1015,13 @@ function App() {
         {/* ALM's own left navigation. It replaced the header module bar rather than joining it:
             ALM has one nav, and two would have to agree about what "current module" means. It slides
             over the main pane unless pinned (useSidePane). */}
+        <div className={sideClass('left', menu)}>
         <div
           ref={menu.paneRef}
-          className={`app-side app-side-left ${menu.docked ? 'is-docked' : 'is-overlay'}${menu.shown ? ' is-shown' : ''}`}
-          inert={!menu.shown}
+          className="app-side-panel"
           onPointerEnter={menu.onPointerEnter}
           onPointerLeave={menu.onPointerLeave}
+          onFocus={menu.onFocus}
         >
         <ModuleRail
           active={panel ?? collection}
@@ -1030,6 +1043,7 @@ function App() {
             setCollection(c)
           }}
         />
+        </div>
         </div>
 
         {panel === 'homepage' ? (
@@ -1193,11 +1207,15 @@ function App() {
         </section>
 
         <div
+          className={sideClass('right', preview)}
+          style={{ ['--side-open' as string]: `min(${detailWidth + 1}px, calc(100vw - 32px))` }}
+        >
+        <div
           ref={preview.paneRef}
-          className={`app-side app-side-right ${preview.docked ? 'is-docked' : 'is-overlay'}${preview.shown ? ' is-shown' : ''}`}
-          inert={!preview.shown}
+          className="app-side-panel"
           onPointerEnter={preview.onPointerEnter}
           onPointerLeave={preview.onPointerLeave}
+          onFocus={preview.onFocus}
         >
         <Splitter
           value={detailWidth}
@@ -1210,8 +1228,8 @@ function App() {
 
         <section
           className="app-pane app-pane-detail"
-          // Never wider than the window leaves room for: slid in at 300% zoom it must still close by its edge.
-          style={{ width: `min(${detailWidth}px, calc(100vw - 32px))` }}
+          // Never wider than the window leaves room for: open at 300% zoom it must still leave the main pane's edge.
+          style={{ width: `min(${detailWidth}px, calc(100vw - 33px))` }}
           aria-label="Detail"
         >
           {creating ? (
@@ -1285,6 +1303,7 @@ function App() {
           />
           )}
         </section>
+        </div>
         </div>
         </>
         )}

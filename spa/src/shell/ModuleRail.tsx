@@ -129,11 +129,13 @@ function ModuleEntry({ item, active, rendered, onSelect }: EntryProps) {
           type="button"
           className={`rail-module${isActive ? ' is-active' : ''}`}
           aria-current={isActive ? 'page' : undefined}
+          // The whole name while the menu is a sliver of glyphs (App.css .app-side.is-sliver).
+          title={item.label}
           onClick={() => onSelect(target)}
         >
           <span className="rail-module-label">
             <Glyph moduleKey={item.key} />
-            {item.label}
+            <span className="rail-module-text">{item.label}</span>
           </span>
         </button>
       </li>
@@ -156,7 +158,7 @@ function ModuleEntry({ item, active, rendered, onSelect }: EntryProps) {
       >
         <span className="rail-module-label">
           <Glyph moduleKey={item.key} />
-          {item.label}
+          <span className="rail-module-text">{item.label}</span>
         </span>
         <span className="rail-module-badge">{BADGE[state]}</span>
       </span>
