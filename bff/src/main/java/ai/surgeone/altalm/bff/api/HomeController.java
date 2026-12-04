@@ -17,11 +17,20 @@ import org.springframework.web.bind.annotation.RestController;
 public class HomeController {
 
     private final HomeService home;
+    private final SchemaService schemas;
     private final AlmCredentials credentials;
 
-    public HomeController(HomeService home, AlmCredentials credentials) {
+    public HomeController(HomeService home, SchemaService schemas, AlmCredentials credentials) {
         this.home = home;
+        this.schemas = schemas;
         this.credentials = credentials;
+    }
+
+    /** One project's customization as a comparable snapshot (schema drift). {@code fresh} re-reads ALM. */
+    @GetMapping("/schema")
+    public SchemaService.Schema schema(@RequestParam(required = false) String project,
+            @RequestParam(defaultValue = "false") boolean fresh) {
+        return schemas.snapshot(resolve(project), fresh);
     }
 
     /** One project's record counts per collection, read live (probe 69). The SPA asks once per enrolled project. */

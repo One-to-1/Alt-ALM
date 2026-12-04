@@ -2109,3 +2109,39 @@ export function fetchHomeChanges(project: string, collection: string, since: str
 export function fetchHomeRecent(project: string, limit: number): Promise<HomeChanges[]> {
   return apiGet<HomeChanges[]>(`/api/home/recent${projectQuery(project)}&limit=${limit}`)
 }
+
+/** Schema drift (P7b #4): one project's customization snapshot. A part ALM would not give is null + an error. */
+export interface SchemaField {
+  name: string
+  label: string
+  type: string | null
+  required: boolean
+  editable: boolean
+  system: boolean
+  virtual: boolean
+  multiValue: boolean
+  size: number
+  /** The bound lookup list's NAME (ids differ per project), or `#id` when unresolved, or null. */
+  list: string | null
+  references: string | null
+  udf: boolean
+}
+
+export interface SchemaEntity {
+  entity: string
+  fields: SchemaField[] | null
+  subtypes: string[] | null
+  errors: Record<string, string>
+}
+
+export interface SchemaSnapshot {
+  project: string
+  readAt: string
+  entities: SchemaEntity[]
+  lists: { name: string; values: string[] }[]
+  listsError: string | null
+}
+
+export function fetchSchema(project: string, fresh: boolean): Promise<SchemaSnapshot> {
+  return apiGet<SchemaSnapshot>(`/api/home/schema${projectQuery(project)}${fresh ? '&fresh=true' : ''}`)
+}

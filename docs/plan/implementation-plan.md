@@ -771,6 +771,11 @@ only), `GET /api/home/changes?collection&since` (`last-modified >= since`, newes
 /api/home/recent?limit` (newest per collection, dated rows only). The SPA keeps the marker in localStorage and diffs:
 added/deleted from ids, changed from the since-query minus the marked second's own rows. Traces say "not tracked".
 Verified live end to end (probe 69 continued). No time zone is assumed: ALM here runs UTC-8.
+🟡 **Slice 3 BUILT 2026-12-04: (4) Schema drift.** `GET /api/home/schema?project&fresh` = one project's metadata
+snapshot (11 entities: fields with label/type/required/size/list-by-NAME/multi-value/references/UDF, subtypes, all lookup
+lists with values; `fresh` invalidates the no-expiry cache). The SPA diffs A against B, where B is another enrolled
+project or an exported schema file (another ALM instance, or this project before a change). A part one side could not
+read is a gap; a part neither side could read (six entities' subtypes, everywhere) is a quiet note.
 1. **Project census** - per enrolled project: counts by entity (requirements, tests, test sets, instances, runs,
    defects), links, attachments, folders; export JSON. The before/after fingerprint of a migration.
 2. **Changes since T** - **live query, no local copy of ALM data** (user's call, 2026-12-03): `last-modified[>=T]` per
