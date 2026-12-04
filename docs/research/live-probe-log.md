@@ -3453,3 +3453,15 @@ Through `/api/home/schema` (metadata only; counts printed, no labels or values):
   view therefore treats a part NEITHER side could read as a quiet note, not a red gap - only a one-sided gap is raised.
 - Field differences vs the sandbox (name/label/type/required/size/list/multi-value/references): 0 in five projects,
   20, 25 and 43 in the other three. One snapshot takes 1.4-4.2 s.
+
+### Probe 69 continued - data-quality checks across the enrolled projects (2026-12-04)
+
+Through `/api/home/quality` (READ-ONLY; one paged read per collection, ids/names/references/required fields only;
+counts, kinds and field names printed - no labels, names or values):
+
+- All 9 projects: 13 collections each, none unchecked (largest 1461 rows), 1.3-3.2 s per project.
+- ⚠️ **ALM has negative sentinels other than -1**: the sandbox's built-in test set **id 0** has `parent-id = -2`, which
+  no test-set folder has. The first run reported it as an orphan. Rule now: `0` or any negative id is a sentinel unless
+  the target really has that row (requirement 0 IS the root row; its parent -1 is not).
+- After that fix the sandbox is clean (321 rows). Elsewhere: same-name defects in three projects (3, 12, 28 records), and
+  one project has blank metadata-required user fields (3 tests on each of three UDFs, 1 defect). No orphans anywhere.

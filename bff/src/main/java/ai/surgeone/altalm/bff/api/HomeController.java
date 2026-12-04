@@ -18,12 +18,21 @@ public class HomeController {
 
     private final HomeService home;
     private final SchemaService schemas;
+    private final QualityService quality;
     private final AlmCredentials credentials;
 
-    public HomeController(HomeService home, SchemaService schemas, AlmCredentials credentials) {
+    public HomeController(HomeService home, SchemaService schemas, QualityService quality,
+            AlmCredentials credentials) {
         this.home = home;
         this.schemas = schemas;
+        this.quality = quality;
         this.credentials = credentials;
+    }
+
+    /** Data-quality checks: orphans, duplicate names, empty required fields. Reads every checked collection once. */
+    @GetMapping("/quality")
+    public QualityService.Report quality(@RequestParam(required = false) String project) {
+        return quality.check(resolve(project));
     }
 
     /** One project's customization as a comparable snapshot (schema drift). {@code fresh} re-reads ALM. */
