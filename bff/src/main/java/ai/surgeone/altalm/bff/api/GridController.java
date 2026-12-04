@@ -235,8 +235,11 @@ public class GridController {
     @GetMapping("/tree/{collection}/path/{id}")
     public ResponseEntity<TreeDto.Path> treePath(@PathVariable String collection,
                                                  @PathVariable String id,
-                                                 @RequestParam(required = false) String project) {
-        return trees.path(resolve(project), collection, id)
+                                                 @RequestParam(required = false) String project,
+                                                 @RequestParam(required = false) String leaf) {
+        // `leaf`: the id is a record filed in this tree (a test set in Test Lab), not one of its folders.
+        return (leaf == null || leaf.isBlank() ? trees.path(resolve(project), collection, id)
+                : trees.leafPath(resolve(project), collection, leaf, id))
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }

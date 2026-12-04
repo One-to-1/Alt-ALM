@@ -231,6 +231,29 @@ class TreeServiceTest {
     }
 
     @Test
+    @DisplayName("a test set is revealed through ITS FOLDER's chain, never by looking its id up among folders")
+    void leafPathWalksTheFolder() {
+        // Folder 19 under root 0. Folder 505 also exists elsewhere - the trap: set 505 must not open it.
+        Map<String, String> folderParent = Map.of("0", "-1", "19", "0", "505", "0");
+        when(entities.page(eq(PROJECT), eq("test-set-folders"), any())).thenAnswer(inv -> {
+            String q = ((AlmQuery) inv.getArgument(2)).toQueryString();
+            String id = q.substring(q.indexOf("id[") + 3, q.indexOf(']', q.indexOf("id[")));
+            return folderParent.containsKey(id)
+                    ? new AlmEntityPage(List.of(node(id, "f" + id, folderParent.get(id))), 1)
+                    : new AlmEntityPage(List.of(), 0);
+        });
+        when(entities.page(eq(PROJECT), eq("test-sets"), any()))
+                .thenReturn(new AlmEntityPage(List.of(node("505", "set", "19")), 1));
+
+        TreeDto.Path path = service.leafPath(PROJECT, "test-set-folders", "test-sets", "505").orElseThrow();
+
+        // The root (0) is always open, so path() stops below it - as for every other tree.
+        assertThat(path.ids()).containsExactly("19", "505");
+        assertThatThrownBy(() -> service.leafPath(PROJECT, "test-folders", "tests", "5"))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     @DisplayName("other trees carry no leaves: Test Plan's tree stays folders only")
     void otherTreesHaveNoLeaves() {
         when(metadata.fields(eq(PROJECT), any())).thenReturn(List.of());

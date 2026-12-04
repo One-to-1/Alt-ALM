@@ -284,3 +284,32 @@
   border-radius: var(--radius-sm);
   background: var(--surface);
 }
+
+/* A folder's instances: the status counts double as a filter. */
+.run-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.run-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.run-chip:hover {
+  border-color: var(--accent);
+}
+
+.run-chip.is-active {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+}

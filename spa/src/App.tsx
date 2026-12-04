@@ -387,14 +387,7 @@ function App() {
     setCanGoBack(false)
   }, [selectedProjectKey])
 
-  // Apply a cross-module link once the module switch has finished clearing.
-  useEffect(() => {
-    const pending = pendingReveal.current
-    if (!pending || pending.collection !== collection) return
-    pendingReveal.current = null
-    setSelectedRowId(pending.id)
-    setRevealId(pending.id)
-  }, [collection])
+  // A cross-module link's selection is applied by the module-switch effect below, AFTER it clears - see there.
 
   // Ask the server which ancestors the tree must open to show the record. One round trip, because
   // ALM has no "ancestors of" query and the walk is one read per level.
@@ -407,7 +400,9 @@ function App() {
       return
     }
     let cancelled = false
-    fetchTreePath(selectedProjectKey, treeCollection, revealId)
+    // In a folder tree the record is not a folder: ask for its folder's chain (Test Lab's test sets). A tree that
+    // files no such leaves answers 400, which lands in the catch below - selection without expansion, as before.
+    fetchTreePath(selectedProjectKey, treeCollection, revealId, treeCollection === collection ? undefined : collection)
       .then((path) => {
         if (cancelled) return
         // Every ancestor except the record itself needs opening; opening the record too would
@@ -472,6 +467,17 @@ function App() {
       pendingScope.current?.collection === collection ? pendingScope.current : null,
     )
     pendingScope.current = null
+
+    // ⚠️ Same trap, same fix, for a cross-module link (2026-12-04): applied in an effect of its own, declared above
+    // this one, the link's selection was set and then cleared by the `setSelectedRowId(null)` above. Every link into
+    // another module - an instance from a test set's Execution Grid, from a folder's instances - landed on the right
+    // list with nothing selected.
+    const pending = pendingReveal.current
+    if (pending && pending.collection === collection) {
+      pendingReveal.current = null
+      setSelectedRowId(pending.id)
+      setRevealId(pending.id)
+    }
   }, [collection])
 
   const activeProject = useMemo(
