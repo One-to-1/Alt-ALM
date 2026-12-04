@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Census, Project } from '../api/client.ts'
 import { ApiError, fetchCensus } from '../api/client.ts'
 import { InfoTip } from '../shell/InfoTip.tsx'
+import { ChangesCard, RecentCard } from './ChangeCards.tsx'
 import { CENSUS_LABELS, censusColumns, delta, parseFile, toFile, type CensusFile } from './census.ts'
 import './HomePanel.css'
 
@@ -35,6 +36,15 @@ export function HomePanel({ projects, current }: Props) {
         </h2>
       </header>
       <CensusCard projects={projects} current={current} />
+      {current ? (
+        <div className="home-pair">
+          {/* Keyed by project: a check and a feed belong to the project they were started on. */}
+          <ChangesCard key={`c:${current}`} project={current} />
+          <RecentCard key={`r:${current}`} project={current} />
+        </div>
+      ) : (
+        <p className="home-muted">Pick a project in the header to check its changes.</p>
+      )}
     </div>
   )
 }

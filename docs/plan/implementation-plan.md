@@ -765,6 +765,12 @@ live (`GET /api/home/census?project=`, one `page-size=1` read per collection, pr
 with a file** (signed change per cell; a project missing from the file is said so). A collection that cannot be read
 shows "not read", never 0. Rail: My Homepage BUILDABLE -> READABLE panel. Next slices: (2)+(3) changes since T and the
 feed (⚠️ req-traces have no `last-modified`, probe 69), (4) schema drift, (5) data quality, (6) health + generator.
+🟡 **Slice 2 BUILT 2026-12-04: (2) Changes since a check + (3) Recent changes** for the header's project.
+`GET /api/home/marker` (per collection: newest `last-modified`, the ids at that second, every id - ALM's clock, ids
+only), `GET /api/home/changes?collection&since` (`last-modified >= since`, newest first, capped 500), `GET
+/api/home/recent?limit` (newest per collection, dated rows only). The SPA keeps the marker in localStorage and diffs:
+added/deleted from ids, changed from the since-query minus the marked second's own rows. Traces say "not tracked".
+Verified live end to end (probe 69 continued). No time zone is assumed: ALM here runs UTC-8.
 1. **Project census** - per enrolled project: counts by entity (requirements, tests, test sets, instances, runs,
    defects), links, attachments, folders; export JSON. The before/after fingerprint of a migration.
 2. **Changes since T** - **live query, no local copy of ALM data** (user's call, 2026-12-03): `last-modified[>=T]` per

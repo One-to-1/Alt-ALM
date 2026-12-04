@@ -2062,3 +2062,50 @@ export interface Census {
 export function fetchCensus(project: string): Promise<Census> {
   return apiGet<Census>(`/api/home/census${projectQuery(project)}`)
 }
+
+/** A "changes since" starting point for one collection, in ALM's own clock (P7b). Ids and timestamps only. */
+export interface HomeMark {
+  collection: string
+  /** The newest last-modified at marking time, ALM server time; null when nothing carried one. */
+  mark: string | null
+  /** Ids whose last-modified equals `mark` - not changes when a later `>= mark` query returns them. */
+  atMark: string[]
+  ids: string[]
+  /** False when ALM keeps no last-modified for this collection (probe 69: req-traces). */
+  tracksModified: boolean
+  error: string | null
+}
+
+export interface HomeMarker {
+  project: string
+  readAt: string
+  collections: HomeMark[]
+}
+
+export interface HomeChange {
+  id: string | null
+  name: string | null
+  /** ALM server time, verbatim. */
+  lastModified: string
+}
+
+export interface HomeChanges {
+  collection: string
+  total: number
+  rows: HomeChange[]
+  error: string | null
+}
+
+export function fetchHomeMarker(project: string): Promise<HomeMarker> {
+  return apiGet<HomeMarker>(`/api/home/marker${projectQuery(project)}`)
+}
+
+export function fetchHomeChanges(project: string, collection: string, since: string): Promise<HomeChanges> {
+  return apiGet<HomeChanges>(
+    `/api/home/changes${projectQuery(project)}&collection=${encodeURIComponent(collection)}&since=${encodeURIComponent(since)}`,
+  )
+}
+
+export function fetchHomeRecent(project: string, limit: number): Promise<HomeChanges[]> {
+  return apiGet<HomeChanges[]>(`/api/home/recent${projectQuery(project)}&limit=${limit}`)
+}

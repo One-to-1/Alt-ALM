@@ -3426,3 +3426,19 @@ READ-ONLY (`scripts/probe/probe-census.py`): the sandbox and every enrolled proj
   of them whatever T is. "Changes since T" cannot see traceability changes through this field - the homepage must say
   so for that collection rather than report "no changes". (Whether other projects' traces are the same: UNVERIFIED -
   the probe read values in the sandbox only.)
+
+### Probe 69 continued - order-by, empty timestamps, ALM's clock, and one live check (2026-12-04)
+
+Through the BFF's new `/api/home/*` routes, sandbox only:
+
+- ✅ `order-by={last-modified[DESC]}` works on all 13 collections (every returned page was sorted).
+- ⚠️ **In a DESC order ALM puts rows with an EMPTY `last-modified` FIRST**: test folders returned 3 dated rows of the
+  top 5. The recent feed therefore filters `last-modified[>="1970-01-01 00:00:00"]`, after which every collection
+  returned full pages (test folders: 13 of 15 have a timestamp).
+- ✅ **End to end**: started a check (marker), created one requirement in the sandbox (`ALTALM-HOME-20261204050555`,
+  id 523, kept per the no-deletion rule), checked: Requirements **added 1 (523), changed 1 (id 0, the root)** - creating
+  a child moves its parent's `last-modified`, the same effect probe 34 saw on `ver-stamp`. Nothing else moved.
+- ⚠️ **This ALM's clock is UTC-8**: the requirement created at 05:05:55 UTC carries `last-modified` 2026-12-03
+  21:05:54 (consistent with earlier probe names, whose local timestamps map to UTC-8 too). Hence the design: a check
+  compares in ALM's own clock (`>= mark` taken from ALM's data), and the UI labels times "ALM time" instead of converting.
+  Whether the offset follows US daylight saving: UNVERIFIED (needs a reading after March).

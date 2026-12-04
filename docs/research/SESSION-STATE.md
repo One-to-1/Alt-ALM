@@ -360,6 +360,9 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   🟡 **P7b slice 1 BUILT (2026-12-04)**: My Homepage panel + Project census (13 collections x every enrolled project,
   live, export JSON, compare with a file). Probe 69: TotalResults at page-size=1 = collection total (117/117);
   last-modified since-T queries work everywhere except req-traces, whose last-modified is always empty.
+  🟡 **P7b slice 2 BUILT (2026-12-04)**: Changes since a check (marker of ids + ALM timestamps in localStorage; added /
+  changed / deleted) and Recent changes (merged feed, Watch = 30 s). ⚠️ ALM sorts empty last-modified FIRST in DESC;
+  ALM's clock is UTC-8 - compare in ALM time, never convert. Next: (4) schema drift, (5) data quality, (6) health.
   🧭 **NEXT = P7** (implementation-plan.md, user 2026-12-03): P7a warm frosted-glass design system; P7b My Homepage with
   all six integration/migration panels (changes-since-T is a LIVE query - deletions need an ids-only marker, since
   `deleted-asset-infos` is 403 and `event-logs` 405); P7c rotate the API key from the portal (guard = user decision);

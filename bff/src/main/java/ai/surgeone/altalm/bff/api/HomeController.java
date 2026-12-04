@@ -30,6 +30,26 @@ public class HomeController {
         return home.census(resolve(project));
     }
 
+    /** A check's starting point: newest last-modified and the ids, per collection, in ALM's clock. */
+    @GetMapping("/marker")
+    public HomeService.Marker marker(@RequestParam(required = false) String project) {
+        return home.marker(resolve(project));
+    }
+
+    /** One collection's rows modified at or after {@code since} (ALM server time, 'yyyy-MM-dd HH:mm:ss'). */
+    @GetMapping("/changes")
+    public HomeService.Changes changes(@RequestParam(required = false) String project,
+            @RequestParam String collection, @RequestParam String since) {
+        return home.changes(resolve(project), collection, since);
+    }
+
+    /** The newest rows of every collection: the recent-changes feed. */
+    @GetMapping("/recent")
+    public java.util.List<HomeService.Changes> recent(@RequestParam(required = false) String project,
+            @RequestParam(defaultValue = "20") int limit) {
+        return home.recent(resolve(project), limit);
+    }
+
     @ExceptionHandler(AlmAccessPolicy.AccessDeniedException.class)
     public ResponseEntity<Map<String, String>> denied(AlmAccessPolicy.AccessDeniedException e) {
         return ResponseEntity.status(403)
