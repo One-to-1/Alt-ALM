@@ -2046,3 +2046,19 @@ export function cleanupGeneration(
     execute,
   )
 }
+
+/**
+ * My Homepage's project census (P7b, probe 69): one project's record counts per collection, read live. A collection
+ * that could not be read is in `errors` and absent from `counts` - never shown as zero.
+ */
+export interface Census {
+  project: string
+  /** UTC, when the BFF read it. */
+  readAt: string
+  counts: Record<string, number>
+  errors: Record<string, string>
+}
+
+export function fetchCensus(project: string): Promise<Census> {
+  return apiGet<Census>(`/api/home/census${projectQuery(project)}`)
+}

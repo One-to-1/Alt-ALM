@@ -39,16 +39,15 @@ public class ModuleService {
      * security allowlist, so "generator" stays out of both.
      */
     public static final java.util.Set<String> PANELS = java.util.Set.of("generator", "analysis-view", "dashboard-view",
-            "business-models");
+            "business-models", "homepage");
 
     /** The rail, in ALM's own order and grouping. */
     public ModuleDto.Rail rail() {
         return new ModuleDto.Rail(List.of(
                 new ModuleDto.Group("", List.of(
-                        item("homepage", "My Homepage", "", ModuleDto.Reach.BUILDABLE,
-                                "An Alt-ALM construct rather than an ALM read: there is no homepage "
-                                        + "resource to fetch, so this is a page we would compose, "
-                                        + "not one we can open"))),
+                        // A panel (P7b): Alt-ALM's own integration and migration landing page, composed
+                        // from live reads - ALM has no homepage resource to fetch.
+                        new ModuleDto.Item("homepage", "My Homepage", "", ModuleDto.Reach.READABLE, ""))),
 
                 new ModuleDto.Group("Dashboard", List.of(
                         // A panel (see PANELS): probe 61 found the whole Analysis View tree over REST -
