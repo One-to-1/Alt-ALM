@@ -3442,3 +3442,14 @@ Through the BFF's new `/api/home/*` routes, sandbox only:
   21:05:54 (consistent with earlier probe names, whose local timestamps map to UTC-8 too). Hence the design: a check
   compares in ALM's own clock (`>= mark` taken from ALM's data), and the UI labels times "ALM time" instead of converting.
   Whether the offset follows US daylight saving: UNVERIFIED (needs a reading after March).
+
+### Probe 69 continued - schema snapshots across the enrolled projects (2026-12-04)
+
+Through `/api/home/schema` (metadata only; counts printed, no labels or values):
+
+- Sandbox: 11 entities, 349 fields (requirement 74, test 57, run 51, defect 42, ...), 0 UDFs, 39 lookup lists.
+- ⚠️ **Six entities' subtypes are unreadable in every enrolled project**: design-step, defect, release, release-cycle,
+  test-folder, test-set-folder (`customization/entities/{e}/types` fails; defect's 500 was already known). The drift
+  view therefore treats a part NEITHER side could read as a quiet note, not a red gap - only a one-sided gap is raised.
+- Field differences vs the sandbox (name/label/type/required/size/list/multi-value/references): 0 in five projects,
+  20, 25 and 43 in the other three. One snapshot takes 1.4-4.2 s.
