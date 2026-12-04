@@ -357,6 +357,9 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   ✅ **P7a warm frosted-glass design BUILT (2026-12-04)** - glass is a set of ROLE tokens in index.css that solid mode
   redefines; panes float in glass mode (flush glass was invisible); popovers 92% opaque (blur may not render). See
   implementation-plan.md P7a.
+  🟡 **P7b slice 1 BUILT (2026-12-04)**: My Homepage panel + Project census (13 collections x every enrolled project,
+  live, export JSON, compare with a file). Probe 69: TotalResults at page-size=1 = collection total (117/117);
+  last-modified since-T queries work everywhere except req-traces, whose last-modified is always empty.
   🧭 **NEXT = P7** (implementation-plan.md, user 2026-12-03): P7a warm frosted-glass design system; P7b My Homepage with
   all six integration/migration panels (changes-since-T is a LIVE query - deletions need an ids-only marker, since
   `deleted-asset-infos` is 403 and `event-logs` 405); P7c rotate the API key from the portal (guard = user decision);

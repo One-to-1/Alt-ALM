@@ -760,6 +760,11 @@ Agreed with the user on 2026-12-03, in this order unless they reorder it. Each i
 - **Sweep**: every component off hard-coded backgrounds onto the tokens; Firefox screenshots in light/dark x 3 densities.
 
 ### P7b — My Homepage: integration and migration landing page (all six)
+🟡 **Slice 1 BUILT 2026-12-04: the homepage panel + (1) Project census** - every enrolled project x 13 collections,
+live (`GET /api/home/census?project=`, one `page-size=1` read per collection, probe 69), Export JSON, and **Compare
+with a file** (signed change per cell; a project missing from the file is said so). A collection that cannot be read
+shows "not read", never 0. Rail: My Homepage BUILDABLE -> READABLE panel. Next slices: (2)+(3) changes since T and the
+feed (⚠️ req-traces have no `last-modified`, probe 69), (4) schema drift, (5) data quality, (6) health + generator.
 1. **Project census** - per enrolled project: counts by entity (requirements, tests, test sets, instances, runs,
    defects), links, attachments, folders; export JSON. The before/after fingerprint of a migration.
 2. **Changes since T** - **live query, no local copy of ALM data** (user's call, 2026-12-03): `last-modified[>=T]` per

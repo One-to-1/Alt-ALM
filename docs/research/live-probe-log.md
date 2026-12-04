@@ -3409,3 +3409,20 @@ READ-ONLY (`scripts/probe/probe-ota-libraries.ps1`), every enrolled project by a
   no countable list - UNVERIFIED why.)
 - Consequence: a Libraries view would be built and verified against nothing. It stays NEEDS_SIDECAR on the rail until
   someone creates a library (a sandbox OTA write - not done; it needs the user's go-ahead) or a project gains one.
+
+## Probe 69 - counting records and "changed since T" for the homepage (P7b, 2026-12-04)
+
+READ-ONLY (`scripts/probe/probe-census.py`): the sandbox and every enrolled project by alias, counts only.
+
+- ✅ **`TotalResults` at `page-size=1` IS the collection total.** Compared with the rows actually returned at
+  `page-size=max` for 13 collections (requirements, tests, test-sets, test-instances, runs, defects, releases,
+  release-cycles, test-folders, test-set-folders, requirement-coverages, defect-links, req-traces) in all 9 projects:
+  **117 of 117 matched** (largest: 438 coverage links). So one one-row GET per collection is a census. Probe 15's trap
+  is specific to `page-size=0`, which reports 0 on a non-empty collection.
+- ✅ All 13 entities have a field named `last-modified` (requirement-coverage also has `modified-count`).
+- ✅ `query={last-modified[>="2026-11-01 00:00:00"]}` works on every one and narrows (sandbox: releases 2 of 9,
+  defect-links 6 of 10, requirements 175 of 182); its `TotalResults` equals its rows.
+- ⚠️ **`req-traces` never fill `last-modified`**: all 12 sandbox traces have it EMPTY, so a since-T query returns 0
+  of them whatever T is. "Changes since T" cannot see traceability changes through this field - the homepage must say
+  so for that collection rather than report "no changes". (Whether other projects' traces are the same: UNVERIFIED -
+  the probe read values in the sandbox only.)
