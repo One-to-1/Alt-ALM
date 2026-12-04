@@ -311,6 +311,45 @@ public class TreeService {
     }
 
     /**
+     * The ancestor chain of a LEAF (a test set in Test Lab's folder tree): its folder's chain, then the leaf's own id.
+     *
+     * <p>Without it, revealing a test set walked the FOLDER collection with the set's id - finding no folder, or worse,
+     * a different folder that happens to share the number, and opening that one.
+     *
+     * @return empty when the leaf does not exist
+     * @throws IllegalArgumentException when {@code leafCollection} is not this tree's leaf collection
+     */
+    public java.util.Optional<TreeDto.Path> leafPath(AlmProjectRef project, String collection, String leafCollection,
+                                                     String id) {
+        if (!leafCollection.equals(LEAVES.get(collection))) {
+            throw new IllegalArgumentException("'" + leafCollection + "' is not filed in the '" + collection + "' tree");
+        }
+        if (id == null || id.isBlank()) {
+            throw new IllegalArgumentException("id is required");
+        }
+        AlmEntityPage page = entities.page(project, leafCollection,
+                AlmQuery.none().filter("id", id.trim()).fields("id", "parent-id").pageSize(2));
+        if (page.entities().isEmpty()) {
+            return java.util.Optional.empty();
+        }
+        String folder = page.entities().getFirst().first("parent-id").orElse("");
+        List<String> chain = new ArrayList<>();
+        boolean truncated = false;
+        if (!folder.isBlank() && !folder.startsWith("-")) {
+            // A folder that is gone leaves the leaf reachable by selection only: a truncated path, not a missing leaf.
+            java.util.Optional<TreeDto.Path> up = path(project, collection, folder);
+            if (up.isPresent()) {
+                chain.addAll(up.get().ids());
+                truncated = up.get().truncated();
+            } else {
+                truncated = true;
+            }
+        }
+        chain.add(id.trim());
+        return java.util.Optional.of(new TreeDto.Path(collection, id.trim(), List.copyOf(chain), truncated));
+    }
+
+    /**
      * One {@code parent-id[…]} sweep over however many parents, chunked per {@link #IDS_PER_QUERY}.
      *
      * <p>{@code complete} is false when any chunk came back full, i.e. the page cap may have cut

@@ -372,6 +372,12 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   sets drew as a leaf. `TreeService.LEAVES` hangs `test-sets` under `test-set-folders` (rows carry `collection`; ids are
   per collection, key by both); a test set opens on its **Execution Grid** tab; switching Tree->Grid drops a folder
   selection (it was looked up as test set N: "Record 18 not found"). Test Plan's tree stays folders-only.
+  ✅ **A Test Lab folder lists all its test instances (2026-12-04, user)**: `GET /api/testlab/folders/{id}/instances`
+  walks the folder's sub-folders, their test sets and those sets' instances (batched OR-queries, depth-guarded, capped at
+  5,000 -> 422 "open a sub-folder"); the folder opens on a **Test Instances** tab with status counts that filter. Two
+  bugs fixed on the way: ⚠️ **every cross-module link landed with nothing selected** (the pending-reveal effect ran
+  before the module-switch clear - now applied inside it, like the scope); revealing a test set in the tree walked the
+  FOLDER collection with the set's id (`path?leaf=test-sets` now walks its folder).
   🧭 **NEXT = P7** (implementation-plan.md, user 2026-12-03): P7a warm frosted-glass design system; P7b My Homepage with
   all six integration/migration panels (changes-since-T is a LIVE query - deletions need an ids-only marker, since
   `deleted-asset-infos` is 403 and `event-logs` 405); P7c rotate the API key from the portal (guard = user decision);

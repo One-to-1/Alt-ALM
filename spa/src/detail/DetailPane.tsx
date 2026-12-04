@@ -30,6 +30,7 @@ import { RiskPanel } from './RiskPanel.tsx'
 import { SimilarDefectsPanel } from './SimilarDefectsPanel.tsx'
 import { RunPanel } from './RunPanel.tsx'
 import { TestSetPanel } from './TestSetPanel.tsx'
+import { FolderInstancesPanel } from './FolderInstancesPanel.tsx'
 import { ReleasePanel } from './ReleasePanel.tsx'
 import { RecordEditor } from './RecordEditor.tsx'
 import { CommentBox } from './CommentBox.tsx'
@@ -133,6 +134,14 @@ const RUN_TAB = 'run'
 /** P3: a test set's instances, and adding tests to it. */
 const EXEC_TAB = 'exec'
 
+/** A Test Lab folder's instances: every instance in every set under it, sub-folders included (user, 2026-12-04). */
+const FOLDER_INST_TAB = 'folder-instances'
+
+/** The tab a record of this collection opens on: Test Lab's rows open on their instances, as in ALM. */
+function openingTab(collection: string): string {
+  return collection === 'test-sets' ? EXEC_TAB : collection === 'test-set-folders' ? FOLDER_INST_TAB : DETAILS
+}
+
 /** P3: a release's cycles, and adding a cycle or milestone inside its window. */
 const PLAN_TAB = 'plan'
 
@@ -198,10 +207,11 @@ export function DetailPane({
   const [status, setStatus] = useState<Status>('idle')
   const [error, setError] = useState<string | null>(null)
   // A test set opens on its Execution Grid, as ALM's Test Lab does: the instances are why you open one.
-  const [tab, setTab] = useState<Tab>(collection === 'test-sets' ? EXEC_TAB : DETAILS)
+  const [tab, setTab] = useState<Tab>(openingTab(collection))
   useEffect(() => {
-    // Arriving at a test set from another kind of record. Arrowing through test sets keeps the tab the user chose.
-    if (collection === 'test-sets') setTab(EXEC_TAB)
+    // Arriving at a test set or folder from another kind of record. Arrowing through the same kind keeps the tab.
+    const opening = openingTab(collection)
+    if (opening !== DETAILS) setTab(opening)
   }, [collection])
   const [related, setRelated] = useState<RelatedTab[]>([])
   /**
@@ -493,14 +503,17 @@ export function DetailPane({
     (tab === RISK_TAB && (parts?.risk.length ?? 0) > 0) ||
     (tab === RUN_TAB && (collection === 'test-instances' || collection === 'runs')) ||
     (tab === EXEC_TAB && collection === 'test-sets') ||
+    (tab === FOLDER_INST_TAB && collection === 'test-set-folders') ||
     (tab === PLAN_TAB && collection === 'releases') ||
     (tab === VERSIONS_TAB && versioned) ||
     (tab === SIMILAR_TAB && collection === 'defects') ||
     (parts?.memos.some((c) => c.name === tab) ?? false) ||
     related.some((t) => tabKeyOf(t) === tab)
   useEffect(() => {
-    if (!tabExists) setTab(DETAILS)
-  }, [tabExists])
+    // Back to where this kind of record opens, not always Details: in the same commit as a switch from a test set to
+    // its folder, this effect still sees the set's tab and would otherwise override the folder's opening tab.
+    if (!tabExists) setTab(openingTab(collection))
+  }, [tabExists, collection])
 
   if (status === 'idle') {
     return (
@@ -571,6 +584,7 @@ export function DetailPane({
       ? [{ id: RUN_TAB, label: collection === 'runs' ? 'Run Steps' : 'Run', icon: <Play /> }]
       : []),
     ...(collection === 'test-sets' ? [{ id: EXEC_TAB, label: 'Execution Grid', icon: <Play /> }] : []),
+    ...(collection === 'test-set-folders' ? [{ id: FOLDER_INST_TAB, label: 'Test Instances', icon: <Play /> }] : []),
     ...(collection === 'releases' ? [{ id: PLAN_TAB, label: 'Release Plan', icon: <Clock /> }] : []),
     ...(versioned ? [{ id: VERSIONS_TAB, label: 'Versions', icon: <Stack /> }] : []),
     ...(collection === 'defects' ? [{ id: SIMILAR_TAB, label: 'Similar Defects', icon: <Search /> }] : []),
@@ -791,6 +805,11 @@ export function DetailPane({
             onNavigate={onNavigate}
             onChanged={() => setReloadToken((n) => n + 1)}
           />
+        )}
+
+        {tab === FOLDER_INST_TAB && entityId && collection === 'test-set-folders' && (
+          // Remount per folder so one folder's instances never show under another.
+          <FolderInstancesPanel key={entityId} project={project} folderId={entityId} onNavigate={onNavigate} />
         )}
 
         {tab === SIMILAR_TAB && entityId && collection === 'defects' && (

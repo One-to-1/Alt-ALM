@@ -582,8 +582,11 @@ export function fetchTreePath(
   project: string,
   collection: string,
   id: string,
+  /** The record's own collection when it is a LEAF filed in this tree (a test set in Test Lab), not a folder. */
+  leaf?: string,
 ): Promise<TreePath> {
   const params = new URLSearchParams({ project })
+  if (leaf) params.set('leaf', leaf)
   return apiGet<TreePath>(
     `/api/tree/${encodeURIComponent(collection)}/path/${encodeURIComponent(id)}?${params.toString()}`,
   )
@@ -2149,6 +2152,22 @@ export interface SchemaSnapshot {
 
 export function fetchSchema(project: string, fresh: boolean): Promise<SchemaSnapshot> {
   return apiGet<SchemaSnapshot>(`/api/home/schema${projectQuery(project)}${fresh ? '&fresh=true' : ''}`)
+}
+
+/** Every test instance under a Test Lab folder, sub-folders included (user, 2026-12-04). */
+export interface FolderInstances {
+  folderId: string
+  /** The folder itself plus every descendant that was searched. */
+  folders: number
+  testSets: { id: string; name: string; folderId: string }[]
+  /** Grouped by test set (sets by name), then by name. */
+  instances: { id: string; name: string; status: string; execDate: string; testSetId: string; testId: string }[]
+  /** More than one view reads: the list is a prefix and the UI must say so. */
+  truncated: boolean
+}
+
+export function fetchFolderInstances(project: string, folderId: string): Promise<FolderInstances> {
+  return apiGet<FolderInstances>(`/api/testlab/folders/${encodeURIComponent(folderId)}/instances${projectQuery(project)}`)
 }
 
 /** Data quality (P7b #5). `kind`: orphan | duplicate | empty-required; `samples` is at most 20 of `count`. */
