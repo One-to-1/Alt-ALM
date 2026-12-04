@@ -235,3 +235,9 @@
   font-size: var(--text-xs);
   font-weight: 600;
 }
+
+/* Data quality: an opened example list grows its row; keep every cell on the first line. */
+.home-table.home-quality th,
+.home-table.home-quality td {
+  vertical-align: top;
+}

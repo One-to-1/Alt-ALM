@@ -2145,3 +2145,27 @@ export interface SchemaSnapshot {
 export function fetchSchema(project: string, fresh: boolean): Promise<SchemaSnapshot> {
   return apiGet<SchemaSnapshot>(`/api/home/schema${projectQuery(project)}${fresh ? '&fresh=true' : ''}`)
 }
+
+/** Data quality (P7b #5). `kind`: orphan | duplicate | empty-required; `samples` is at most 20 of `count`. */
+export interface QualityFinding {
+  kind: 'orphan' | 'duplicate' | 'empty-required'
+  collection: string
+  field: string
+  /** orphan: the entity pointed at; duplicate: "same parent" or null; empty-required: the field's label. */
+  target: string | null
+  count: number
+  samples: { id: string | null; name: string | null; detail: string | null }[]
+}
+
+export interface QualityReport {
+  project: string
+  readAt: string
+  findings: QualityFinding[]
+  checkedRows: Record<string, number>
+  /** collection -> why it was not checked (unreadable, more rows than one check reads). */
+  errors: Record<string, string>
+}
+
+export function fetchQuality(project: string): Promise<QualityReport> {
+  return apiGet<QualityReport>(`/api/home/quality${projectQuery(project)}`)
+}

@@ -776,6 +776,12 @@ snapshot (11 entities: fields with label/type/required/size/list-by-NAME/multi-v
 lists with values; `fresh` invalidates the no-expiry cache). The SPA diffs A against B, where B is another enrolled
 project or an exported schema file (another ALM instance, or this project before a change). A part one side could not
 read is a gap; a part neither side could read (six entities' subtypes, everywhere) is a quiet note.
+🟡 **Slice 4 BUILT 2026-12-04: (5) Data quality.** `GET /api/home/quality?project` reads the ten main entity collections
+plus the three link collections once (capped 20,000 rows each; bigger = reported unchecked, never half-checked) and
+returns: **orphans** (driven by metadata - every Reference field naming a checked entity; link collections by their
+probe-verified id fields; `0`/negative ids are sentinels unless such a row exists), **duplicate names** (same parent,
+case/space-insensitive; runs and test-instances skipped), **empty required** (required, non-system, non-virtual). The
+SPA card runs on demand only (it reads every record) and shows counts with up to 20 examples each.
 1. **Project census** - per enrolled project: counts by entity (requirements, tests, test sets, instances, runs,
    defects), links, attachments, folders; export JSON. The before/after fingerprint of a migration.
 2. **Changes since T** - **live query, no local copy of ALM data** (user's call, 2026-12-03): `last-modified[>=T]` per
