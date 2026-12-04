@@ -319,6 +319,41 @@
   inset-inline-end: 0;
 }
 
+/* The menu's sliver (user: "the menu dock looks weird when collapsed"). The group headings keep their space - opening
+   must not re-flow the icons - but an invisible heading left the glyphs in uneven clumps, so each one is drawn as a
+   short rule in the same place: the gaps read as group breaks. The active module, a full-width band cut off by the
+   sliver's edge, becomes a rounded tile behind its glyph. */
+.app-side-left.is-sliver:not(.is-expanded) .rail-modules-heading {
+  color: transparent; /* the text goes; the heading stays, to carry its rule */
+}
+
+.app-side-left.is-sliver:not(.is-expanded) .rail-modules-heading::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 14px; /* centred under the 18px glyphs */
+  inset-block-start: 50%;
+  width: 20px;
+  border-block-start: 1px solid var(--border-strong);
+}
+
+.app-side-left.is-sliver:not(.is-expanded) .rail-module.is-active,
+.app-side-left.is-sliver:not(.is-expanded) .rail-module:hover:not(.is-disabled) {
+  border-left-color: transparent;
+  background: none;
+}
+
+.app-side-left.is-sliver:not(.is-expanded) .rail-module.is-active .rail-module-icon,
+.app-side-left.is-sliver:not(.is-expanded) .rail-module:hover:not(.is-disabled) .rail-module-icon {
+  border-radius: 3px;
+  background: var(--accent-bg);
+  box-shadow: 0 0 0 5px var(--accent-bg);
+}
+
+.app-side-left.is-sliver:not(.is-expanded) .rail-module:hover:not(.is-disabled):not(.is-active) .rail-module-icon {
+  background: var(--surface);
+  box-shadow: 0 0 0 5px var(--surface);
+}
+
 /* The preview's sliver starts below the grid's toolbar (App measures it into --side-top), closed or open, so opening
    is one movement - a width - and the grid's own tools are never under it. (Offsetting only the open state made the
    pane jump down as it opened.) */
@@ -337,7 +372,6 @@
 
 /* What a sliver shows: the menu's module glyphs, the preview's section icons. Labels fade rather than being
    clipped mid-letter; the record header and the resize handle wait for the pane to open. */
-.app-side-left.is-sliver:not(.is-expanded) .rail-modules-heading,
 .app-side-left.is-sliver:not(.is-expanded) .rail-module-text,
 .app-side-left.is-sliver:not(.is-expanded) .rail-module-badge {
   opacity: 0;
