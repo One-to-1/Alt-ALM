@@ -132,3 +132,58 @@
   margin: 0;
   font-size: var(--text-xs);
 }
+
+/* Changes and the feed sit side by side where there is room, stacked where there is not. */
+.home-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.home-table.home-diff td,
+.home-table.home-diff thead th {
+  text-align: start;
+}
+
+.home-table.home-feed td,
+.home-table.home-feed thead th {
+  text-align: start;
+}
+
+.home-table.home-feed tbody th {
+  font-weight: 500;
+  white-space: normal;
+}
+
+.home-ids {
+  white-space: normal;
+}
+
+.home-ids details + details {
+  margin-top: 2px;
+}
+
+.home-ids summary {
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.home-ids ul {
+  margin: 4px 0 6px;
+  padding-inline-start: var(--space-4);
+}
+
+.home-id {
+  color: var(--text-muted);
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+}
+
+.home-watch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text);
+  font-size: var(--text-sm);
+}

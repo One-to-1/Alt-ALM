@@ -19,8 +19,9 @@ function serve(byProject: Record<string, { status: number; body: unknown }>) {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => {
-      const p = decodeURIComponent(url.split('project=')[1] ?? '')
-      const r = byProject[p] ?? { status: 500, body: {} }
+      const u = new URL(url, 'http://x')
+      if (u.pathname === '/api/home/recent') return { ok: true, status: 200, json: async () => [] }
+      const r = byProject[u.searchParams.get('project') ?? ''] ?? { status: 500, body: {} }
       return { ok: r.status === 200, status: r.status, json: async () => r.body }
     }),
   )
