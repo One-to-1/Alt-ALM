@@ -397,6 +397,13 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   Zoom 67%-400% (1920x1080 equivalents): no clipped controls, no page scroll. ⚠️ This Firefox renders NO backdrop blur
   despite `CSS.supports` - an open pane stacks the tint (~91%) over the main pane. ⚠️ An absolutely placed `.sr-only`
   input escaped its scroller and grew the page 750px; `.app-body { overflow: clip }` contains everything.
+  🔎 **/impeccable critique of the shell (2026-12-04): 24/40** (snapshot `.impeccable/critique/`, untracked). User chose:
+  the preview **docks by default whenever it fits** (pref key `previewDocked`, default yes - a new key because #74/#75
+  stored 'no' under `previewPinned`), and when it floats it starts **below the grid toolbar** (App measures the toolbar
+  into `--side-top`), so Filter/Columns/Favorites/Export are never covered; Test Runs shows "Runs are created by
+  executing a test instance in Test Lab." instead of New (PR #76). **Still to do, user approved all 5**: keyboard model
+  (arrows move selection, Enter/F6 into preview, '/', skip link + landmarks, browser Back) via harden; status badges in
+  grids (metadata-driven) via colorize; Delete/Duplicate/Copy link into a More menu + plain-language copy via clarify.
   🧭 **NEXT = P7** (implementation-plan.md, user 2026-12-03): P7a warm frosted-glass design system; P7b My Homepage with
   all six integration/migration panels (changes-since-T is a LIVE query - deletions need an ids-only marker, since
   `deleted-asset-infos` is 403 and `event-logs` 405); P7c rotate the API key from the portal (guard = user decision);
