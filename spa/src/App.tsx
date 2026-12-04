@@ -430,12 +430,10 @@ function App() {
       setPreviewTop(last ? Math.max(0, Math.round(last.getBoundingClientRect().bottom - slot.getBoundingClientRect().top)) : 0)
     }
     // The toolbar may not exist yet (the grid is still loading), and it can wrap taller: re-measure on any change to
-    // the pane's content or size, at most once a frame. setState with an unchanged value does not re-render.
-    let frame = 0
-    const schedule = () => {
-      cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(measure)
-    }
+    // the pane's content or size. Directly, not via requestAnimationFrame - a browser pauses rAF in a window it is not
+    // painting, which left the offset at 0. One getBoundingClientRect per batch is cheap, and setState with an
+    // unchanged value does not re-render.
+    const schedule = () => measure()
     measure()
     const resize = new ResizeObserver(schedule)
     resize.observe(main)
@@ -443,7 +441,6 @@ function App() {
     mutation.observe(main, { childList: true, subtree: true })
     window.addEventListener('resize', schedule)
     return () => {
-      cancelAnimationFrame(frame)
       resize.disconnect()
       mutation.disconnect()
       window.removeEventListener('resize', schedule)
