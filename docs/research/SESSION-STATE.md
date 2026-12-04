@@ -378,6 +378,7 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   bugs fixed on the way: ⚠️ **every cross-module link landed with nothing selected** (the pending-reveal effect ran
   before the module-switch clear - now applied inside it, like the scope); revealing a test set in the tree walked the
   FOLDER collection with the set's id (`path?leaf=test-sets` now walks its folder).
+  🎨 **Theme re-coloured slate + indigo (2026-12-04, user "i dont like the pink theme")** - index.css scheme tokens only.
   🧭 **NEXT = P7** (implementation-plan.md, user 2026-12-03): P7a warm frosted-glass design system; P7b My Homepage with
   all six integration/migration panels (changes-since-T is a LIVE query - deletions need an ids-only marker, since
   `deleted-asset-infos` is 403 and `event-logs` 405); P7c rotate the API key from the portal (guard = user decision);

@@ -142,7 +142,8 @@ requirements:
 This is a **data-dense professional tool** used all day. Bias to information density over whitespace,
 but never at the cost of legibility.
 
-**Warm frosted glass (P7a, 2026-12-04).** Glass is a set of ROLE tokens in `index.css`, never a per-component
+**Frosted glass (P7a, 2026-12-04), slate + indigo since 2026-12-04** (the warm palette read pink to the user; slate +
+indigo was picked from four options - don't drift back to warm/rose glows). Glass is a set of ROLE tokens in `index.css`, never a per-component
 recipe: chrome/rail use `--glass-chrome`/`--glass-side`, the detail pane and panel sidebars `--glass-pane`, anything
 that floats adds the `.glass-pop` class (or `--glass-pop` + `--glass-filter` + `--glass-shine`). Grids, charts, the
 BPM diagram and memo documents stay SOLID on `--surface`. Solid mode redefines only the roles, so a component never

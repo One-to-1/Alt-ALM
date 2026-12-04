@@ -6,7 +6,7 @@
   flex-direction: column;
   height: 100vh;
   min-height: 0;
-  /* The warm wash the glass panes blur (index.css --backdrop); none in solid mode. */
+  /* The cool wash the glass panes blur (index.css --backdrop); none in solid mode. */
   background: var(--backdrop), var(--bg);
   color: var(--text);
 }
@@ -96,7 +96,7 @@
 .app-themebtn.is-active {
   background: var(--surface);
   color: var(--accent);
-  box-shadow: 0 1px 2px rgb(70 40 15 / 14%);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 12%);
 }
 
 .app-themebtn:disabled {

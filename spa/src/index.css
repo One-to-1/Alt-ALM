@@ -13,24 +13,26 @@
 :root {
   color-scheme: light dark;
 
-  /* ---- surfaces: three levels, warm neutrals (P7a, user 2026-12-03) so the terracotta accent sits on top ---- */
-  --bg: #f4eee7;            /* app ground, behind panels */
-  --surface: #fffcf8;       /* panels, grid rows */
-  --surface-alt: #f8f2eb;   /* toolbars, table head, hover */
-  --surface-sunken: #fbf7f2;/* the detail pane, which should read as secondary to the grid */
+  /* ---- surfaces: three levels of cool slate (user 2026-12-04: "i dont like the pink theme" - the warm P7a
+     palette read pink; slate + indigo chosen from four options) so the indigo accent sits on top ---- */
+  --bg: #eef1f6;            /* app ground, behind panels */
+  --surface: #fbfcfe;       /* panels, grid rows */
+  --surface-alt: #f3f5f9;   /* toolbars, table head, hover */
+  --surface-sunken: #f7f8fb;/* the detail pane, which should read as secondary to the grid */
 
-  --border: #e7ddd1;
-  --border-strong: #d2c4b4; /* table rules and pane edges, where 1px of --border disappears */
+  --border: #dde2ea;
+  --border-strong: #c3cad6; /* table rules and pane edges, where 1px of --border disappears */
 
   /* ---- text: three steps, all >=4.5:1 on --surface, --surface-alt and --bg ---- */
-  --text-h: #1f1914;        /* record titles, grid values, headings */
-  --text: #574c42;          /* body and secondary values */
-  --text-muted: #6b5f54;    /* field labels, meta, counts */
+  --text-h: #141a24;        /* record titles, grid values, headings */
+  --text: #445064;          /* body and secondary values */
+  --text-muted: #566175;    /* field labels, meta, counts */
 
-  /* ---- accent: one terracotta, for selection / focus / primary action only. Danger is a crimson rather
-     than a redder terracotta, so "selected" and "failed" never share a hue. ---- */
-  --accent: #a3421c;
-  --accent-bg: #f8e4d8;     /* selected row, active tab */
+  /* ---- accent: one indigo, for selection / focus / primary action only. Danger stays crimson, so
+     "selected" and "failed" never share a hue. Contrast (2026-12-04, scratch contrast check): every text token
+     >= 5.0:1 on its worst ground, glass panes over the strongest glow included. ---- */
+  --accent: #4338ca;
+  --accent-bg: #e8e9fb;     /* selected row, active tab */
 
   /* ---- status ---- */
   --danger: #a8173a;
@@ -41,12 +43,12 @@
   --success-bg: #e6f3e8;
 
   /* ---- heat: ONE hue (the accent's), lightest = least, darkest = most. Text on it is --text-h. ---- */
-  --heat-0: #faeee6;
-  --heat-1: #f5dccb;
-  --heat-2: #eebfa3;
-  --heat-3: #e59f7a;
+  --heat-0: #eef0fd;
+  --heat-1: #dcdffb;
+  --heat-2: #bfc4f6;
+  --heat-3: #a3aaf2;
 
-  /* Categorical chart series (dataviz reference palette, re-validated 2026-12-04 on each scheme's warm --surface: light slots 3-5 are under 3:1, so every chart ships a legend, totals and a table view). Fixed order - never cycled. */
+  /* Categorical chart series (dataviz reference palette, validated 2026-12-04 on each scheme's --surface: light slots 3-5 are under 3:1, so every chart ships a legend, totals and a table view). Fixed order - never cycled. */
   --series-1: #2a78d6;
   --series-2: #eb6834;
   --series-3: #1baf7a;
@@ -62,26 +64,26 @@
      contour   = the mark on a panel-level empty state (shell/EmptyMark.tsx)
      All three are decorative: no text sits on a texture except an empty state's own message, and
      the dots are faint enough that every text token keeps its contrast over them. */
-  --texture-ink: #dccfc0;   /* the dots */
+  --texture-ink: #d3d9e3;   /* the dots */
   --texture-canvas: radial-gradient(circle, var(--texture-ink) 1px, transparent 1.25px) 0 0 / 16px 16px;
   --texture-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .7 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.05'/%3E%3C/svg%3E");
 
   --focus-ring: var(--accent);
 
   /* ---- glass ingredients (P7a), per scheme. The ROLES below are built from them once. ---- */
-  --glass-tint: 255 250 244;             /* a frosted pane's own colour, as channels */
-  --glass-inner: 255 253 250;            /* a surface inside a glass pane (field, card) */
-  --glass-inner-alt: 251 243 234;        /* a label cell or toolbar inside one */
+  --glass-tint: 250 251 254;             /* a frosted pane's own colour, as channels */
+  --glass-inner: 253 254 255;            /* a surface inside a glass pane (field, card) */
+  --glass-inner-alt: 242 245 250;        /* a label cell or toolbar inside one */
   --glass-edge: rgb(255 255 255 / 60%);  /* the lit rim */
   --glass-sheen: rgb(255 255 255 / 70%); /* the 1px top highlight */
-  --glow-1: rgb(232 160 110 / 34%);      /* backdrop: apricot, top left */
-  --glow-2: rgb(226 150 140 / 28%);      /* rose, top right */
-  --glow-3: rgb(238 190 120 / 30%);      /* honey, bottom */
-  --pane-shade: rgb(70 40 15 / 30%);     /* a floating pane's drop shadow */
+  --glow-1: rgb(129 140 248 / 22%);      /* backdrop: indigo, top left */
+  --glow-2: rgb(167 139 250 / 16%);      /* lilac, top right - faint, so it never reads pink */
+  --glow-3: rgb(125 170 230 / 20%);      /* sky, bottom */
+  --pane-shade: rgb(15 23 42 / 22%);     /* a floating pane's drop shadow */
   --on-fill: #ffffff;                    /* text on a solid --accent / --danger fill */
-  --shadow-pop: 0 10px 28px -8px rgb(70 40 15 / 22%), 0 2px 6px -2px rgb(70 40 15 / 12%);
+  --shadow-pop: 0 10px 28px -8px rgb(15 23 42 / 20%), 0 2px 6px -2px rgb(15 23 42 / 10%);
 
-  /* ---- glass ROLES. Frosted glass needs something behind it to blur: the app ground is a warm wash
+  /* ---- glass ROLES. Frosted glass needs something behind it to blur: the app ground is a cool wash
      (--backdrop), and the panes on it are translucent and blurred. Where glass goes is a decision, not
      a default: chrome (top bar, sub bar, module rail), the detail pane and panel sidebars, and anything
      that floats (menus, popovers, tooltips, the unpinned tab rail). Grids, charts, the BPM diagram and
@@ -161,20 +163,20 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --bg: #15110e;
-    --surface: #1d1814;
-    --surface-alt: #26201b;
-    --surface-sunken: #191512;
+    --bg: #0f131a;
+    --surface: #161b24;
+    --surface-alt: #1e2430;
+    --surface-sunken: #12161e;
 
-    --border: #342b24;
-    --border-strong: #463b32;
+    --border: #2a3240;
+    --border-strong: #3a4454;
 
-    --text-h: #f5eee7;
-    --text: #b9aa9b;
-    --text-muted: #a29383;
+    --text-h: #eef1f7;
+    --text: #aab3c2;
+    --text-muted: #929cad;
 
-    --accent: #f0a271;
-    --accent-bg: #3a2418;
+    --accent: #a5b4fc;
+    --accent-bg: #252a4a;
 
     --danger: #ff9aa6;
     --danger-bg: #3a1d22;
@@ -183,11 +185,11 @@
     --success: #79d998;
     --success-bg: #16301f;
 
-    --texture-ink: #3a3029;
-    --heat-0: #241c17;
-    --heat-1: #3d2619;
-    --heat-2: #57321d;
-    --heat-3: #774224;
+    --texture-ink: #2a313d;
+    --heat-0: #1b2033;
+    --heat-1: #252c4f;
+    --heat-2: #313a6e;
+    --heat-3: #424c94;
 
     --series-1: #3987e5;
     --series-2: #d95926;
@@ -200,34 +202,34 @@
     --texture-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .7 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.04'/%3E%3C/svg%3E");
 
     --shadow-pop: 0 10px 28px -8px rgb(0 0 0 / 60%), 0 2px 6px -2px rgb(0 0 0 / 45%);
-    --glass-tint: 36 29 23;
-    --glass-inner: 42 35 29;
-    --glass-inner-alt: 50 42 35;
-    --glass-edge: rgb(255 236 214 / 9%);
-    --glass-sheen: rgb(255 236 214 / 7%);
-    --glow-1: rgb(200 100 40 / 24%);
-    --glow-2: rgb(180 70 60 / 18%);
-    --glow-3: rgb(200 130 50 / 16%);
-    --on-fill: #1d1814;
+    --glass-tint: 24 29 39;
+    --glass-inner: 30 36 48;
+    --glass-inner-alt: 37 44 58;
+    --glass-edge: rgb(220 228 255 / 9%);
+    --glass-sheen: rgb(220 228 255 / 7%);
+    --glow-1: rgb(99 102 241 / 22%);
+    --glow-2: rgb(139 92 246 / 14%);
+    --glow-3: rgb(56 130 220 / 14%);
+    --on-fill: #161b24;
     --pane-shade: rgb(0 0 0 / 70%);
   }
 }
 
 :root[data-theme='dark'] {
-  --bg: #15110e;
-  --surface: #1d1814;
-  --surface-alt: #26201b;
-  --surface-sunken: #191512;
+  --bg: #0f131a;
+  --surface: #161b24;
+  --surface-alt: #1e2430;
+  --surface-sunken: #12161e;
 
-  --border: #342b24;
-  --border-strong: #463b32;
+  --border: #2a3240;
+  --border-strong: #3a4454;
 
-  --text-h: #f5eee7;
-  --text: #b9aa9b;
-  --text-muted: #a29383;
+  --text-h: #eef1f7;
+  --text: #aab3c2;
+  --text-muted: #929cad;
 
-  --accent: #f0a271;
-  --accent-bg: #3a2418;
+  --accent: #a5b4fc;
+  --accent-bg: #252a4a;
 
   --danger: #ff9aa6;
   --danger-bg: #3a1d22;
@@ -236,11 +238,11 @@
   --success: #79d998;
   --success-bg: #16301f;
 
-  --texture-ink: #3a3029;
-  --heat-0: #241c17;
-  --heat-1: #3d2619;
-  --heat-2: #57321d;
-  --heat-3: #774224;
+  --texture-ink: #2a313d;
+  --heat-0: #1b2033;
+  --heat-1: #252c4f;
+  --heat-2: #313a6e;
+  --heat-3: #424c94;
 
   --series-1: #3987e5;
   --series-2: #d95926;
@@ -253,15 +255,15 @@
   --texture-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .7 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.04'/%3E%3C/svg%3E");
 
   --shadow-pop: 0 10px 28px -8px rgb(0 0 0 / 60%), 0 2px 6px -2px rgb(0 0 0 / 45%);
-  --glass-tint: 36 29 23;
-  --glass-inner: 42 35 29;
-  --glass-inner-alt: 50 42 35;
-  --glass-edge: rgb(255 236 214 / 9%);
-  --glass-sheen: rgb(255 236 214 / 7%);
-  --glow-1: rgb(200 100 40 / 24%);
-  --glow-2: rgb(180 70 60 / 18%);
-  --glow-3: rgb(200 130 50 / 16%);
-  --on-fill: #1d1814;
+  --glass-tint: 24 29 39;
+  --glass-inner: 30 36 48;
+  --glass-inner-alt: 37 44 58;
+  --glass-edge: rgb(220 228 255 / 9%);
+  --glass-sheen: rgb(220 228 255 / 7%);
+  --glow-1: rgb(99 102 241 / 22%);
+  --glow-2: rgb(139 92 246 / 14%);
+  --glow-3: rgb(56 130 220 / 14%);
+  --on-fill: #161b24;
   --pane-shade: rgb(0 0 0 / 70%);
 }
 
