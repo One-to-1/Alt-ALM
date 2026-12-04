@@ -150,6 +150,11 @@ BPM diagram and memo documents stay SOLID on `--surface`. Solid mode redefines o
 branches on the mode. Inside the detail pane `--surface`/`--surface-alt` are already the translucent versions - write
 `var(--surface)` as usual. Never put a new popover below 92% opacity: blur is not guaranteed to render.
 
+**Layout (2026-12-04):** the main pane is the centre and is flush to the window edges. The menu and the preview are
+side panes (`shell/useSidePane.ts` + `PaneToggle`): overlays that slide over it, docked only when pinned AND the main
+pane keeps >= `MAIN_MIN` (520 CSS px). Responsiveness comes from that rule, not from breakpoints - don't reintroduce a
+stacked layout. Anything absolutely positioned must stay inside a scroller; `.app-body` clips the rest.
+
 - **Tokens, not literals.** Colour, spacing, radius, type scale, and elevation live as CSS custom
   properties in one theme file. No hex codes or magic pixel values in components.
 - **Three density modes** (comfortable / compact / condensed) driven by a single row-height +

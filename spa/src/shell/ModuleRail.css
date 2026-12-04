@@ -5,18 +5,11 @@
   width: 204px; /* measured: the narrowest width at which no entry wraps once it carries a glyph and a badge */
   height: 100%;
   padding: var(--space-2) 0 var(--space-4);
-  border-right: var(--pane-rule) solid var(--border-strong);
-  margin-inline-end: var(--pane-gap);
-  border-radius: var(--pane-radius);
-  box-shadow: var(--glass-shine), var(--pane-ring);
-  /* Chrome: grain over a wash of the accent tint that fades out down the rail (a grainy gradient), on
-     glass. Every text token clears 4.5:1 on --accent-bg and on --glass-side over the backdrop. */
+  /* Chrome: grain over a wash of the accent tint that fades out down the rail (a grainy gradient). The glass
+     under it is the side pane's (App.css .app-side), docked or sliding over the main pane. */
   background:
     var(--texture-grain),
-    linear-gradient(180deg, var(--rail-wash) 0, transparent 360px),
-    var(--glass-side);
-  -webkit-backdrop-filter: var(--glass-filter);
-  backdrop-filter: var(--glass-filter);
+    linear-gradient(180deg, var(--rail-wash) 0, transparent 360px);
   overflow-y: auto;
 }
 

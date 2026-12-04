@@ -108,10 +108,12 @@
 
 .app-subbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
+  gap: 3px var(--space-2);
   flex: 0 0 auto;
   min-height: 34px;
+  padding-block: 3px;
   padding-inline: var(--space-3);
   border-bottom: 1px solid var(--glass-border);
   background: var(--glass-side);
@@ -232,13 +234,82 @@
 
 /* ---- panes ---- */
 
+/* The main pane is the centre and runs edge to edge, so its toolbars' rules meet the window edges. The menu and
+   the preview are side panes (useSidePane): docked beside it when pinned and there is room, otherwise frosted
+   overlays that slide over it. position: relative anchors the overlays. */
 .app-body {
+  position: relative;
   display: flex;
   flex: 1 1 auto;
   min-height: 0;
   min-width: 0;
-  /* The gutter the floating panes sit in (0 in solid mode). */
-  padding: var(--pane-gap);
+  /* Nothing in here may grow the page: a hidden overlay sits off screen by design, and an absolutely placed
+     sr-only label whose containing block is this element once stretched the document 750px down. */
+  overflow: clip;
+}
+
+/* ---- side panes: the menu (left) and the preview (right) ---- */
+
+.app-side {
+  display: flex;
+  flex: 0 0 auto;
+  min-height: 0;
+  background: var(--glass-pane);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+}
+
+/* Docked: a column of its own, one hairline to the main pane. The preview's hairline is its splitter. */
+.app-side-left.is-docked {
+  border-inline-end: 1px solid var(--border);
+}
+
+/* Floating: over the main pane, off screen until shown. visibility (not just the transform) takes it out of
+   the tab order and the accessibility tree while hidden; `inert` in the markup says the same to React. */
+.app-side.is-overlay {
+  position: absolute;
+  inset-block: 0;
+  z-index: 5;
+  visibility: hidden;
+  /* The tint twice (~91%): an overlay floats over TEXT, and blur is not a given - this Firefox reports
+     backdrop-filter support and renders none, so at 70% the grid read straight through the preview. Solid mode
+     resolves both layers to the opaque surface. */
+  background: linear-gradient(var(--glass-pane), var(--glass-pane)), var(--glass-pane);
+  box-shadow: var(--glass-shine), 0 0 0 1px var(--glass-border), 0 18px 48px -10px var(--pane-shade);
+  transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s linear 200ms;
+}
+
+.app-side-left.is-overlay {
+  inset-inline-start: 0;
+  transform: translateX(-102%);
+}
+
+.app-side-right.is-overlay {
+  inset-inline-end: 0;
+  transform: translateX(102%);
+}
+
+.app-side.is-overlay.is-shown {
+  visibility: visible;
+  transform: none;
+  transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* A pinned side pane: its toggle is drawn pressed, so the bar shows which panes are docked. */
+.app-panetoggle {
+  padding-inline: 6px;
+}
+
+.app-panetoggle.is-pinned {
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-side.is-overlay,
+  .app-side.is-overlay.is-shown {
+    transition: none;
+  }
 }
 
 /* Main pane takes whatever the detail pane does not. min-width:0 is what lets the grid's own
@@ -279,11 +350,9 @@
   --surface: var(--pane-surface);
   --surface-alt: var(--pane-surface-alt);
   --surface-sunken: var(--pane-sunken);
-  border-inline-start-width: var(--pane-rule);
-  background: var(--glass-pane);
-  -webkit-backdrop-filter: var(--glass-filter);
-  backdrop-filter: var(--glass-filter);
-  box-shadow: var(--glass-shine), var(--pane-ring);
+  /* The glass is the side pane's (.app-side); a second backdrop-filter in here would blur the first. */
+  border-inline-start: 0;
+  background: transparent;
 }
 
 /* Panels (Analysis, Dashboard, Business Models, Generator) sit on the wash; their sidebars are glass and
@@ -291,6 +360,9 @@
 .app-pane.app-pane-panel {
   background: transparent;
   box-shadow: none;
+  /* A panel scrolls as a whole: the homepage's cards run past a short window (200% zoom), and .app-pane's
+     overflow: hidden cut them off with no way to reach them. */
+  overflow: auto;
 }
 
 .app-pane {
@@ -298,10 +370,8 @@
   flex-direction: column;
   min-height: 0;
   background: var(--surface);
-  /* A floating card in glass mode. overflow:hidden clips the grid's square header to the corner; the
-     popovers inside (filter, columns, InfoTips) open within the pane, so nothing they need is cut. */
-  border-radius: var(--pane-radius);
-  box-shadow: var(--pane-ring);
+  /* Flush, not a floating card: the main pane runs to the window edges (user, 2026-12-04). The popovers
+     inside (filter, columns, InfoTips) open within the pane, so overflow: hidden cuts nothing they need. */
   overflow: hidden;
 }
 
@@ -348,26 +418,15 @@
   font-size: 0.95em;
 }
 
+/* Narrow windows (or high zoom): the side panes float instead of stacking (useSidePane), so all that is left
+   is to let the bars wrap and the boxes give way. */
 @media (max-width: 900px) {
-  .app-body {
-    flex-direction: column;
-    overflow: auto;
-  }
-
-  /* Inline width from the splitter is meaningless once stacked. */
-  .app-pane-detail {
-    width: auto !important;
-    min-height: 340px;
-    border-inline-start: 0;
-    border-block-start: 1px solid var(--border-strong);
-  }
-
-  .splitter {
-    display: none;
-  }
-
   .app-search-input {
-    width: 150px;
+    width: 140px;
+  }
+
+  .app-goto-input {
+    width: 80px;
   }
 }
 
@@ -397,6 +456,7 @@
 /* Go to ID + the name filter, right-aligned together in the sub bar. */
 .app-subtools {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   margin-inline-start: auto;

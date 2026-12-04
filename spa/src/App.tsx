@@ -14,6 +14,8 @@ import { DetailPane } from './detail/DetailPane.tsx'
 import { RecordCreator } from './detail/RecordCreator.tsx'
 import { Splitter } from './shell/Splitter.tsx'
 import { ModuleRail } from './shell/ModuleRail.tsx'
+import { PaneToggle } from './shell/PaneToggle.tsx'
+import { MAIN_MIN, useSidePane } from './shell/useSidePane.ts'
 import { GeneratorPanel } from './generator/GeneratorPanel.tsx'
 import { HomePanel } from './home/HomePanel.tsx'
 import { AnalysisPanel } from './analysis/AnalysisPanel.tsx'
@@ -24,8 +26,10 @@ import {
   Close,
   GlassPanes,
   GridView,
+  MenuIcon,
   Moon,
   Monitor,
+  PanelRight,
   Search,
   SolidPane,
   Sun,
@@ -105,6 +109,15 @@ const MODULES = [
 const PANELS = ['generator', 'analysis-view', 'dashboard-view', 'business-models', 'homepage'] as const
 type Panel = (typeof PANELS)[number]
 
+/** A panel's name in the sub bar - the rail's own labels (ModuleService). */
+const PANEL_LABELS: Record<Panel, string> = {
+  generator: 'Record Generator',
+  'analysis-view': 'Analysis View',
+  'dashboard-view': 'Dashboard View',
+  'business-models': 'Business Models',
+  homepage: 'My Homepage',
+}
+
 function isPanel(value: string | null): value is Panel {
   return value !== null && (PANELS as readonly string[]).includes(value)
 }
@@ -162,6 +175,8 @@ type View = (typeof VIEWS)[number]
 
 const DETAIL_MIN = 280
 const DETAIL_MAX = 900
+/** The module rail's width (ModuleRail.css). */
+const RAIL_WIDTH = 204
 
 /**
  * The main grid narrowed to the records belonging to one other record.
@@ -359,6 +374,29 @@ function App() {
   useEffect(() => writeString('density', density), [density])
   useEffect(() => writeString('view', view), [view])
   useEffect(() => writeNumber('detailWidth', detailWidth), [detailWidth])
+
+  // The menu and the preview slide over the main pane, or dock beside it when pinned and there is room
+  // (user, 2026-12-04). "Room" is the window's width in CSS px, so browser zoom is accounted for by itself.
+  const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth)
+  useEffect(() => {
+    const onResize = () => setViewportWidth(window.innerWidth)
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+  const menu = useSidePane('menuPinned', 'left', viewportWidth - RAIL_WIDTH >= MAIN_MIN)
+  const preview = useSidePane(
+    'previewPinned',
+    'right',
+    viewportWidth - (menu.docked ? RAIL_WIDTH : 0) - detailWidth >= MAIN_MIN,
+    panel === null,
+  )
+  const { show: showPreview, hide: hidePreview } = preview
+  // Picking a record (or starting a new one) is asking to see it: the preview comes in. Clearing the
+  // selection sends it away, since all it would show is "No record selected".
+  useEffect(() => {
+    if (selectedRowId !== null || creating) showPreview()
+    else hidePreview()
+  }, [selectedRowId, creating, showPreview, hidePreview])
 
   // A project switch invalidates everything, history included: those nodes and rows do not exist
   // in the new project, so a Back into them would 404.
@@ -823,20 +861,36 @@ function App() {
         </div>
       </header>
 
-      {panel === null && (
-      /* Second bar: where you are and how you got here, separate from what module you are in. */
+      {/* Second bar: where you are and how you got here, separate from what module you are in. On a panel it
+          keeps Back (to the module you came from) and the menu toggle, so the menu is reachable everywhere. */}
       <div className="app-subbar">
         <button
           type="button"
           className="btn btn-quiet"
-          onClick={goBack}
-          disabled={!canGoBack}
-          title={canGoBack ? 'Back to the previous view' : 'Nothing to go back to'}
+          onClick={panel !== null ? () => setPanel(null) : goBack}
+          disabled={panel === null && !canGoBack}
+          title={
+            panel !== null
+              ? `Back to ${COLLECTION_LABELS[collection]}`
+              : canGoBack
+                ? 'Back to the previous view'
+                : 'Nothing to go back to'
+          }
         >
           <ChevronLeft />
           Back
         </button>
 
+        <PaneToggle pane={menu} name="Menu" icon={<MenuIcon />} />
+
+        {panel !== null && (
+          <nav className="app-crumbs" aria-label="Scope">
+            <span className="app-crumb-module">{PANEL_LABELS[panel]}</span>
+          </nav>
+        )}
+
+        {panel === null && (
+        <>
         {activeProject.writable && !READ_ONLY_MODULES.has(collection) && (
           <button
             type="button"
@@ -939,17 +993,28 @@ function App() {
             )}
           </form>
         )}
+        <PaneToggle pane={preview} name="Preview" icon={<PanelRight />} />
         </div>
+        </>
+        )}
       </div>
-      )}
 
       <div className="app-body">
         {/* ALM's own left navigation. It replaced the header module bar rather than joining it:
-            ALM has one nav, and two would have to agree about what "current module" means. */}
+            ALM has one nav, and two would have to agree about what "current module" means. It slides
+            over the main pane unless pinned (useSidePane). */}
+        <div
+          ref={menu.paneRef}
+          className={`app-side app-side-left ${menu.docked ? 'is-docked' : 'is-overlay'}${menu.shown ? ' is-shown' : ''}`}
+          inert={!menu.shown}
+          onPointerEnter={menu.onPointerEnter}
+          onPointerLeave={menu.onPointerLeave}
+        >
         <ModuleRail
           active={panel ?? collection}
           rendered={RAIL_TARGETS}
           onSelect={(c) => {
+            if (!menu.docked) menu.hide()
             // A panel first, before any collection handling: 'generator' must never reach
             // setCollection, and from there /api/grid.
             if (isPanel(c)) {
@@ -965,6 +1030,7 @@ function App() {
             setCollection(c)
           }}
         />
+        </div>
 
         {panel === 'homepage' ? (
           <section className="app-pane app-pane-main app-pane-panel" aria-label="My Homepage">
@@ -1126,6 +1192,13 @@ function App() {
           )}
         </section>
 
+        <div
+          ref={preview.paneRef}
+          className={`app-side app-side-right ${preview.docked ? 'is-docked' : 'is-overlay'}${preview.shown ? ' is-shown' : ''}`}
+          inert={!preview.shown}
+          onPointerEnter={preview.onPointerEnter}
+          onPointerLeave={preview.onPointerLeave}
+        >
         <Splitter
           value={detailWidth}
           onChange={setDetailWidth}
@@ -1137,7 +1210,8 @@ function App() {
 
         <section
           className="app-pane app-pane-detail"
-          style={{ width: `${detailWidth}px` }}
+          // Never wider than the window leaves room for: slid in at 300% zoom it must still close by its edge.
+          style={{ width: `min(${detailWidth}px, calc(100vw - 32px))` }}
           aria-label="Detail"
         >
           {creating ? (
@@ -1211,6 +1285,7 @@ function App() {
           />
           )}
         </section>
+        </div>
         </>
         )}
       </div>
