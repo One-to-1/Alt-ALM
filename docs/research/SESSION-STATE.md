@@ -384,6 +384,17 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   from the record, not the address bar; legacy copy fallback because the office server is plain http - no
   navigator.clipboard there), **Go to ID** in the sub bar, **Export CSV** (every row the filters match, shown columns,
   memo as text, formula-injection guarded, 10,000-row cap). The "new version" banner was declined.
+  🪟 **Overlay side panes (2026-12-04, user's layout vision + a zoom check)**: the main pane is the centre and runs edge
+  to edge (separator rules reach the window edges - no floating cards, no gutters). The menu and the preview are
+  `useSidePane` overlays: rest the pointer at that window edge, or click its toggle (menu: right of Back; preview: far
+  right of the sub bar), and it slides in over the main pane; leave / Escape / press elsewhere sends it away (never
+  while a field in it has focus). **Double-click the toggle (or Shift+Enter) to pin** - pinned docks it as a column,
+  remembered per browser. A pinned pane that would leave the main pane under 520 CSS px floats instead, so zoom
+  needs no breakpoints (the old 900px stack collapsed the main pane to 0px tall). Picking a record slides the preview
+  in. Zoom matrix 67%-400% (1920x1080 equivalents) on six pages: no clipped controls, no overlaps, no page scroll.
+  ⚠️ **This Firefox reports backdrop-filter support and renders no blur** - overlays stack the tint twice (~91%)
+  so text behind them never reads through. ⚠️ An absolutely placed `.sr-only` input escaped its scroller and grew
+  the page 750px; `.app-body { overflow: clip }` now contains everything.
   🧭 **NEXT = P7** (implementation-plan.md, user 2026-12-03): P7a warm frosted-glass design system; P7b My Homepage with
   all six integration/migration panels (changes-since-T is a LIVE query - deletions need an ids-only marker, since
   `deleted-asset-infos` is 403 and `event-logs` 405); P7c rotate the API key from the portal (guard = user decision);

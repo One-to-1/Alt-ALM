@@ -1,9 +1,10 @@
 .splitter {
   position: relative;
   flex: 0 0 auto;
-  /* In glass mode the splitter IS the gutter between the grid and the detail pane, and shows only on hover. */
-  width: max(5px, var(--pane-gap));
-  background: var(--splitter-line, var(--border));
+  /* The hairline between the main pane and the preview; ::before widens the grab area. */
+  width: 1px;
+  background: var(--border);
+  z-index: 1;
   cursor: col-resize;
   touch-action: none;
   transition: background 120ms ease;
@@ -27,7 +28,7 @@
 .splitter-grip {
   position: absolute;
   inset-block-start: 50%;
-  inset-inline-start: 1px;
+  inset-inline-start: -1px;
   width: 3px;
   height: 28px;
   margin-block-start: -14px;

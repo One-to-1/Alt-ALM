@@ -461,3 +461,24 @@ export function SolidPane(props: IconProps) {
     </Svg>
   )
 }
+
+/* ---- shell: the side-pane toggles ---- */
+
+/** The menu (module rail) toggle: three bars. */
+export function MenuIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M2.5 4h11M2.5 8h11M2.5 12h11" />
+    </Svg>
+  )
+}
+
+/** The preview (detail pane) toggle: a window with its right-hand pane drawn in. */
+export function PanelRight(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <rect x="2" y="2.5" width="12" height="11" rx="1.5" />
+      <path d="M10 2.5v11" />
+    </Svg>
+  )
+}
