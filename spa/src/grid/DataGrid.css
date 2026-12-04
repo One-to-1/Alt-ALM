@@ -352,3 +352,8 @@
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
 }
+
+.grid-export-error {
+  color: var(--danger);
+  font-size: var(--text-xs);
+}

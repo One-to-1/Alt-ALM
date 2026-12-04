@@ -3465,3 +3465,17 @@ counts, kinds and field names printed - no labels, names or values):
   the target really has that row (requirement 0 IS the root row; its parent -1 is not).
 - After that fix the sandbox is clean (321 rows). Elsewhere: same-name defects in three projects (3, 12, 28 records), and
   one project has blank metadata-required user fields (3 tests on each of three UDFs, 1 defect). No orphans anywhere.
+
+### Probe 70 - duplicating records through the write path (2026-12-04, sandbox only)
+
+`POST /api/records/{c}/{id}/duplicate` (DuplicateService) on ALTALM-* sandbox records; copies kept (no cleanup):
+
+- Field rule checked against the sandbox's metadata: `editable=false` marks what ALM computes (last-modified, steps,
+  step-param, recycled, attachment, has-rich-content, no-of-sons, vc-*, text-sync); every built-in field is
+  `system=true`, so `system` says nothing about copying. Editable-but-history fields are dropped too: creation-time,
+  exec-status, hierarchical-path, order-id, req-time (and the comment thread) - unless REQUIRED (a defect's
+  creation-time is, so a defect copy keeps the detection date).
+- Test 52 -> 63, 64, 65: same folder, "(copy)", "(copy 2)", "(copy 3)"; 3/3 parameters and 3/3 design steps
+  identical and in order; only creation-time, last-modified, order-id and vc-* audit ids differ.
+- Requirement 209 -> 524, defect 3 -> 30, test set 401 -> 506: all 201 COMMITTED, parent kept; differences limited to
+  computed fields (hierarchical-path, no-of-sons, attachment, has-others-linkage - children and links are not copied).

@@ -35,6 +35,7 @@ import { ReleasePanel } from './ReleasePanel.tsx'
 import { RecordEditor } from './RecordEditor.tsx'
 import { CommentBox } from './CommentBox.tsx'
 import { DeleteRecord } from './DeleteRecord.tsx'
+import { RecordTools } from './RecordTools.tsx'
 import { DetailRail, type RailTab } from './DetailRail.tsx'
 import {
   Beaker,
@@ -79,6 +80,8 @@ interface Props {
    * there: the host's job in both cases is the same, to stop trusting what is on screen.
    */
   onDeleted?: (id: string) => void
+  /** A copy was made (or may have been: null id). Omitting it hides Duplicate, as omitting onDeleted hides Delete. */
+  onDuplicated?: (id: string | null) => void
 }
 
 /**
@@ -202,6 +205,7 @@ export function DetailPane({
   onNavigate,
   onDrillIn,
   onDeleted,
+  onDuplicated,
 }: Props) {
   const [data, setData] = useState<GridResponse | null>(null)
   const [status, setStatus] = useState<Status>('idle')
@@ -619,6 +623,7 @@ export function DetailPane({
               Read only
             </span>
           )}
+          <div className="detail-actions">
           {data.writable && !editing && !confirmingDelete && tab === DETAILS && (
             <button
               type="button"
@@ -643,6 +648,17 @@ export function DetailPane({
               Delete
             </button>
           )}
+          {!editing && !confirmingDelete && (
+            <RecordTools
+              key={`${collection}/${row.id}`}
+              project={project}
+              collection={collection}
+              id={row.id}
+              writable={data.writable}
+              onDuplicated={onDuplicated}
+            />
+          )}
+          </div>
         </div>
         <h2 className="detail-title" title={title}>
           {title}

@@ -74,12 +74,13 @@ public class RecordController {
     private final InstanceService instances;
     private final VersionControlService versionControl;
     private final FavoritesService favorites;
+    private final DuplicateService duplicates;
     private final AlmCredentials credentials;
 
     public RecordController(RecordService records, LinkService links, AttachmentService attachments,
                             ParameterService parameters, RbtService rbt, RunService runs,
                             InstanceService instances, VersionControlService versionControl,
-                            FavoritesService favorites, AlmCredentials credentials) {
+                            FavoritesService favorites, DuplicateService duplicates, AlmCredentials credentials) {
         this.records = records;
         this.links = links;
         this.attachments = attachments;
@@ -89,6 +90,7 @@ public class RecordController {
         this.instances = instances;
         this.versionControl = versionControl;
         this.favorites = favorites;
+        this.duplicates = duplicates;
         this.credentials = credentials;
     }
 
@@ -124,6 +126,24 @@ public class RecordController {
                                                               @RequestParam(required = false) String project,
                                                               @RequestBody WriteDto.InstanceRequest request) {
         return respond(instances.add(resolve(project), id, request.testId()), HttpStatus.CREATED);
+    }
+
+    /**
+     * Duplicates one record beside the original (ALM's Copy/Paste): "{name} (copy)", plus a test's parameters and
+     * design steps. The status follows the copy's OWN create, exactly as a plain create would answer; the body also
+     * counts the children copied and failed, which a partial copy must show rather than hide.
+     */
+    @PostMapping("/{collection}/{id}/duplicate")
+    public ResponseEntity<DuplicateService.Result> duplicate(@PathVariable String collection, @PathVariable String id,
+                                                             @RequestParam(required = false) String project) {
+        DuplicateService.Result result = duplicates.duplicate(resolve(project), collection, id);
+        ResponseEntity<WriteDto.WriteResponse> status = respond(result.record(), HttpStatus.CREATED);
+        return ResponseEntity.status(status.getStatusCode()).body(result);
+    }
+
+    @ExceptionHandler(java.util.NoSuchElementException.class)
+    public ResponseEntity<Map<String, String>> missing(java.util.NoSuchElementException e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "not-found", "detail", e.getMessage()));
     }
 
     /** Creates one record. 201 on a committed write. */
