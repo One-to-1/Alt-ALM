@@ -136,6 +136,11 @@ export interface TreeRow {
   hasChildren: boolean
   values: Record<string, string[]>
   error: string | null
+  /**
+   * Absent/null for a node of the tree's own collection; otherwise the collection of a LEAF filed in a folder - a
+   * test set in Test Lab's folder tree. ⚠️ Ids are per collection: a test set and a folder can share one.
+   */
+  collection?: string | null
 }
 
 /** A level of tree rows plus this project's columns. */

@@ -197,7 +197,12 @@ export function DetailPane({
   const [data, setData] = useState<GridResponse | null>(null)
   const [status, setStatus] = useState<Status>('idle')
   const [error, setError] = useState<string | null>(null)
-  const [tab, setTab] = useState<Tab>(DETAILS)
+  // A test set opens on its Execution Grid, as ALM's Test Lab does: the instances are why you open one.
+  const [tab, setTab] = useState<Tab>(collection === 'test-sets' ? EXEC_TAB : DETAILS)
+  useEffect(() => {
+    // Arriving at a test set from another kind of record. Arrowing through test sets keeps the tab the user chose.
+    if (collection === 'test-sets') setTab(EXEC_TAB)
+  }, [collection])
   const [related, setRelated] = useState<RelatedTab[]>([])
   /**
    * Tab key → whether it holds rows on THIS record.

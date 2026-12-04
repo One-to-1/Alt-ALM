@@ -30,6 +30,16 @@ public class TreeService {
     /** Collections that are trees. Same allowlist discipline as {@link GridService}. */
     private static final List<String> TREES = AlmTreeRoots.TREE_COLLECTIONS;
 
+    /**
+     * Folder trees whose rows also carry the records filed in each folder, as leaves - tree collection -> the records'
+     * collection, which points at its folder with {@code parent-id}.
+     *
+     * <p>Only Test Lab: ALM's own Test Lab tree lists the test sets under their folders, and a test set is the way in to
+     * its instances. Without them the tree showed folders alone, and a folder holding only test sets drew as a leaf - so
+     * nothing below it could be reached from Tree view (user report, 2026-12-04).
+     */
+    static final Map<String, String> LEAVES = Map.of("test-set-folders", "test-sets");
+
     /** Server-stated maximum rows per page (api-ref §4.4); over it, ALM answers 404, not a clamp. */
     private static final int MAX_PAGE = 2000;
 
@@ -188,14 +198,19 @@ public class TreeService {
                 .filter(id -> !id.isBlank())
                 .toList();
 
-        Set<String> haveChildren = Set.of();
+        String leafCollection = LEAVES.get(collection);
+        Set<String> haveChildren = new HashSet<>();
         boolean exact = complete;
         if (!ids.isEmpty()) {
             Fetch below = fetchChildren(project, collection, ids);
-            haveChildren = below.rows.stream()
-                    .map(Row::parentId)
-                    .collect(HashSet::new, HashSet::add, HashSet::addAll);
+            below.rows.forEach(r -> haveChildren.add(r.parentId()));
             exact = exact && below.complete;
+            if (leafCollection != null) {
+                // A folder holding only leaves is still a parent - it must draw an expander.
+                Fetch leavesBelow = fetchChildren(project, leafCollection, ids);
+                leavesBelow.rows.forEach(r -> haveChildren.add(r.parentId()));
+                exact = exact && leavesBelow.complete;
+            }
         }
 
         final Set<String> parentsWithChildren = haveChildren;
@@ -213,6 +228,24 @@ public class TreeService {
                             e.isError() ? e.errorMessage() : null);
                 })
                 .toList();
+
+        if (leafCollection != null) {
+            // Folders first, then the records filed in them - the order ALM's Test Lab tree uses.
+            List<TreeDto.Row> withLeaves = new ArrayList<>(nodes);
+            for (int from = 0; from < parents.size(); from += IDS_PER_QUERY) {
+                List<String> chunk = parents.subList(from, Math.min(from + IDS_PER_QUERY, parents.size()));
+                AlmEntityPage page = entities.page(project, leafCollection,
+                        AlmQuery.none().filterAnyOf("parent-id", chunk).orderBy("name").pageSize(MAX_PAGE));
+                for (AlmEntityPage.AlmEntity e : page.entities()) {
+                    withLeaves.add(new TreeDto.Row(e.id().orElse(""), e.first("parent-id").orElse(""), false,
+                            new LinkedHashMap<>(e.fields()), e.isError() ? e.errorMessage() : null, leafCollection));
+                }
+                if (page.entities().size() >= MAX_PAGE) {
+                    exact = false;
+                }
+            }
+            nodes = withLeaves;
+        }
 
         return new TreeDto.Rows(collection, policy.isWritable(project) && !AlmCollections.isReadOnlyModule(collection),
                 columns, parents, nodes, exact);

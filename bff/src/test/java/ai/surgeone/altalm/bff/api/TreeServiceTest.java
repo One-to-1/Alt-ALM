@@ -198,6 +198,50 @@ class TreeServiceTest {
         assertThat(rows.exact()).isTrue();
     }
 
+    /** Same as {@link #stubHierarchy} for any collection. */
+    private void stubCollection(String collection, Map<String, List<String>> tree) {
+        when(entities.page(eq(PROJECT), eq(collection), any())).thenAnswer(invocation -> {
+            String rendered = ((AlmQuery) invocation.getArgument(2)).toQueryString();
+            List<AlmEntityPage.AlmEntity> rows = new ArrayList<>();
+            tree.forEach((parent, kids) -> {
+                if (containsTerm(rendered, parent)) {
+                    kids.forEach(k -> rows.add(node(k, collection + " " + k, parent)));
+                }
+            });
+            return new AlmEntityPage(rows, rows.size());
+        });
+    }
+
+    @Test
+    @DisplayName("Test Lab's tree hangs the test sets under their folders; a folder holding only sets is expandable")
+    void testLabTreeCarriesTestSets() {
+        when(metadata.fields(eq(PROJECT), any())).thenReturn(List.of());
+        // Folders: root 0 holds 18 (which has sub-folder 30) and 19 (no sub-folders).
+        stubCollection("test-set-folders", Map.of("0", List.of("18", "19"), "18", List.of("30")));
+        // Sets: 505 in folder 19, and one in the root whose id collides with folder 18.
+        stubCollection("test-sets", Map.of("19", List.of("505"), "0", List.of("18")));
+
+        TreeDto.Rows rows = service.rows(PROJECT, "test-set-folders", List.of("0"));
+
+        assertThat(rows.nodes()).extracting(TreeDto.Row::collection, TreeDto.Row::id).containsExactly(
+                org.assertj.core.groups.Tuple.tuple(null, "18"), org.assertj.core.groups.Tuple.tuple(null, "19"),
+                org.assertj.core.groups.Tuple.tuple("test-sets", "18"));
+        assertThat(rows.nodes()).extracting(TreeDto.Row::hasChildren).containsExactly(true, true, false);
+        assertThat(rows.exact()).isTrue();
+    }
+
+    @Test
+    @DisplayName("other trees carry no leaves: Test Plan's tree stays folders only")
+    void otherTreesHaveNoLeaves() {
+        when(metadata.fields(eq(PROJECT), any())).thenReturn(List.of());
+        stubCollection("test-folders", Map.of("2", List.of("5")));
+
+        TreeDto.Rows rows = service.rows(PROJECT, "test-folders", List.of("2"));
+
+        assertThat(rows.nodes()).extracting(TreeDto.Row::collection).containsOnlyNulls();
+        org.mockito.Mockito.verify(entities, org.mockito.Mockito.never()).page(eq(PROJECT), eq("tests"), any());
+    }
+
     @Test
     @DisplayName("rows() refuses a non-tree collection just as children() does")
     void rowsRejectsNonTree() {

@@ -66,9 +66,19 @@ public final class TreeDto {
      * column happens to indent and expand, with Req ID / Direct Cover Status / Initiator / Modified
      * as ordinary columns next to it. Reproducing that needs hierarchy and field values in the same
      * payload, which is what this is for.
+     *
+     * @param collection null for a node of the tree's own collection; otherwise the collection of a LEAF hung under a
+     *                   folder - a test set in Test Lab's folder tree, as ALM's own Test Lab tree shows them. ⚠️ Ids
+     *                   are per collection, so a leaf and a folder can share one: key a node by collection AND id.
      */
     public record Row(String id, String parentId, boolean hasChildren,
-                      java.util.Map<String, List<String>> values, String error) {
+                      java.util.Map<String, List<String>> values, String error, String collection) {
+
+        /** A node of the tree's own collection. */
+        public Row(String id, String parentId, boolean hasChildren, java.util.Map<String, List<String>> values,
+                   String error) {
+            this(id, parentId, hasChildren, values, error, null);
+        }
     }
 
     /**
