@@ -142,6 +142,13 @@ requirements:
 This is a **data-dense professional tool** used all day. Bias to information density over whitespace,
 but never at the cost of legibility.
 
+**Warm frosted glass (P7a, 2026-12-04).** Glass is a set of ROLE tokens in `index.css`, never a per-component
+recipe: chrome/rail use `--glass-chrome`/`--glass-side`, the detail pane and panel sidebars `--glass-pane`, anything
+that floats adds the `.glass-pop` class (or `--glass-pop` + `--glass-filter` + `--glass-shine`). Grids, charts, the
+BPM diagram and memo documents stay SOLID on `--surface`. Solid mode redefines only the roles, so a component never
+branches on the mode. Inside the detail pane `--surface`/`--surface-alt` are already the translucent versions - write
+`var(--surface)` as usual. Never put a new popover below 92% opacity: blur is not guaranteed to render.
+
 - **Tokens, not literals.** Colour, spacing, radius, type scale, and elevation live as CSS custom
   properties in one theme file. No hex codes or magic pixel values in components.
 - **Three density modes** (comfortable / compact / condensed) driven by a single row-height +

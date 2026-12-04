@@ -729,6 +729,26 @@ scoped to P4/P5 generator cleanup-path work, not this phase.)*
 Agreed with the user on 2026-12-03, in this order unless they reorder it. Each item is its own branch and PR.
 
 ### P7a — Warm frosted-glass design system
+✅ **BUILT 2026-12-04** (branch `p7/glass-design`). What shipped, where it differs from the plan below:
+- Warm palette on every token, both schemes; contrast computed for every text token on every surface **and** on each
+  glass role flattened over the most saturated point of the wash (muted text >= 5.0:1 light, >= 4.7:1 dark). The chart
+  series palette passed the dataviz validator unchanged on both warm surfaces. Accent is terracotta; danger moved to a
+  crimson so "selected" and "failed" never share a hue. Two latent bugs fixed on the way: `RecordEditor.css` used
+  undefined `--ok`/`--warn`/`--text-dim` (literal fallbacks in every theme), and the delete button put literal white
+  text on the dark scheme's light danger fill (~2:1) - now `--on-fill`.
+- Glass is **roles, not per-component recipes**: `--glass-chrome/-side/-pane/-pop`, `--pane-surface(-alt)`,
+  `--glass-border/-shine/-filter`, `--backdrop`, `--pane-gap/-radius/-rule/-ring`. Solid mode redefines only the roles,
+  from four places (`data-glass="off"`, `prefers-reduced-transparency`, no `backdrop-filter` support, forced colours/print).
+  Inside the detail pane the surface tokens are redefined to their translucent versions, so no rule in DetailPane.css
+  changed.
+- ⚠️ **Flush glass is invisible** (first attempt): a pane over a smooth wash shows nothing to blur. In glass mode the
+  rail, grid and detail pane FLOAT - 8px gutter, 12px radius, lit ring; solid mode zeroes those and is the old flush
+  layout exactly. Panels (Analysis/Dashboard/BPM) are a glass sidebar plus a solid content card; the generator is one card.
+- ⚠️ **Popovers are 92% opaque, not ~80%**: they float over text, and a browser can report `backdrop-filter` support yet
+  not blur - Firefox's screenshots in this profile drew no blur even for a bare test div (UNVERIFIED whether the live
+  window does). A popover must be legible unblurred.
+- Header **Glass / Solid** switch next to the theme switch (`alt-alm.surface`), disabled with a reason when the OS asks
+  for reduced transparency or the browser cannot blur. Densities are untouched (row height only).
 - **Tokens first** (`index.css`): a warm palette (amber/terracotta accents over warm neutrals), glass surfaces
   (`--glass-bg`, `--glass-border`, `--glass-highlight`, `--glass-blur`, `--glass-shadow`), light and dark both, all
   three densities. A subtle warm gradient backdrop behind the panes - frosted glass needs something behind it to blur.

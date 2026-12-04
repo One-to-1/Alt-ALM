@@ -64,9 +64,12 @@
   bottom: 0;
   left: 0;
   height: auto;
-  /* The existing pop token, not a literal — it is redefined per theme, and a hardcoded black
-     shadow would disappear against the dark palette's own dark surface. */
-  box-shadow: var(--shadow-pop);
+  /* Floats over the body, so it is glass. The pop tokens, not literals: they are redefined per theme,
+     and a hardcoded black shadow would disappear against the dark palette's own dark surface. */
+  background: var(--glass-pop);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: var(--shadow-pop), var(--glass-shine);
 }
 
 /* ⚠️ Fixed at the OPEN width, not the rail's. That is what makes the animation cheap: the buttons

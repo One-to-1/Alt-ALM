@@ -13,39 +13,40 @@
 :root {
   color-scheme: light dark;
 
-  /* ---- surfaces: three levels, cool-neutral so the accent sits on top of them ---- */
-  --bg: #eef1f5;            /* app ground, behind panels */
-  --surface: #ffffff;       /* panels, grid rows */
-  --surface-alt: #f4f6f8;   /* toolbars, table head, hover */
-  --surface-sunken: #f9fafb;/* the detail pane, which should read as secondary to the grid */
+  /* ---- surfaces: three levels, warm neutrals (P7a, user 2026-12-03) so the terracotta accent sits on top ---- */
+  --bg: #f4eee7;            /* app ground, behind panels */
+  --surface: #fffcf8;       /* panels, grid rows */
+  --surface-alt: #f8f2eb;   /* toolbars, table head, hover */
+  --surface-sunken: #fbf7f2;/* the detail pane, which should read as secondary to the grid */
 
-  --border: #dde1e7;
-  --border-strong: #c3cad4; /* table rules and pane edges, where 1px of --border disappears */
+  --border: #e7ddd1;
+  --border-strong: #d2c4b4; /* table rules and pane edges, where 1px of --border disappears */
 
   /* ---- text: three steps, all >=4.5:1 on --surface, --surface-alt and --bg ---- */
-  --text-h: #161a20;        /* record titles, grid values, headings */
-  --text: #4d5765;          /* body and secondary values */
-  --text-muted: #616b79;    /* field labels, meta, counts */
+  --text-h: #1f1914;        /* record titles, grid values, headings */
+  --text: #574c42;          /* body and secondary values */
+  --text-muted: #6b5f54;    /* field labels, meta, counts */
 
-  /* ---- accent: one blue, for selection / focus / primary action only ---- */
-  --accent: #1a5fb4;
-  --accent-bg: #e4edfa;     /* selected row, active tab */
+  /* ---- accent: one terracotta, for selection / focus / primary action only. Danger is a crimson rather
+     than a redder terracotta, so "selected" and "failed" never share a hue. ---- */
+  --accent: #a3421c;
+  --accent-bg: #f8e4d8;     /* selected row, active tab */
 
   /* ---- status ---- */
-  --danger: #b3261e;
-  --danger-bg: #fdeceb;
-  --warning: #8a5300;
-  --warning-bg: #fdf3e2;
+  --danger: #a8173a;
+  --danger-bg: #fbe7ea;
+  --warning: #7a5000;
+  --warning-bg: #fbf0d4;
   --success: #136c31;
-  --success-bg: #e7f5ec;
+  --success-bg: #e6f3e8;
 
   /* ---- heat: ONE hue (the accent's), lightest = least, darkest = most. Text on it is --text-h. ---- */
-  --heat-0: #eef3fa;
-  --heat-1: #d7e5f7;
-  --heat-2: #b6cff0;
-  --heat-3: #8fb5e8;
+  --heat-0: #faeee6;
+  --heat-1: #f5dccb;
+  --heat-2: #eebfa3;
+  --heat-3: #e59f7a;
 
-  /* Categorical chart series (dataviz reference palette, validated on --surface: light slots 3-5 are under 3:1, so every chart ships a legend, totals and a table view). Fixed order - never cycled. */
+  /* Categorical chart series (dataviz reference palette, re-validated 2026-12-04 on each scheme's warm --surface: light slots 3-5 are under 3:1, so every chart ships a legend, totals and a table view). Fixed order - never cycled. */
   --series-1: #2a78d6;
   --series-2: #eb6834;
   --series-3: #1baf7a;
@@ -61,12 +62,59 @@
      contour   = the mark on a panel-level empty state (shell/EmptyMark.tsx)
      All three are decorative: no text sits on a texture except an empty state's own message, and
      the dots are faint enough that every text token keeps its contrast over them. */
-  --texture-ink: #c9d0d9;   /* the dots */
+  --texture-ink: #dccfc0;   /* the dots */
   --texture-canvas: radial-gradient(circle, var(--texture-ink) 1px, transparent 1.25px) 0 0 / 16px 16px;
   --texture-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .7 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.05'/%3E%3C/svg%3E");
 
   --focus-ring: var(--accent);
-  --shadow-pop: 0 6px 16px -4px rgb(16 24 40 / 18%), 0 2px 5px -2px rgb(16 24 40 / 10%);
+
+  /* ---- glass ingredients (P7a), per scheme. The ROLES below are built from them once. ---- */
+  --glass-tint: 255 250 244;             /* a frosted pane's own colour, as channels */
+  --glass-inner: 255 253 250;            /* a surface inside a glass pane (field, card) */
+  --glass-inner-alt: 251 243 234;        /* a label cell or toolbar inside one */
+  --glass-edge: rgb(255 255 255 / 60%);  /* the lit rim */
+  --glass-sheen: rgb(255 255 255 / 70%); /* the 1px top highlight */
+  --glow-1: rgb(232 160 110 / 34%);      /* backdrop: apricot, top left */
+  --glow-2: rgb(226 150 140 / 28%);      /* rose, top right */
+  --glow-3: rgb(238 190 120 / 30%);      /* honey, bottom */
+  --pane-shade: rgb(70 40 15 / 30%);     /* a floating pane's drop shadow */
+  --on-fill: #ffffff;                    /* text on a solid --accent / --danger fill */
+  --shadow-pop: 0 10px 28px -8px rgb(70 40 15 / 22%), 0 2px 6px -2px rgb(70 40 15 / 12%);
+
+  /* ---- glass ROLES. Frosted glass needs something behind it to blur: the app ground is a warm wash
+     (--backdrop), and the panes on it are translucent and blurred. Where glass goes is a decision, not
+     a default: chrome (top bar, sub bar, module rail), the detail pane and panel sidebars, and anything
+     that floats (menus, popovers, tooltips, the unpinned tab rail). Grids, charts, the BPM diagram and
+     memo documents stay SOLID - legibility, and blur behind a scrolling table is paid on every frame.
+     Contrast is computed for every text token on each role flattened over the most saturated point of
+     the wash (2026-12-04): muted text >= 5.0:1 light, >= 4.7:1 dark.
+     Solid mode (header switch, reduced transparency, no backdrop-filter, forced colours, print)
+     redefines ONLY these roles, so no component needs to know which mode it is in. ---- */
+  --backdrop:
+    radial-gradient(60rem 40rem at 0% 0%, var(--glow-1), transparent 70%),
+    radial-gradient(50rem 36rem at 100% 8%, var(--glow-2), transparent 70%),
+    radial-gradient(64rem 48rem at 70% 105%, var(--glow-3), transparent 70%);
+  --glass-chrome: rgb(var(--glass-tint) / 62%); /* top bar */
+  --glass-side: rgb(var(--glass-tint) / 55%);   /* sub bar, module rail */
+  --glass-pane: rgb(var(--glass-tint) / 70%);   /* detail pane, panel sidebars */
+  /* 92%, not the glossier 80s: a popover floats over TEXT, and a browser can report backdrop-filter support
+     and still not blur (software rendering; Firefox screenshots, 2026-12-04). It must be legible unblurred. */
+  --glass-pop: rgb(var(--glass-tint) / 92%);    /* menus, popovers, tooltips */
+  --pane-surface: rgb(var(--glass-inner) / 60%);
+  --pane-surface-alt: rgb(var(--glass-inner-alt) / 60%);
+  --pane-sunken: transparent;
+  --glass-border: var(--glass-edge);
+  --glass-shine: inset 0 1px 0 var(--glass-sheen);
+  --glass-filter: blur(20px) saturate(160%);
+  --rail-wash: color-mix(in srgb, var(--accent-bg) 75%, transparent);
+  /* Glass only reads where its edge meets what is behind it, so in glass mode the rail, the grid and the
+     detail pane FLOAT: a gutter of wash around each, rounded corners, a lit ring. Solid mode zeroes all
+     three and the layout is the flush one it always was. */
+  --pane-gap: 8px;
+  --pane-radius: 12px;
+  --pane-rule: 0px;                     /* the 1px seams between flush panes; the gutter replaces them */
+  --pane-ring: 0 0 0 1px var(--glass-edge), 0 12px 32px -16px var(--pane-shade);
+  --splitter-line: transparent;
 
   /* ---- density: set per app shell via [data-density] ---- */
   --row-height: 30px;
@@ -113,33 +161,33 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --bg: #131519;
-    --surface: #1a1d23;
-    --surface-alt: #22262e;
-    --surface-sunken: #16191e;
+    --bg: #15110e;
+    --surface: #1d1814;
+    --surface-alt: #26201b;
+    --surface-sunken: #191512;
 
-    --border: #2c313a;
-    --border-strong: #3d444f;
+    --border: #342b24;
+    --border-strong: #463b32;
 
-    --text-h: #eef1f5;
-    --text: #a6b0bd;
-    --text-muted: #8a95a3;
+    --text-h: #f5eee7;
+    --text: #b9aa9b;
+    --text-muted: #a29383;
 
-    --accent: #7cb0f0;
-    --accent-bg: #1d2c40;
+    --accent: #f0a271;
+    --accent-bg: #3a2418;
 
-    --danger: #ff9b93;
-    --danger-bg: #33201f;
+    --danger: #ff9aa6;
+    --danger-bg: #3a1d22;
     --warning: #f0c04a;
     --warning-bg: #302713;
     --success: #79d998;
     --success-bg: #16301f;
 
-    --texture-ink: #2f353f;
-    --heat-0: #1e242d;
-    --heat-1: #1f3249;
-    --heat-2: #25446b;
-    --heat-3: #2e5a90;
+    --texture-ink: #3a3029;
+    --heat-0: #241c17;
+    --heat-1: #3d2619;
+    --heat-2: #57321d;
+    --heat-3: #774224;
 
     --series-1: #3987e5;
     --series-2: #d95926;
@@ -151,38 +199,48 @@
     --series-8: #e66767;
     --texture-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .7 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.04'/%3E%3C/svg%3E");
 
-    --shadow-pop: 0 6px 16px -4px rgb(0 0 0 / 55%), 0 2px 5px -2px rgb(0 0 0 / 40%);
+    --shadow-pop: 0 10px 28px -8px rgb(0 0 0 / 60%), 0 2px 6px -2px rgb(0 0 0 / 45%);
+    --glass-tint: 36 29 23;
+    --glass-inner: 42 35 29;
+    --glass-inner-alt: 50 42 35;
+    --glass-edge: rgb(255 236 214 / 9%);
+    --glass-sheen: rgb(255 236 214 / 7%);
+    --glow-1: rgb(200 100 40 / 24%);
+    --glow-2: rgb(180 70 60 / 18%);
+    --glow-3: rgb(200 130 50 / 16%);
+    --on-fill: #1d1814;
+    --pane-shade: rgb(0 0 0 / 70%);
   }
 }
 
 :root[data-theme='dark'] {
-  --bg: #131519;
-  --surface: #1a1d23;
-  --surface-alt: #22262e;
-  --surface-sunken: #16191e;
+  --bg: #15110e;
+  --surface: #1d1814;
+  --surface-alt: #26201b;
+  --surface-sunken: #191512;
 
-  --border: #2c313a;
-  --border-strong: #3d444f;
+  --border: #342b24;
+  --border-strong: #463b32;
 
-  --text-h: #eef1f5;
-  --text: #a6b0bd;
-  --text-muted: #8a95a3;
+  --text-h: #f5eee7;
+  --text: #b9aa9b;
+  --text-muted: #a29383;
 
-  --accent: #7cb0f0;
-  --accent-bg: #1d2c40;
+  --accent: #f0a271;
+  --accent-bg: #3a2418;
 
-  --danger: #ff9b93;
-  --danger-bg: #33201f;
+  --danger: #ff9aa6;
+  --danger-bg: #3a1d22;
   --warning: #f0c04a;
   --warning-bg: #302713;
   --success: #79d998;
   --success-bg: #16301f;
 
-  --texture-ink: #2f353f;
-  --heat-0: #1e242d;
-  --heat-1: #1f3249;
-  --heat-2: #25446b;
-  --heat-3: #2e5a90;
+  --texture-ink: #3a3029;
+  --heat-0: #241c17;
+  --heat-1: #3d2619;
+  --heat-2: #57321d;
+  --heat-3: #774224;
 
   --series-1: #3987e5;
   --series-2: #d95926;
@@ -194,7 +252,80 @@
   --series-8: #e66767;
   --texture-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .7 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.04'/%3E%3C/svg%3E");
 
-  --shadow-pop: 0 6px 16px -4px rgb(0 0 0 / 55%), 0 2px 5px -2px rgb(0 0 0 / 40%);
+  --shadow-pop: 0 10px 28px -8px rgb(0 0 0 / 60%), 0 2px 6px -2px rgb(0 0 0 / 45%);
+  --glass-tint: 36 29 23;
+  --glass-inner: 42 35 29;
+  --glass-inner-alt: 50 42 35;
+  --glass-edge: rgb(255 236 214 / 9%);
+  --glass-sheen: rgb(255 236 214 / 7%);
+  --glow-1: rgb(200 100 40 / 24%);
+  --glow-2: rgb(180 70 60 / 18%);
+  --glow-3: rgb(200 130 50 / 16%);
+  --on-fill: #1d1814;
+  --pane-shade: rgb(0 0 0 / 70%);
+}
+
+/* Solid mode: the same roles, opaque. Several ways in, one body each (a selector list cannot hold a media
+ * query). Each sits after the scheme blocks, which never set a role, so the two cannot interleave. */
+:root[data-glass='off'] {
+  --backdrop: none;
+  --glass-chrome: var(--surface);
+  --glass-side: var(--surface-alt);
+  --glass-pane: var(--surface-sunken);
+  --glass-pop: var(--surface);
+  --pane-surface: var(--surface);
+  --pane-surface-alt: var(--surface-alt);
+  --pane-sunken: var(--surface-sunken);
+  --glass-border: var(--border);
+  --glass-shine: 0 0 #0000;
+  --glass-filter: none;
+  --pane-gap: 0px;
+  --pane-radius: 0px;
+  --pane-rule: 1px;
+  --pane-ring: 0 0 #0000;
+  --splitter-line: var(--border);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --backdrop: none;
+    --glass-chrome: var(--surface);
+    --glass-side: var(--surface-alt);
+    --glass-pane: var(--surface-sunken);
+    --glass-pop: var(--surface);
+    --pane-surface: var(--surface);
+    --pane-surface-alt: var(--surface-alt);
+    --pane-sunken: var(--surface-sunken);
+    --glass-border: var(--border);
+    --glass-shine: 0 0 #0000;
+    --glass-filter: none;
+    --pane-gap: 0px;
+    --pane-radius: 0px;
+    --pane-rule: 1px;
+    --pane-ring: 0 0 #0000;
+    --splitter-line: var(--border);
+  }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root {
+    --backdrop: none;
+    --glass-chrome: var(--surface);
+    --glass-side: var(--surface-alt);
+    --glass-pane: var(--surface-sunken);
+    --glass-pop: var(--surface);
+    --pane-surface: var(--surface);
+    --pane-surface-alt: var(--surface-alt);
+    --pane-sunken: var(--surface-sunken);
+    --glass-border: var(--border);
+    --glass-shine: 0 0 #0000;
+    --glass-filter: none;
+    --pane-gap: 0px;
+    --pane-radius: 0px;
+    --pane-rule: 1px;
+    --pane-ring: 0 0 #0000;
+    --splitter-line: var(--border);
+  }
 }
 
 /* Native widgets (select, checkbox, scrollbar chrome) follow this, not the CSS above. */
@@ -330,5 +461,31 @@ body {
   :root {
     --texture-canvas: none;
     --texture-grain: none;
+    --backdrop: none;
+    --glass-chrome: var(--surface);
+    --glass-side: var(--surface-alt);
+    --glass-pane: var(--surface-sunken);
+    --glass-pop: var(--surface);
+    --pane-surface: var(--surface);
+    --pane-surface-alt: var(--surface-alt);
+    --pane-sunken: var(--surface-sunken);
+    --glass-border: var(--border);
+    --glass-shine: 0 0 #0000;
+    --glass-filter: none;
+    --pane-gap: 0px;
+    --pane-radius: 0px;
+    --pane-rule: 1px;
+    --pane-ring: 0 0 #0000;
+    --splitter-line: var(--border);
   }
+}
+
+/* The one glass recipe for things that float (menus, popovers, tooltips). Chrome and panes layer grain
+   or a wash under their glass, so they set their own background and repeat the other declarations. */
+.glass-pop {
+  border-color: var(--glass-border);
+  background: var(--glass-pop);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: var(--shadow-pop), var(--glass-shine);
 }

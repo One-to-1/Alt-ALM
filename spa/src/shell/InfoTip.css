@@ -42,10 +42,8 @@
   width: max-content;
   max-width: min(280px, calc(100vw - 32px));
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--glass-border);
   border-radius: var(--radius-md);
-  background: var(--surface);
-  box-shadow: var(--shadow-pop);
   color: var(--text-h);
   font-size: var(--text-sm);
   font-weight: normal;
@@ -53,6 +51,10 @@
   text-align: start;
   text-transform: none;
   white-space: normal;
+  background: var(--glass-pop);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: var(--shadow-pop), var(--glass-shine);
 }
 
 .infotip-start {

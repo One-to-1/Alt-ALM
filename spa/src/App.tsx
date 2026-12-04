@@ -17,8 +17,29 @@ import { GeneratorPanel } from './generator/GeneratorPanel.tsx'
 import { AnalysisPanel } from './analysis/AnalysisPanel.tsx'
 import { DashboardPanel } from './analysis/DashboardPanel.tsx'
 import { BusinessModelsPanel } from './bpm/BusinessModelsPanel.tsx'
-import { ChevronLeft, Close, GridView, Moon, Monitor, Search, Sun, TreeView } from './shell/icons.tsx'
-import { applyTheme, readTheme, THEMES, type Theme } from './shell/theme.ts'
+import {
+  ChevronLeft,
+  Close,
+  GlassPanes,
+  GridView,
+  Moon,
+  Monitor,
+  Search,
+  SolidPane,
+  Sun,
+  TreeView,
+} from './shell/icons.tsx'
+import {
+  applySurface,
+  applyTheme,
+  glassUnavailable,
+  readSurface,
+  readTheme,
+  SURFACES,
+  THEMES,
+  type Surface,
+  type Theme,
+} from './shell/theme.ts'
 import {
   clearKey,
   defaultColumns,
@@ -224,6 +245,10 @@ function App() {
   )
 
   useEffect(() => applyTheme(theme), [theme])
+  const [surface, setSurface] = useState<Surface>(readSurface)
+  useEffect(() => applySurface(surface), [surface])
+  // Read once: the OS setting rarely changes mid-session, and CSS enforces it live regardless.
+  const [noGlass] = useState(glassUnavailable)
 
   const [folder, setFolder] = useState<TreeNode | null>(null)
   const [selectedRowId, setSelectedRowId] = useState<string | null>(initialUrl.id)
@@ -699,6 +724,33 @@ function App() {
                 </span>
               </button>
             ))}
+          </div>
+
+          {/* Glass or solid panes (P7a). When the OS asks for reduced transparency, or the browser cannot
+              blur, CSS keeps everything solid, so the switch is disabled and says why. */}
+          <div className="app-themetoggle" role="group" aria-label="Surface style">
+            {SURFACES.map((v) => {
+              const label = noGlass
+                ? 'Solid panes: your system asks for reduced transparency, or this browser cannot blur'
+                : v === 'glass'
+                  ? 'Frosted glass panes'
+                  : 'Solid panes'
+              const active = noGlass ? v === 'solid' : surface === v
+              return (
+                <button
+                  key={v}
+                  type="button"
+                  className={`app-themebtn${active ? ' is-active' : ''}`}
+                  aria-pressed={active}
+                  disabled={noGlass}
+                  title={label}
+                  onClick={() => setSurface(v)}
+                >
+                  {v === 'glass' ? <GlassPanes /> : <SolidPane />}
+                  <span className="sr-only">{label}</span>
+                </button>
+              )
+            })}
           </div>
 
           <label className="app-field">

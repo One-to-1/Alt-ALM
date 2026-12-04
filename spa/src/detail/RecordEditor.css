@@ -63,24 +63,24 @@
 }
 
 .record-editor-banner.tone-success {
-  border-color: var(--ok, #2e7d32);
-  background: color-mix(in srgb, var(--ok, #2e7d32) 8%, transparent);
+  border-color: var(--success);
+  background: var(--success-bg);
 }
 
 .record-editor-banner.tone-error {
   border-color: var(--danger);
-  background: color-mix(in srgb, var(--danger) 8%, transparent);
+  background: var(--danger-bg);
 }
 
 /* Amber, not red: "we do not know" is not "it failed". */
 .record-editor-banner.tone-unknown {
-  border-color: var(--warn, #b26a00);
-  background: color-mix(in srgb, var(--warn, #b26a00) 10%, transparent);
+  border-color: var(--warning);
+  background: var(--warning-bg);
 }
 
 .record-editor-banner.tone-conflict {
   border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  background: var(--accent-bg);
 }
 
 /* A field whose choices could not be resolved. Deliberately NOT an input: its value is a record id,
@@ -88,6 +88,6 @@
 .record-editor-unresolved {
   display: inline-block;
   padding: 2px 0;
-  color: var(--text-dim, #6b7280);
+  color: var(--text-muted);
   font-style: italic;
 }

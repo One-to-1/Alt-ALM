@@ -70,7 +70,7 @@
   background: var(--danger);
   /* Scoped under .delete-record-actions rather than reaching for !important: the base button rule
      above is `.class element` and outranks a bare class on its own. */
-  color: #ffffff;
+  color: var(--on-fill);
 }
 
 .delete-record-actions button:focus-visible {

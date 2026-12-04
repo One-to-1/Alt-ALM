@@ -25,11 +25,13 @@
   width: 340px;
   max-width: calc(100vw - 32px);
   padding: var(--space-2);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--glass-border);
   border-radius: var(--radius-md);
-  background: var(--surface);
-  box-shadow: var(--shadow-pop);
   font-size: var(--text-sm);
+  background: var(--glass-pop);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: var(--shadow-pop), var(--glass-shine);
 }
 
 .filterpanel-empty {
