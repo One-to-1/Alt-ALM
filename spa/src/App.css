@@ -319,6 +319,12 @@
   inset-inline-end: 0;
 }
 
+/* Open over the main pane, the preview starts below the grid's toolbar (App measures it into --side-top) so the
+   grid's own tools are never under it. */
+.app-side-right.is-sliver.is-expanded .app-side-panel {
+  inset-block-start: var(--side-top, 0);
+}
+
 /* Open over the main pane: the same glass, lifted. Over the main pane it floats over TEXT, and blur is not a
    given - this Firefox reports backdrop-filter support and renders none - so the tint is laid twice (~91%) there.
    Solid mode resolves both layers to the opaque surface. */
@@ -504,6 +510,12 @@
 }
 
 /* Go to ID + the name filter, right-aligned together in the sub bar. */
+/* Said instead of a New button where records are not created by hand (Test Runs). */
+.app-subbar-hint {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
 .app-subtools {
   display: flex;
   flex-wrap: wrap;

@@ -174,6 +174,15 @@ const TREE_FOR: Partial<Record<Collection, string>> = {
  */
 const READ_ONLY_MODULES: ReadonlySet<string> = new Set<string>([])
 
+/**
+ * Modules whose records cannot be CREATED here, with the way they do come into being - shown instead of New (critique
+ * 2026-12-04: New on Test Runs led to a guaranteed refusal). Runs stay editable; only POST runs is refused (ALM makes a
+ * run when a test instance is executed).
+ */
+const NOT_CREATABLE: Readonly<Partial<Record<Collection, string>>> = {
+  runs: 'Runs are created by executing a test instance in Test Lab.',
+}
+
 const DENSITIES = ['comfortable', 'compact', 'condensed'] as const
 type Density = (typeof DENSITIES)[number]
 
@@ -396,12 +405,50 @@ function App() {
   }, [])
   const menu = useSidePane('menuPinned', viewportWidth - GUTTERS - RAIL_WIDTH - SLIVER >= MAIN_MIN)
   const preview = useSidePane(
-    'previewPinned',
+    // A new key, not 'previewPinned': the preview now DOCKS by default whenever it fits (critique 2026-12-04, user
+    // chose it), and every browser that ran #74/#75 has 'no' stored under the old key.
+    'previewDocked',
     viewportWidth - GUTTERS - (menu.docked ? RAIL_WIDTH : SLIVER) - detailWidth >= MAIN_MIN,
     panel === null,
     // Clicking another record switches the preview; it must not dismiss it.
     '.app-pane-main tbody tr',
+    true,
   )
+
+  // Floating over the main pane, the preview starts BELOW the grid's toolbar: Filter, Columns, Favorites and Export
+  // stay reachable while a record is open (critique 2026-12-04 - text-occlusion on all of them).
+  // A callback ref (state, not useRef): the slot mounts only after the app has booted, and the effect must run then.
+  const [previewSlot, setPreviewSlot] = useState<HTMLDivElement | null>(null)
+  const [previewTop, setPreviewTop] = useState(0)
+  useEffect(() => {
+    const slot = previewSlot
+    const main = slot?.parentElement?.querySelector<HTMLElement>('.app-pane-main')
+    if (!slot || !main) return
+    const measure = () => {
+      const bars = main.querySelectorAll<HTMLElement>('.groupbar, .grid-toolbar')
+      const last = bars[bars.length - 1]
+      setPreviewTop(last ? Math.max(0, Math.round(last.getBoundingClientRect().bottom - slot.getBoundingClientRect().top)) : 0)
+    }
+    // The toolbar may not exist yet (the grid is still loading), and it can wrap taller: re-measure on any change to
+    // the pane's content or size, at most once a frame. setState with an unchanged value does not re-render.
+    let frame = 0
+    const schedule = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(measure)
+    }
+    measure()
+    const resize = new ResizeObserver(schedule)
+    resize.observe(main)
+    const mutation = new MutationObserver(schedule)
+    mutation.observe(main, { childList: true, subtree: true })
+    window.addEventListener('resize', schedule)
+    return () => {
+      cancelAnimationFrame(frame)
+      resize.disconnect()
+      mutation.disconnect()
+      window.removeEventListener('resize', schedule)
+    }
+  }, [previewSlot, panel, collection, view, preview.docked, preview.expanded])
   const { show: showPreview, hide: hidePreview } = preview
   // Picking a record (or starting a new one) is asking to see it: the preview comes in. Clearing the
   // selection sends it away, since all it would show is "No record selected".
@@ -903,7 +950,10 @@ function App() {
 
         {panel === null && (
         <>
-        {activeProject.writable && !READ_ONLY_MODULES.has(collection) && (
+        {activeProject.writable && !READ_ONLY_MODULES.has(collection) && NOT_CREATABLE[collection] && (
+          <span className="app-subbar-hint">{NOT_CREATABLE[collection]}</span>
+        )}
+        {activeProject.writable && !READ_ONLY_MODULES.has(collection) && !NOT_CREATABLE[collection] && (
           <button
             type="button"
             className="btn btn-quiet"
@@ -1207,8 +1257,12 @@ function App() {
         </section>
 
         <div
+          ref={setPreviewSlot}
           className={sideClass('right', preview)}
-          style={{ ['--side-open' as string]: `min(${detailWidth + 1}px, calc(100vw - 32px))` }}
+          style={{
+            ['--side-open' as string]: `min(${detailWidth + 1}px, calc(100vw - 32px))`,
+            ['--side-top' as string]: `${previewTop}px`,
+          }}
         >
         <div
           ref={preview.paneRef}

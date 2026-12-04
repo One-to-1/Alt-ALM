@@ -61,8 +61,16 @@ function isEditing(pane: HTMLElement | null): boolean {
  * @param keepOpenOn a selector for presses outside the pane that must NOT dismiss it - for the preview, the main
  *   pane's record rows: clicking another record switches the preview, it does not close it.
  */
-export function useSidePane(prefKey: string, fits: boolean, enabled = true, keepOpenOn?: string): SidePane {
-  const [pinned, setPinned] = useState(() => readString(prefKey, 'no', ['yes', 'no'] as const) === 'yes')
+export function useSidePane(
+  prefKey: string,
+  fits: boolean,
+  enabled = true,
+  keepOpenOn?: string,
+  defaultPinned = false,
+): SidePane {
+  const [pinned, setPinned] = useState(
+    () => readString(prefKey, defaultPinned ? 'yes' : 'no', ['yes', 'no'] as const) === 'yes',
+  )
   const [open, setOpen] = useState<Open>('closed')
   const paneRef = useRef<HTMLDivElement | null>(null)
   const toggleRef = useRef<HTMLButtonElement | null>(null)

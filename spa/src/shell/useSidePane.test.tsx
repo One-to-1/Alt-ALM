@@ -143,3 +143,19 @@ describe('useSidePane', () => {
     expect(expanded()).toBe('false')
   })
 })
+
+describe('useSidePane defaults', () => {
+  function Docked() {
+    const pane = useSidePane('testDocked', true, true, undefined, true)
+    return <div data-testid="d" data-docked={pane.docked} />
+  }
+
+  it('a pane can default to pinned - the preview docks whenever it fits until someone unpins it', () => {
+    render(<Docked />)
+    expect(screen.getByTestId('d').dataset.docked).toBe('true')
+    cleanup()
+    localStorage.setItem('alt-alm.testDocked', 'no')
+    render(<Docked />)
+    expect(screen.getByTestId('d').dataset.docked).toBe('false')
+  })
+})
