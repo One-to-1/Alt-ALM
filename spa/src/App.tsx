@@ -17,6 +17,7 @@ import { ModuleRail } from './shell/ModuleRail.tsx'
 import { PaneToggle } from './shell/PaneToggle.tsx'
 import { MAIN_MIN, useSidePane } from './shell/useSidePane.ts'
 import type { SidePane } from './shell/useSidePane.ts'
+import { ShortcutSheet } from './shell/ShortcutSheet.tsx'
 import { GeneratorPanel } from './generator/GeneratorPanel.tsx'
 import { HomePanel } from './home/HomePanel.tsx'
 import { AnalysisPanel } from './analysis/AnalysisPanel.tsx'
@@ -27,6 +28,7 @@ import {
   Close,
   GlassPanes,
   GridView,
+  KeyboardIcon,
   MenuIcon,
   Moon,
   Monitor,
@@ -454,6 +456,47 @@ function App() {
     else hidePreview()
   }, [selectedRowId, creating, showPreview, hidePreview])
 
+  // The keyboard model (critique 2026-12-04). F6 walks the panes - menu, records, preview - the way Windows apps do;
+  // "/" goes to the name filter; "?" lists all of it. The row keys themselves live in grid/rowKeys.ts.
+  const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  const closeShortcuts = useCallback(() => setShortcutsOpen(false), [])
+  const { paneRef: menuPaneRef } = menu
+  const { paneRef: previewPaneRef } = preview
+  useEffect(() => {
+    if (shortcutsOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
+      if (e.key === 'F6') {
+        e.preventDefault()
+        const main = mainPane()
+        const regions = [menuPaneRef.current, main, previewPaneRef.current].filter(
+          (el): el is HTMLElement => el !== null,
+        )
+        const here = regions.findIndex((el) => el.contains(document.activeElement))
+        // From outside every pane (the header), F6 lands on the records.
+        const next =
+          here < 0
+            ? Math.max(0, main ? regions.indexOf(main) : 0)
+            : (here + (e.shiftKey ? -1 : 1) + regions.length) % regions.length
+        focusInto(regions[next] ?? null)
+        return
+      }
+      if (isTyping(e.target)) return
+      if (e.key === '/') {
+        const search = document.getElementById('grid-search')
+        if (search) {
+          e.preventDefault()
+          search.focus()
+        }
+      } else if (e.key === '?') {
+        e.preventDefault()
+        setShortcutsOpen(true)
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [shortcutsOpen, menuPaneRef, previewPaneRef])
+
   // A project switch invalidates everything, history included: those nodes and rows do not exist
   // in the new project, so a Back into them would 404.
   //
@@ -669,8 +712,9 @@ function App() {
    * looked up in the folder collection.
    */
   const handleTreeSelect = useCallback(
-    (row: TreeRow) => {
-      pushHistory()
+    (row: TreeRow, via?: 'keys') => {
+      // Arrow browsing is not a step: Back returns to before the browse, not one row up.
+      if (via !== 'keys') pushHistory()
       setSelectedRowId(row.id)
       setTreeRowId(row.collection ? null : row.id)
     },
@@ -710,8 +754,8 @@ function App() {
   )
 
   const handleSelectRow = useCallback(
-    (id: string) => {
-      pushHistory()
+    (id: string, via?: 'keys') => {
+      if (via !== 'keys') pushHistory()
       setSelectedRowId(id)
     },
     [pushHistory],
@@ -822,6 +866,17 @@ function App() {
 
   return (
     <div className="app" data-density={density}>
+      <a
+        className="skip-link"
+        href="#main"
+        onClick={(e) => {
+          e.preventDefault()
+          focusInto(mainPane())
+        }}
+      >
+        Skip to {panel !== null ? PANEL_LABELS[panel] : COLLECTION_LABELS[collection]}
+      </a>
+      {shortcutsOpen && <ShortcutSheet onClose={closeShortcuts} />}
       <header className="app-bar">
         <div className="app-brand">
           Alt<span className="app-brand-dim">-ALM</span>
@@ -900,6 +955,17 @@ function App() {
             </span>
           )}
 
+          <button
+            type="button"
+            className="app-themebtn app-keysbtn"
+            title="Keyboard shortcuts (?)"
+            aria-label="Keyboard shortcuts"
+            aria-keyshortcuts="?"
+            onClick={() => setShortcutsOpen(true)}
+          >
+            <KeyboardIcon />
+          </button>
+
           <label className="app-field">
             <span className="sr-only">Row density</span>
             <select
@@ -941,7 +1007,7 @@ function App() {
 
         {panel !== null && (
           <nav className="app-crumbs" aria-label="Scope">
-            <span className="app-crumb-module">{PANEL_LABELS[panel]}</span>
+            <h1 className="app-crumb-module">{PANEL_LABELS[panel]}</h1>
           </nav>
         )}
 
@@ -985,7 +1051,7 @@ function App() {
         )}
 
         <nav className="app-crumbs" aria-label="Scope">
-          <span className="app-crumb-module">{COLLECTION_LABELS[collection]}</span>
+          <h1 className="app-crumb-module">{COLLECTION_LABELS[collection]}</h1>
           {folder && (
             <>
               <span className="app-crumb-sep" aria-hidden="true">
@@ -1094,32 +1160,46 @@ function App() {
         </div>
 
         {panel === 'homepage' ? (
-          <section className="app-pane app-pane-main app-pane-panel" aria-label="My Homepage">
+          <main id="main" tabIndex={-1} className="app-pane app-pane-main app-pane-panel" aria-label="My Homepage">
             <HomePanel projects={projects} current={selectedProjectKey} />
-          </section>
+          </main>
         ) : panel === 'analysis-view' ? (
-          <section className="app-pane app-pane-main app-pane-panel" aria-label="Analysis View">
+          <main id="main" tabIndex={-1} className="app-pane app-pane-main app-pane-panel" aria-label="Analysis View">
             {selectedProjectKey && <AnalysisPanel key={selectedProjectKey} project={selectedProjectKey} />}
-          </section>
+          </main>
         ) : panel === 'dashboard-view' ? (
-          <section className="app-pane app-pane-main app-pane-panel" aria-label="Dashboard View">
+          <main id="main" tabIndex={-1} className="app-pane app-pane-main app-pane-panel" aria-label="Dashboard View">
             {selectedProjectKey && <DashboardPanel key={selectedProjectKey} project={selectedProjectKey} />}
-          </section>
+          </main>
         ) : panel === 'business-models' ? (
-          <section className="app-pane app-pane-main app-pane-panel" aria-label="Business Models">
+          <main id="main" tabIndex={-1} className="app-pane app-pane-main app-pane-panel" aria-label="Business Models">
             {selectedProjectKey && <BusinessModelsPanel key={selectedProjectKey} project={selectedProjectKey} />}
-          </section>
+          </main>
         ) : panel === 'generator' ? (
-          <section className="app-pane app-pane-main app-pane-panel" aria-label="Record Generator">
+          <main id="main" tabIndex={-1} className="app-pane app-pane-main app-pane-panel" aria-label="Record Generator">
             {/* Keyed by project: a plan, preview or run belongs to the project it was made for. */}
             <GeneratorPanel key={selectedProjectKey} project={activeProject} />
-          </section>
+          </main>
         ) : (
         <>
 
-        <section
+        <main
+          id="main"
+          tabIndex={-1}
           className="app-pane app-pane-main"
           aria-label={showTree ? 'Folders' : COLLECTION_LABELS[collection]}
+          // Enter on the record already selected goes INTO it: focus moves to the preview (Esc comes back). Capture, so
+          // the row's own Enter (select) does not run again and add a Back step for a selection that did not change.
+          onKeyDownCapture={(e) => {
+            if (e.key !== 'Enter' || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return
+            const row = e.target as HTMLElement
+            if (row.tagName !== 'TR' || row.getAttribute('aria-selected') !== 'true') return
+            const pane = previewPaneRef.current
+            if (!pane) return
+            e.preventDefault()
+            e.stopPropagation()
+            focusInto(pane)
+          }}
         >
           {/* Group-by is grid-only. In a tree the rows already have a structure — ALM's own Group By
               applies to the flat grid too, and stacking a second grouping on a hierarchy would
@@ -1251,7 +1331,7 @@ function App() {
               )}
             />
           )}
-        </section>
+        </main>
 
         <div
           ref={setPreviewSlot}
@@ -1267,6 +1347,12 @@ function App() {
           onPointerEnter={preview.onPointerEnter}
           onPointerLeave={preview.onPointerLeave}
           onFocus={preview.onFocus}
+          // Esc from the preview goes back to the record's row. (Floating, useSidePane also closes it; with focus already
+          // moved it leaves focus where this put it.) An editor's own Esc is preventDefault-ed and wins.
+          onKeyDown={(e) => {
+            if (e.key !== 'Escape' || e.defaultPrevented || isTyping(e.target)) return
+            mainPane()?.querySelector<HTMLElement>('tbody tr[tabindex="0"]')?.focus()
+          }}
         >
         <Splitter
           value={detailWidth}
@@ -1364,6 +1450,31 @@ function App() {
 }
 
 export default App
+
+function mainPane(): HTMLElement | null {
+  return document.getElementById('main')
+}
+
+/** A field taking text: shortcuts that are printable characters must not steal its keystrokes. */
+function isTyping(target: EventTarget | null): boolean {
+  return target instanceof HTMLElement && (target.isContentEditable || target.closest('input, textarea, select') !== null)
+}
+
+/**
+ * Focus the place to work in a pane: the current module in the menu, the record's row in the records, the open
+ * section in the preview - else the pane's first control, else the pane itself.
+ */
+function focusInto(pane: HTMLElement | null): void {
+  if (!pane) return
+  const target =
+    pane.querySelector<HTMLElement>(
+      'button.rail-module[tabindex="0"], tbody tr[tabindex="0"], [role="tab"][aria-selected="true"]',
+    ) ??
+    pane.querySelector<HTMLElement>(
+      'button:not(:disabled), [href], input:not(:disabled), select, textarea, [tabindex="0"]',
+    )
+  ;(target ?? pane).focus()
+}
 
 /**
  * Jump to a record by its id - ALM's "Go to Requirement/Test/Defect" (user, 2026-12-04). Opens it in the current module

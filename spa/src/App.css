@@ -579,3 +579,51 @@
 .app-goto-input::placeholder {
   color: var(--text-muted);
 }
+
+/* ---- Keyboard model (critique 2026-12-04) ---- */
+
+/* First stop on Tab: straight to the records, past the header. Off screen until focused. */
+.skip-link {
+  position: absolute;
+  inset-inline-start: var(--space-2);
+  inset-block-start: var(--space-2);
+  z-index: 200;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+  transform: translateY(calc(-100% - var(--space-3)));
+}
+
+.skip-link:focus {
+  transform: none;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* The page's h1 is the crumb that names where you are; it keeps the crumb's look. */
+h1.app-crumb-module {
+  margin: 0;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+/* F6 or the skip link onto a pane with no rows (a panel) focuses the pane itself: say where focus went. */
+.app-pane-main:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.app-keysbtn {
+  width: 26px;
+  height: 24px;
+  font-size: 16px;
+}
+
+.app-keysbtn:hover {
+  background: var(--surface-alt);
+  color: var(--text-h);
+}

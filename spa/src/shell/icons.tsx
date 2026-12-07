@@ -482,3 +482,13 @@ export function PanelRight(props: IconProps) {
     </Svg>
   )
 }
+
+/** The keyboard-shortcuts sheet ("?"): a keyboard - a key row and a space bar. */
+export function KeyboardIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <rect x="1.75" y="4" width="12.5" height="8" rx="1.5" />
+      <path d="M4.25 6.75h.01M6.75 6.75h.01M9.25 6.75h.01M11.75 6.75h.01M5.5 9.5h5" />
+    </Svg>
+  )
+}

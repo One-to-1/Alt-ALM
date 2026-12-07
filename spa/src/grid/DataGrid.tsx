@@ -6,6 +6,7 @@ import { SortAsc, SortDesc, SortNone } from '../shell/icons.tsx'
 import { renderCell } from './renderers.tsx'
 import { DEFAULT_SORT } from './viewState.ts'
 import { BulkUpdate } from './BulkUpdate.tsx'
+import { useRowKeys } from './rowKeys.ts'
 import './DataGrid.css'
 
 const PAGE_SIZE = 50
@@ -18,7 +19,8 @@ interface DataGridProps {
   filters?: Record<string, string>
   /** Currently selected row id, for the detail pane. */
   selectedId?: string | null
-  onSelectRow?: (id: string) => void
+  /** `via: 'keys'` when the arrow keys moved the selection - browsing, which the caller need not record as a step. */
+  onSelectRow?: (id: string, via?: 'keys') => void
   /**
    * Column names to render, in metadata order. Omitted = render every column, which is only
    * sensible for narrow entities — a requirement carries 76.
@@ -88,6 +90,10 @@ export function DataGrid({
   const [checked, setChecked] = useState<Set<string>>(() => new Set())
   /** The rows a bulk update is working on, captured when it opened so a refresh cannot swap them. */
   const [bulkRows, setBulkRows] = useState<GridRow[] | null>(null)
+  const rowKeys = useRowKeys((index) => {
+    const id = data?.rows[index]?.id
+    if (id) onSelectRow?.(id, 'keys')
+  })
 
   // Switching project or collection starts a fresh view: back to page 1, and — unless the host owns
   // the sort and has restored a saved one — the default sort.
@@ -232,6 +238,8 @@ export function DataGrid({
     visibleColumns && visibleColumns.length > 0
       ? visibleColumns.map((n) => byName.get(n)).filter((c): c is GridColumn => c !== undefined)
       : data.columns
+  // The one row in the Tab order: the selected one when it is on this page, else the first.
+  const tabStop = data.rows.some((r) => r.id === selectedId) ? selectedId : data.rows[0]?.id
 
   return (
     <div className="data-grid">
@@ -320,20 +328,23 @@ export function DataGrid({
             </tr>
           </thead>
           <tbody>
-            {data.rows.map((row) => (
+            {data.rows.map((row, index) => (
               <tr
                 key={row.id}
+                data-nav-index={onSelectRow ? index : undefined}
                 className={
                   [row.error ? 'row-degraded' : '', selectedId === row.id ? 'row-selected' : '']
                     .filter(Boolean)
                     .join(' ') || undefined
                 }
                 aria-selected={onSelectRow ? selectedId === row.id : undefined}
-                tabIndex={onSelectRow ? 0 : undefined}
+                // A roving tab stop: Tab enters the table once, the arrows move inside it (rowKeys.ts).
+                tabIndex={onSelectRow ? (row.id === tabStop ? 0 : -1) : undefined}
                 onClick={onSelectRow ? () => onSelectRow(row.id) : undefined}
                 onKeyDown={
                   onSelectRow
                     ? (e) => {
+                        if (rowKeys(e)) return
                         if (e.key === 'Enter' || e.key === ' ') {
                           e.preventDefault()
                           onSelectRow(row.id)
