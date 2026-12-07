@@ -222,6 +222,26 @@
   color: var(--warning);
 }
 
+/* A status that is news rather than good or bad (a new defect). */
+.badge-info {
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+/* Status cells: the badges sit on the text baseline and keep the row height at every density. */
+.cell-status {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  vertical-align: middle;
+}
+
+.cell-status .badge {
+  padding-block: 0;
+  line-height: 1.5;
+}
+
 .badge-more {
   margin-inline-start: 6px;
 }

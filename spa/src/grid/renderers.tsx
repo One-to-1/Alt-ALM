@@ -8,6 +8,8 @@ import type { FieldType, GridColumn } from '../api/client.ts'
 // One plain-text extractor for the whole app; it lives beside the sanitiser because the two are
 // the same decision seen from opposite ends (see richText.ts).
 import { memoToPlainText } from '../detail/richText.ts'
+import { StatusBadge } from '../detail/StatusBadge.tsx'
+import { isStatusColumn } from '../detail/statusTone.ts'
 
 export type CellRenderer = (values: string[], column: GridColumn) => ReactNode
 
@@ -24,6 +26,17 @@ function truncate(text: string, max: number): { text: string; truncated: boolean
     return { text, truncated: false }
   }
   return { text: `${text.slice(0, max).trimEnd()}…`, truncated: true }
+}
+
+/** A status column's values are badges, the same ones the detail pane shows (statusTone.ts). */
+function statusBadges(values: string[], column: GridColumn): ReactNode {
+  return (
+    <span className="cell-status">
+      {values.map((value, index) => (
+        <StatusBadge key={`${column.name}-${index}`} status={value} />
+      ))}
+    </span>
+  )
 }
 
 const stringRenderer: CellRenderer = (values) => {
@@ -77,6 +90,7 @@ const lookupListRenderer: CellRenderer = (values, column) => {
     )
   }
 
+  if (isStatusColumn(column)) return statusBadges(values, column)
   return <>{values.join(', ')}</>
 }
 
