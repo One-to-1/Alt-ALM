@@ -201,6 +201,6 @@ function ModuleEntry({ item, active, rendered, onSelect, tabStop }: EntryProps) 
  */
 const BADGE: Record<string, string> = {
   BUILDABLE: 'not yet',
-  NEEDS_SIDECAR: 'sidecar',
+  NEEDS_SIDECAR: 'add-on',
   NO_API: 'no API',
 }

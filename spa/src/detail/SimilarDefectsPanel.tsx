@@ -32,7 +32,7 @@ export function SimilarDefectsPanel({ project, defectId, onNavigate }: Props) {
     } catch (err) {
       setResult(null)
       if (err instanceof ApiError && err.status === 503) {
-        setError('This server has no OTA sidecar, so ALM cannot be asked for similar defects here.')
+        setError('This server does not have Alt-ALM’s Windows add-on for ALM (the OTA sidecar), so ALM cannot be asked for similar defects here.')
       } else {
         const detail = err instanceof ApiError && err.detail ? `: ${err.detail}` : '.'
         setError(`ALM’s desktop API could not search${detail}`)
@@ -140,7 +140,7 @@ export function SimilarTextCheck({ project, text }: { project: string; text: str
       setResult(null)
       setError(
         err instanceof ApiError && err.status === 503
-          ? 'This server has no OTA sidecar, so ALM cannot be asked for similar defects here.'
+          ? 'This server does not have Alt-ALM’s Windows add-on for ALM (the OTA sidecar), so ALM cannot be asked for similar defects here.'
           : 'ALM could not be asked for similar defects just now.',
       )
     }

@@ -843,8 +843,12 @@ function App() {
         <strong>Could not reach the Alt-ALM server</strong>
         <span>{projectsError?.message}</span>
         <span className="app-boot-hint">
-          Is the BFF running on :8080? Start it with <code>./mvnw spring-boot:run</code>.
+          If it was just restarted, give it a minute and reload. If it stays down, the Alt-ALM server needs looking
+          at by whoever runs it in your office.
         </span>
+        <button type="button" className="btn" onClick={() => window.location.reload()}>
+          Reload
+        </button>
       </div>
     )
   }

@@ -272,13 +272,19 @@ describe('memo rendering', () => {
   })
 })
 
+/** Delete is in the record's More menu (critique 2026-12-04). */
+async function openMore() {
+  await userEvent.click(screen.getByRole('button', { name: 'More actions' }))
+}
+
 describe('the delete button', () => {
   it('is offered when the project is writable and the host can act on it', async () => {
     mockApi()
     render(pane({ onDeleted: () => {} }))
 
     await screen.findByText('First read')
-    expect(screen.getByRole('button', { name: 'Delete' })).not.toBeNull()
+    await openMore()
+    expect(screen.getByRole('menuitem', { name: 'Delete…' })).not.toBeNull()
   })
 
   it('is absent without an onDeleted handler', async () => {
@@ -289,7 +295,8 @@ describe('the delete button', () => {
     render(pane())
 
     await screen.findByText('First read')
-    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
+    await openMore()
+    expect(screen.queryByRole('menuitem', { name: 'Delete…' })).toBeNull()
   })
 
   it('is absent on a project that is not writable', async () => {
@@ -297,7 +304,8 @@ describe('the delete button', () => {
     render(pane({ onDeleted: () => {} }))
 
     await screen.findByText('First read')
-    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
+    await openMore()
+    expect(screen.queryByRole('menuitem', { name: 'Delete…' })).toBeNull()
   })
 
   it('confirms before deleting, and reports the id once it is gone', async () => {
@@ -306,7 +314,8 @@ describe('the delete button', () => {
     render(pane({ onDeleted }))
 
     await screen.findByText('First read')
-    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    await openMore()
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Delete…' }))
 
     // The confirmation replaces the field table; nothing has been written yet.
     expect(screen.getByRole('alertdialog')).not.toBeNull()
@@ -320,7 +329,8 @@ describe('the delete button', () => {
     mockApi()
     const { rerender } = render(pane({ onDeleted: () => {} }))
     await screen.findByText('First read')
-    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    await openMore()
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Delete…' }))
     expect(screen.getByRole('alertdialog')).not.toBeNull()
 
     rerender(pane({ entityId: '7002', onDeleted: () => {} }))

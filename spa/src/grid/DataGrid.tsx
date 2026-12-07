@@ -8,6 +8,7 @@ import { DEFAULT_SORT } from './viewState.ts'
 import { BulkUpdate } from './BulkUpdate.tsx'
 import { useRowKeys } from './rowKeys.ts'
 import './DataGrid.css'
+import { recordNoun } from '../shell/nouns.ts'
 
 const PAGE_SIZE = 50
 
@@ -174,7 +175,7 @@ export function DataGrid({
   if (status === 'loading' && !data) {
     return (
       <div className="data-grid">
-        <div className="grid-skeleton" role="status" aria-label={`Loading ${collection}`}>
+        <div className="grid-skeleton" role="status" aria-label={`Loading ${recordNoun(collection, true)}`}>
           {Array.from({ length: 14 }, (_, i) => (
             <div key={i} className="grid-skeleton-row" />
           ))}
@@ -211,7 +212,11 @@ export function DataGrid({
         {renderToolbar && <div className="grid-toolbar">{renderToolbar(data.columns)}</div>}
         <EmptyState
           role="status"
-          title={hasFilters ? `No ${collection} match this filter` : `No ${collection} in this project`}
+          title={
+            hasFilters
+              ? `No ${recordNoun(collection, true)} match this filter`
+              : `No ${recordNoun(collection, true)} in this project`
+          }
         >
           <p>
             {hasFilters

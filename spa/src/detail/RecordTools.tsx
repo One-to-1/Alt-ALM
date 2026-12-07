@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import { ApiError, duplicateRecord } from '../api/client.ts'
 import { recordLink } from '../shell/urlState.ts'
+import { MenuButton } from '../shell/MenuButton.tsx'
+import type { MenuItem } from '../shell/MenuButton.tsx'
+import { MoreIcon } from '../shell/icons.tsx'
 
 /** The record kinds ALM's Copy/Paste covers and the BFF duplicates (DuplicateService.DUPLICABLE). */
 export const DUPLICABLE: ReadonlySet<string> = new Set(['requirements', 'tests', 'test-sets', 'defects'])
@@ -8,7 +11,8 @@ export const DUPLICABLE: ReadonlySet<string> = new Set(['requirements', 'tests',
 type Note = { tone: 'success' | 'warning' | 'error'; text: string }
 
 /**
- * Copy link and Duplicate for the open record (user, 2026-12-04 - from ALM's own Copy URL and Copy/Paste).
+ * The record's More menu: Copy link, Duplicate and - after a rule, in red - Delete (user, 2026-12-04 - from ALM's own
+ * Copy URL and Copy/Paste; critique 2026-12-04 moved Delete out from beside Edit, where it looked like Edit).
  *
  * Duplicate puts "{name} (copy)" beside the original, with a test's parameters and design steps. Its outcome follows
  * the write rules: an UNKNOWN copy may exist, so it is never offered again from here - the list is reloaded instead.
@@ -19,6 +23,7 @@ export function RecordTools({
   id,
   writable,
   onDuplicated,
+  onDelete,
 }: {
   project: string
   collection: string
@@ -26,6 +31,8 @@ export function RecordTools({
   writable: boolean
   /** The copy's id when known, null when a copy may exist but its id is not. Omit to hide Duplicate. */
   onDuplicated?: (id: string | null) => void
+  /** Opens the host's delete confirmation. Omit to leave Delete out. */
+  onDelete?: () => void
 }) {
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<Note | null>(null)
@@ -91,24 +98,21 @@ export function RecordTools({
     }
   }
 
+  const items: MenuItem[] = []
+  if (linkable) items.push({ label: 'Copy link', title: 'Copy a link to this record', onSelect: () => void copyLink() })
+  if (writable && onDuplicated && DUPLICABLE.has(collection)) {
+    items.push({
+      label: busy ? 'Copying…' : 'Duplicate',
+      title: 'Create a copy beside this one, named “… (copy)”',
+      disabled: busy,
+      onSelect: () => void duplicate(),
+    })
+  }
+  if (onDelete) items.push({ label: 'Delete…', danger: true, onSelect: onDelete })
+
   return (
     <>
-      {linkable && (
-        <button type="button" className="detail-edit" onClick={() => void copyLink()} title="Copy a link to this record">
-          Copy link
-        </button>
-      )}
-      {writable && onDuplicated && DUPLICABLE.has(collection) && (
-        <button
-          type="button"
-          className="detail-edit"
-          onClick={() => void duplicate()}
-          disabled={busy}
-          title="Create a copy beside this one, named “… (copy)”"
-        >
-          {busy ? 'Copying…' : 'Duplicate'}
-        </button>
-      )}
+      <MenuButton label="More actions" icon={<MoreIcon />} items={items} className="detail-edit detail-more" />
       {note && (
         <span className={`detail-tool-note is-${note.tone}`} role="status">
           {note.text}

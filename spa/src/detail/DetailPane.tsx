@@ -53,6 +53,7 @@ import {
   Warning,
 } from '../shell/icons.tsx'
 import './DetailPane.css'
+import { capitalised, recordNoun } from '../shell/nouns.ts'
 
 interface Props {
   project: string
@@ -637,17 +638,6 @@ export function DetailPane({
               Edit
             </button>
           )}
-          {/* Only offered where a host can act on the answer. Without `onDeleted` the row would
-              vanish from ALM while the grid and this pane went on displaying it. */}
-          {data.writable && onDeleted && !editing && !confirmingDelete && tab === DETAILS && (
-            <button
-              type="button"
-              className="detail-edit detail-delete"
-              onClick={() => setConfirmingDelete(true)}
-            >
-              Delete
-            </button>
-          )}
           {!editing && !confirmingDelete && (
             <RecordTools
               key={`${collection}/${row.id}`}
@@ -656,6 +646,16 @@ export function DetailPane({
               id={row.id}
               writable={data.writable}
               onDuplicated={onDuplicated}
+              // Only offered where a host can act on the answer. Without `onDeleted` the row would vanish from ALM
+              // while the grid and this pane went on displaying it. The confirmation lives on the Details section.
+              onDelete={
+                data.writable && onDeleted
+                  ? () => {
+                      setTab(DETAILS)
+                      setConfirmingDelete(true)
+                    }
+                  : undefined
+              }
             />
           )}
           </div>
@@ -1056,6 +1056,5 @@ function FieldTable({ columns, row, showEmpty = false }: FieldTableProps) {
 
 /** "requirements" -> "Requirement". Display only. */
 function singular(collection: string): string {
-  const base = collection.endsWith('s') ? collection.slice(0, -1) : collection
-  return base.charAt(0).toUpperCase() + base.slice(1).replace(/-/g, ' ')
+  return capitalised(recordNoun(collection))
 }
