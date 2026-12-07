@@ -4,6 +4,7 @@ import { ApiError, createLink, fetchGrid } from '../api/client.ts'
 import { outcomeMessage } from './writeOutcome.ts'
 import './LinkPicker.css'
 import { InfoTip } from '../shell/InfoTip.tsx'
+import { recordNoun } from '../shell/nouns.ts'
 
 interface Props {
   project: string
@@ -138,8 +139,8 @@ export function LinkPicker({
           type="search"
           value={term}
           onChange={(e) => setTerm(e.target.value)}
-          placeholder={`Search ${table.targetCollection} by name`}
-          aria-label={`Search ${table.targetCollection} by name`}
+          placeholder={`Search ${recordNoun(table.targetCollection, true)} by name`}
+          aria-label={`Search ${recordNoun(table.targetCollection, true)} by name`}
         />
         <button type="submit">Search</button>
       </form>

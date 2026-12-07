@@ -423,7 +423,7 @@ function AnalysisSection({ project, entityId, values, writable, onChanged }: Sec
       const status = err instanceof ApiError ? err.status : null
       setError(
         status === 503
-          ? 'This server has no OTA sidecar, so the policy cannot be read from ALM here.'
+          ? 'This server does not have Alt-ALM’s Windows add-on for ALM (the OTA sidecar), so the policy cannot be read from ALM here.'
           : `ALM’s desktop API could not read the policy${err instanceof ApiError && err.detail ? `: ${err.detail}` : '.'}`,
       )
       setBusy(null)
@@ -498,8 +498,8 @@ function AnalysisSection({ project, entityId, values, writable, onChanged }: Sec
             {busy === 'refreshing' ? 'Reading policy…' : 'Read policy from ALM'}
           </button>{' '}
           <InfoTip label="read policy from ALM">
-            ALM keeps the testing policy where only its desktop API (OTA) can read it. This asks the server’s OTA
-            sidecar to read it now. Nothing in ALM is changed.
+            ALM keeps the testing policy where only its desktop interface can read it. This asks the server’s Windows
+            add-on to read it now. Nothing in ALM is changed.
           </InfoTip>
         </p>
       )}

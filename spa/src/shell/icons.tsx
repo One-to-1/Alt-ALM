@@ -492,3 +492,12 @@ export function KeyboardIcon(props: IconProps) {
     </Svg>
   )
 }
+
+/** "More actions": three dots in a row. */
+export function MoreIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M3.5 8h.01M8 8h.01M12.5 8h.01" strokeWidth={2.25} />
+    </Svg>
+  )
+}

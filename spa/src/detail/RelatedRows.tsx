@@ -20,6 +20,7 @@ import { LinkPicker } from './LinkPicker.tsx'
 import { ParameterAdder } from './ParameterAdder.tsx'
 import './RelatedRows.css'
 import { linkedBelow } from './linkedBelow.ts'
+import { recordNoun } from '../shell/nouns.ts'
 
 interface Props {
   project: string
@@ -211,7 +212,7 @@ export function RelatedRows({
   if (status === 'missing') {
     return (
       <p className="related-empty">
-        This project no longer has a “{tab.label}” tab for {collection}.
+        This project no longer has a “{tab.label}” tab for {recordNoun(collection, true)}.
       </p>
     )
   }
@@ -759,13 +760,16 @@ function LinkTable({
  *
  * Present because the tab set is a reduction of ALM's relation list, not a copy of ALM's dialog: a
  * tab can legitimately show something unexpected, and the relation names are the first thing anyone
- * debugging that will want.
+ * debugging that will want. ⚠️ For them only: the collection and relation names are ALM's REST internals, so they
+ * sit in a data attribute for the inspector rather than on screen (critique 2026-12-04: `req-traces` leaked).
  */
 function Provenance({ tab }: { tab: RelatedTab }) {
   return (
-    <p className="related-provenance" title={tab.relations.join(', ')}>
-      from <code>{tab.collection}</code> · {tab.relations.length}{' '}
-      {tab.relations.length === 1 ? 'relation' : 'relations'}
-    </p>
+    <span
+      className="related-provenance"
+      hidden
+      data-collection={tab.collection}
+      data-relations={tab.relations.join(', ')}
+    />
   )
 }

@@ -103,8 +103,8 @@ export function HistoryPanel({ history, status, error }: Props) {
       {history.partial && (
         <p className="history-note">
           ALM’s audit trail is partial: creations, deletions and rich-text edits are not recorded.
-          {' '}Baselines — the other half of ALM’s History tab — have no documented REST API at all
-          and would need the OTA sidecar.
+          {' '}Baselines, the other half of ALM’s History tab, are not shown here: ALM offers no web
+          API for them.
         </p>
       )}
     </>

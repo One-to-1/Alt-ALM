@@ -64,7 +64,7 @@ describe('SimilarDefectsPanel', () => {
     serve(503, { error: 'ota-sidecar-not-configured', detail: 'x' })
     render(<SimilarDefectsPanel project="D/P" defectId="4" onNavigate={() => {}} />)
     await userEvent.click(screen.getByRole('button', { name: 'Find similar defects' }))
-    expect((await screen.findByRole('alert')).textContent).toMatch(/no OTA sidecar/)
+    expect((await screen.findByRole('alert')).textContent).toMatch(/Windows add-on for ALM \(the OTA sidecar\)/)
     cleanup()
 
     serve(502, { error: 'ota-failed', detail: 'Defect does not exist' })

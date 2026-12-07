@@ -511,3 +511,13 @@
 .detail-tool-note.is-success { color: var(--success); }
 .detail-tool-note.is-warning { color: var(--warning); }
 .detail-tool-note.is-error { color: var(--danger); }
+
+/* The More menu's button (RecordTools): the dots glyph at a readable size, as tall as Edit beside it. */
+.detail-more {
+  display: inline-flex;
+  align-items: center;
+  align-self: stretch;
+  padding: 1px 5px;
+  font-size: 14px;
+  line-height: 0;
+}

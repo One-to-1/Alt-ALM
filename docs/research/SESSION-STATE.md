@@ -415,6 +415,12 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   renders every value as the detail pane's `StatusBadge`; the tone comes from the WORD (`detail/statusTone.ts`: ALM's
   execution statuses + default defect lifecycle). An unknown or renamed value gets a **neutral** badge, never a guessed
   tone; the same word in a non-status column stays plain text.
+  🧹 **Clarify (2026-12-07)**: the record header is **Edit + a More menu** (`shell/MenuButton.tsx`, WAI-ARIA menu
+  button) holding Copy link, Duplicate and - after a rule, in red - **Delete…**, which opens the same confirmation.
+  Collection keys never reach the screen: `shell/nouns.ts` (`recordNoun`) says "test sets" / "traceability links"; the
+  related-rows provenance moved to `data-*` attributes; "OTA sidecar" is now "Alt-ALM's Windows add-on for ALM (the OTA
+  sidecar)" and the rail badge says `add-on`; the boot error no longer tells office users to run `./mvnw`.
+  ALM's own field labels (e.g. "Test Set Folder ID") are metadata and stay as ALM names them.
   🧭 **NEXT = P7** (implementation-plan.md, user 2026-12-03): P7a warm frosted-glass design system; P7b My Homepage with
   all six integration/migration panels (changes-since-T is a LIVE query - deletions need an ids-only marker, since
   `deleted-asset-infos` is 403 and `event-logs` 405); P7c rotate the API key from the portal (guard = user decision);

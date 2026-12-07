@@ -5,6 +5,7 @@ import { renderCell } from '../grid/renderers.tsx'
 import { useRowKeys } from '../grid/rowKeys.ts'
 import { ChevronDown, ChevronRight, Doc, FolderIcon, Stack } from '../shell/icons.tsx'
 import './TreeGrid.css'
+import { capitalised, recordNoun } from '../shell/nouns.ts'
 
 interface Props {
   project: string
@@ -128,7 +129,7 @@ export function TreeGrid({
         if (cancelled) return
         const mine = roots.find((r) => r.collection === collection)
         if (!mine?.root) {
-          setError(mine?.error ?? `${collection} is not a tree in this project.`)
+          setError(mine?.error ?? `${capitalised(recordNoun(collection, true))} are not a tree in this project.`)
           setStatus('error')
           return
         }

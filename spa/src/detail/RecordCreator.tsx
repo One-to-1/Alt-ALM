@@ -7,6 +7,7 @@ import { SimilarTextCheck } from './SimilarDefectsPanel.tsx'
 import { editableColumns } from './fieldRules.ts'
 import './RecordEditor.css'
 import './RecordCreator.css'
+import { recordNoun } from '../shell/nouns.ts'
 
 interface Props {
   project: string
@@ -270,6 +271,5 @@ export function RecordCreator({
 
 /** "requirements" -> "requirement". Display only. */
 function singular(collection: string): string {
-  const base = collection.endsWith('s') ? collection.slice(0, -1) : collection
-  return base.replace(/-/g, ' ')
+  return recordNoun(collection)
 }

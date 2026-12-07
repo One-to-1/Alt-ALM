@@ -1,0 +1,67 @@
+/* The More menu (MenuButton.tsx): the popover glass the pickers use, anchored under its button's trailing edge. */
+.menubtn {
+  position: relative;
+  display: inline-flex;
+}
+
+.menubtn-menu {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-start: calc(100% + 4px);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  min-width: 168px;
+  padding: 4px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-md);
+  background: var(--glass-pop);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: var(--shadow-pop), var(--glass-shine);
+}
+
+.menubtn-item {
+  display: flex;
+  align-items: center;
+  height: 28px;
+  padding-inline: 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-h);
+  font: 500 var(--text-sm) / 1 var(--sans);
+  text-align: start;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.menubtn-item:hover:not(:disabled),
+.menubtn-item:focus-visible {
+  background: var(--surface-alt);
+  outline: none;
+}
+
+.menubtn-item:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--focus-ring);
+}
+
+.menubtn-item:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.menubtn-item.is-danger {
+  color: var(--danger);
+}
+
+.menubtn-item.is-danger:hover:not(:disabled),
+.menubtn-item.is-danger:focus-visible {
+  background: var(--danger-bg);
+}
+
+.menubtn-rule {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--border);
+}

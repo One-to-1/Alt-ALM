@@ -176,7 +176,7 @@ describe('RiskPanel', () => {
     render(<RiskPanel project="D/P" entityId="10" typeId="1" values={{}} writable onChanged={() => {}} fallback={null} />)
     await userEvent.click(await screen.findByRole('button', { name: 'Analyze' }))
     await userEvent.click(await screen.findByRole('button', { name: 'Read policy from ALM' }))
-    expect((await screen.findByRole('alert')).textContent).toMatch(/no OTA sidecar/)
+    expect((await screen.findByRole('alert')).textContent).toMatch(/Windows add-on for ALM \(the OTA sidecar\)/)
   })
 
   it('a type that takes no part in risk analysis keeps the plain field list', async () => {

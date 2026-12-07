@@ -4,6 +4,7 @@ import { deleteRecord } from '../api/client.ts'
 import { outcomeMessage } from './writeOutcome.ts'
 import './RecordEditor.css'
 import './DeleteRecord.css'
+import { recordNoun } from '../shell/nouns.ts'
 
 interface Props {
   project: string
@@ -175,6 +176,5 @@ export function DeleteRecord({
 
 /** "requirements" -> "requirement". Display only. */
 function singular(collection: string): string {
-  const base = collection.endsWith('s') ? collection.slice(0, -1) : collection
-  return base.replace(/-/g, ' ')
+  return recordNoun(collection)
 }

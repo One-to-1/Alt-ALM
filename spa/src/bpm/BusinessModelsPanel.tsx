@@ -112,7 +112,7 @@ export function BusinessModelsPanel({ project }: Props) {
           Business Models{' '}
           <InfoTip label="Business Models">
             ALM’s imported business process models (BPMN and EPC), drawn as ALM stored them. Read from ALM through
-            its OTA client; nothing here changes them. {tree.models.length}{' '}
+            its desktop interface; nothing here changes them. {tree.models.length}{' '}
             {tree.models.length === 1 ? 'model' : 'models'}.
           </InfoTip>
         </h2>
