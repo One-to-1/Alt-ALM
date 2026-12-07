@@ -80,3 +80,26 @@ describe('DataGrid bulk selection', () => {
     expect(onSortChange).toHaveBeenCalledWith('name', false)
   })
 })
+
+describe('DataGrid keyboard', () => {
+  it('one row is in the Tab order, and the arrows move focus then the selection', async () => {
+    serve(false)
+    const onSelectRow = vi.fn()
+    render(<DataGrid project="D/P" collection="defects" onSelectRow={onSelectRow} selectedId="1" />)
+    const one = (await screen.findByText('one')).closest('tr') as HTMLTableRowElement
+    const two = screen.getByText('two').closest('tr') as HTMLTableRowElement
+    expect(one.tabIndex).toBe(0)
+    expect(two.tabIndex).toBe(-1)
+
+    one.focus()
+    await userEvent.keyboard('{ArrowDown}')
+    expect(document.activeElement).toBe(two)
+    // The selection follows a beat later, flagged as browsing (no Back step).
+    await vi.waitFor(() => expect(onSelectRow).toHaveBeenCalledWith('2', 'keys'))
+
+    await userEvent.keyboard('{Home}')
+    expect(document.activeElement).toBe(one)
+    await userEvent.keyboard('{ArrowUp}') // already first: stays
+    expect(document.activeElement).toBe(one)
+  })
+})

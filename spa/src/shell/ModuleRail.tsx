@@ -86,8 +86,26 @@ export function ModuleRail({ active, rendered, onSelect }: Props) {
 
   if (!rail) return null
 
+  // One module in the Tab order - the current one, else the first that opens - and the arrows move between them
+  // (critique 2026-12-04: Tab walked all twenty to get past the menu).
+  const open = rail.groups.flatMap((g) => g.items).filter((item) => navigable(item, rendered))
+  const tabStop = (open.find((item) => target(item) === active) ?? open[0])?.key
+
   return (
-    <nav className="rail-modules" aria-label="Modules">
+    <nav
+      className="rail-modules"
+      aria-label="Modules"
+      onKeyDown={(e) => {
+        const step = { ArrowDown: 1, ArrowUp: -1, Home: -Infinity, End: Infinity }[e.key]
+        if (step === undefined || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
+        const buttons = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('button.rail-module'))
+        const i = buttons.indexOf(document.activeElement as HTMLButtonElement)
+        if (i < 0) return
+        e.preventDefault()
+        const j = Number.isFinite(step) ? Math.max(0, Math.min(buttons.length - 1, i + step)) : step < 0 ? 0 : buttons.length - 1
+        buttons[j]?.focus()
+      }}
+    >
       {rail.groups.map((group, i) => (
         <div className="rail-modules-group" key={group.name || `ungrouped-${i}`}>
           {group.name && <h2 className="rail-modules-heading">{group.name}</h2>}
@@ -99,6 +117,7 @@ export function ModuleRail({ active, rendered, onSelect }: Props) {
                 active={active}
                 rendered={rendered}
                 onSelect={onSelect}
+                tabStop={item.key === tabStop}
               />
             ))}
           </ul>
@@ -113,25 +132,33 @@ interface EntryProps {
   active: string
   rendered: readonly string[]
   onSelect: (collection: string) => void
+  tabStop: boolean
 }
 
-function ModuleEntry({ item, active, rendered, onSelect }: EntryProps) {
-  // A panel entry (the record generator) names no collection; its key is what opens it. ⚠️ The key
-  // is never sent to /api/grid — App routes it to a panel before any collection handling.
-  const target = item.collection || item.key
-  const navigable = item.reach === 'READABLE' && rendered.includes(target)
-  const isActive = navigable && target === active
+// A panel entry (the record generator) names no collection; its key is what opens it. ⚠️ The key
+// is never sent to /api/grid — App routes it to a panel before any collection handling.
+function target(item: ModuleItem): string {
+  return item.collection || item.key
+}
 
-  if (navigable) {
+function navigable(item: ModuleItem, rendered: readonly string[]): boolean {
+  return item.reach === 'READABLE' && rendered.includes(target(item))
+}
+
+function ModuleEntry({ item, active, rendered, onSelect, tabStop }: EntryProps) {
+  const isActive = navigable(item, rendered) && target(item) === active
+
+  if (navigable(item, rendered)) {
     return (
       <li>
         <button
           type="button"
           className={`rail-module${isActive ? ' is-active' : ''}`}
           aria-current={isActive ? 'page' : undefined}
+          tabIndex={tabStop ? 0 : -1}
           // The whole name while the menu is a sliver of glyphs (App.css .app-side.is-sliver).
           title={item.label}
-          onClick={() => onSelect(target)}
+          onClick={() => onSelect(target(item))}
         >
           <span className="rail-module-label">
             <Glyph moduleKey={item.key} />

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { GridColumn, TreeRow } from '../api/client.ts'
 import { ApiError, fetchTreeRoots, fetchTreeRows } from '../api/client.ts'
 import { renderCell } from '../grid/renderers.tsx'
+import { useRowKeys } from '../grid/rowKeys.ts'
 import { ChevronDown, ChevronRight, Doc, FolderIcon, Stack } from '../shell/icons.tsx'
 import './TreeGrid.css'
 
@@ -15,7 +16,8 @@ interface Props {
    * own nodes. Needed because ids are per collection: folder 18 and test set 18 are different rows.
    */
   selectedCollection?: string | null
-  onSelect: (row: TreeRow) => void
+  /** `via: 'keys'` when the arrow keys moved the selection (browsing - no folder opens, no Back step). */
+  onSelect: (row: TreeRow, via?: 'keys') => void
   /** Scope the flat grid to this node. Double-click, never a plain click. */
   onOpenInGrid?: (row: TreeRow) => void
   /**
@@ -292,6 +294,17 @@ export function TreeGrid({
       .filter((c): c is GridColumn => c !== undefined)
   }, [columns, visibleColumns])
 
+  // Arrow browsing selects without opening folders: walking past twenty folders must not expand all twenty.
+  const rowKeys = useRowKeys((index) => {
+    const line = lines[index]
+    if (line) onSelect(line.row, 'keys')
+  })
+  const selectedIndex = lines.findIndex(
+    ({ row }) => selectedId === row.id && (row.collection ?? null) === selectedCollection,
+  )
+  // The one row in the Tab order (a roving tab stop - rowKeys.ts).
+  const tabStopIndex = selectedIndex >= 0 ? selectedIndex : 0
+
   if (status === 'loading') {
     return (
       <div className="treegrid">
@@ -337,7 +350,7 @@ export function TreeGrid({
             </tr>
           </thead>
           <tbody>
-            {lines.map(({ row, depth }) => {
+            {lines.map(({ row, depth }, index) => {
               const leaf = Boolean(row.collection)
               const isOpen = !leaf && expanded.has(row.id)
               const isSelected = selectedId === row.id && (row.collection ?? null) === selectedCollection
@@ -357,11 +370,13 @@ export function TreeGrid({
                       .join(' ') || undefined
                   }
                   aria-selected={isSelected}
-                  tabIndex={0}
+                  data-nav-index={index}
+                  tabIndex={index === tabStopIndex ? 0 : -1}
                   onClick={() => handleSelect(row)}
                   // Open-in-grid scopes the grid to a FOLDER; a leaf is a record, not a scope.
                   onDoubleClick={() => (leaf ? undefined : onOpenInGrid?.(row))}
                   onKeyDown={(e) => {
+                    if (rowKeys(e)) return
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault()
                       handleSelect(row)

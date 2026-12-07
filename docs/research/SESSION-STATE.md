@@ -404,6 +404,13 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   executing a test instance in Test Lab." instead of New (PR #76). **Still to do, user approved all 5**: keyboard model
   (arrows move selection, Enter/F6 into preview, '/', skip link + landmarks, browser Back) via harden; status badges in
   grids (metadata-driven) via colorize; Delete/Duplicate/Copy link into a More menu + plain-language copy via clarify.
+  ⌨️ **Keyboard model in (2026-12-07, harden)**: grid and tree rows are a **roving tab stop** (`grid/rowKeys.ts`) -
+  arrows/PageUp/PageDown/Home/End move focus at once and the **selection 120ms later**, flagged `via: 'keys'` so
+  arrow browsing adds **no Back step** and a tree folder passed over does **not** expand; Enter on the selected row
+  goes into the preview (capture handler on `<main>`), Esc in the preview comes back to the row; F6/Shift+F6 cycle
+  menu → records → preview; "/" = name filter; "?" (and a header button) = `ShortcutSheet`, whose list must match
+  the handlers. Module rail: roving tab stop + arrows. Landmarks: skip link, `<main id="main">`, the crumb is the
+  page `<h1>`. Browser Back (`pushState`) is NOT done yet.
   🧭 **NEXT = P7** (implementation-plan.md, user 2026-12-03): P7a warm frosted-glass design system; P7b My Homepage with
   all six integration/migration panels (changes-since-T is a LIVE query - deletions need an ids-only marker, since
   `deleted-asset-infos` is 403 and `event-logs` 405); P7c rotate the API key from the portal (guard = user decision);

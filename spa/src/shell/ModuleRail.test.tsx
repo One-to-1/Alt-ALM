@@ -86,3 +86,19 @@ describe('ModuleRail', () => {
     expect(unknown?.querySelector('span.rail-module-icon')).not.toBeNull()
   })
 })
+
+describe('ModuleRail keyboard', () => {
+  it('only the current module is a Tab stop; the arrows move between the ones that open', async () => {
+    serveRail()
+    render(<ModuleRail active="generator" rendered={['requirements', 'generator']} onSelect={vi.fn()} />)
+    const generator = await screen.findByRole('button', { name: 'Record Generator' })
+    const requirements = screen.getByRole('button', { name: 'Requirements' })
+    expect(generator.tabIndex).toBe(0)
+    expect(requirements.tabIndex).toBe(-1)
+    generator.focus()
+    await userEvent.keyboard('{ArrowUp}')
+    expect(document.activeElement).toBe(requirements)
+    await userEvent.keyboard('{End}')
+    expect(document.activeElement).toBe(generator)
+  })
+})

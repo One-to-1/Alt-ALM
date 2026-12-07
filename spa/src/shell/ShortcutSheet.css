@@ -1,0 +1,84 @@
+/* The "?" sheet. A scrim so the page behind reads as paused; the card is the popover glass the pickers use. */
+.shortcuts-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  background: color-mix(in srgb, var(--bg) 45%, transparent);
+}
+
+.shortcuts {
+  width: min(440px, 100%);
+  max-height: calc(100vh - 2 * var(--space-4));
+  overflow: auto;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-md);
+  background: var(--glass-pop);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: var(--shadow-pop), var(--glass-shine);
+  color: var(--text);
+}
+
+.shortcuts-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-block-end: var(--space-2);
+}
+
+.shortcuts-head h2 {
+  margin: 0;
+  color: var(--text-h);
+  font: 600 var(--text-md) / 1.3 var(--sans);
+}
+
+.shortcuts-group + .shortcuts-group {
+  margin-block-start: var(--space-3);
+}
+
+.shortcuts-group h3 {
+  margin: 0 0 var(--space-1);
+  color: var(--text-muted);
+  font: 600 var(--text-xs) / 1.3 var(--sans);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.shortcuts-group dl {
+  margin: 0;
+}
+
+.shortcuts-row {
+  display: grid;
+  grid-template-columns: 9.5rem 1fr;
+  gap: var(--space-3);
+  align-items: baseline;
+  padding-block: 3px;
+}
+
+.shortcuts-row dt {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.shortcuts-row dd {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.shortcuts kbd {
+  min-width: 1.6em;
+  padding: 1px 5px;
+  border: 1px solid var(--border-strong);
+  border-block-end-width: 2px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-h);
+  font: 500 var(--text-xs) / 1.4 var(--mono);
+  text-align: center;
+}
