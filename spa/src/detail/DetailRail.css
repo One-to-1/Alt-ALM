@@ -114,7 +114,7 @@
 .rail-icon {
   flex: 0 0 auto;
   display: inline-flex;
-  font-size: 15px;
+  font-size: 18px; /* matches the menu sliver's 18px glyphs (user: "bigger icons?") */
 }
 
 /* Clipped, never removed: a collapsed rail must still give every button an accessible name, and
