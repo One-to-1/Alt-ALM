@@ -411,6 +411,10 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   menu → records → preview; "/" = name filter; "?" (and a header button) = `ShortcutSheet`, whose list must match
   the handlers. Module rail: roving tab stop + arrows. Landmarks: skip link, `<main id="main">`, the crumb is the
   page `<h1>`. Browser Back (`pushState`) is NOT done yet.
+  🎨 **Status colour in the grids (2026-12-07, colorize)**: a **list** column whose **label** says "status" (a free-text String "...dependencies status" exists on every test - excluded)
+  renders every value as the detail pane's `StatusBadge`; the tone comes from the WORD (`detail/statusTone.ts`: ALM's
+  execution statuses + default defect lifecycle). An unknown or renamed value gets a **neutral** badge, never a guessed
+  tone; the same word in a non-status column stays plain text.
   🧭 **NEXT = P7** (implementation-plan.md, user 2026-12-03): P7a warm frosted-glass design system; P7b My Homepage with
   all six integration/migration panels (changes-since-T is a LIVE query - deletions need an ids-only marker, since
   `deleted-asset-infos` is 403 and `event-logs` 405); P7c rotate the API key from the portal (guard = user decision);
