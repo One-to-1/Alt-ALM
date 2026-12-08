@@ -13,7 +13,9 @@ cd "$(dirname "$0")/../.."
 
 (cd bff && ./mvnw -q -DskipTests package)
 (cd spa && npm run build >/dev/null)
-dotnet build ota-sidecar -c Release -nologo -v q >/dev/null
+# A shell opened from VS Code carries the C# Dev Kit's MSBuild hooks, which fail this build (MSB4062: its task wants a
+# newer System.Runtime than this SDK has). They are the editor's, not the project's, so the build runs without them.
+env -u CustomAfterMicrosoftCommonTargets -u CustomAfterMicrosoftCommonCrossTargetingTargets -u EnableProjectDataOnBuild   dotnet build ota-sidecar -c Release -nologo -v q >/dev/null || { echo 'OTA sidecar build FAILED - run: dotnet build ota-sidecar -c Release' >&2; exit 1; }
 
 ps() { # run PowerShell on the server without fighting cmd.exe quoting
   local b64; b64=$(printf '%s' "$1" | iconv -t UTF-16LE | base64 -w0)
