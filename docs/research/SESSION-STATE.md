@@ -421,6 +421,26 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   related-rows provenance moved to `data-*` attributes; "OTA sidecar" is now "Alt-ALM's Windows add-on for ALM (the OTA
   sidecar)" and the rail badge says `add-on`; the boot error no longer tells office users to run `./mvnw`.
   ALM's own field labels (e.g. "Test Set Folder ID") are metadata and stay as ALM names them.
+  ⬅️ **Browser Back/Forward (2026-12-08, #83)**: each step on the app's Back stack is ONE browser entry stamped
+  `altalmDepth` (`shell/browserHistory.ts`); popstate pops the app stack to that depth, or applies the ADDRESS when the
+  entry predates the stack (project switch, reload - `historyBase` is re-read then) or lies past it (Forward pads the
+  stack). Opening a panel is its own entry (`altalmPanel`), so Back closes it. The in-app Back calls `history.back()`.
+  `writeUrlState` must keep `history.state` (it holds the stamp). Also fixed: Back into another module now restores the
+  row (parked in `pendingReveal`, like a link) - the module-switch effect used to clear it.
+  ↔️ **Resizable columns (2026-12-08, #84, user report)**: grid AND tree (`grid/columnWidths.ts`,
+  `grid/ColumnResizer.tsx`). Auto layout until the first resize, which measures and freezes every drawn column; then
+  `table-layout: fixed` from the saved widths (per project + module + view, localStorage `colwidths.*`). Double-click
+  a handle = back to fit; ←/→ on a focused handle. The grid reserves 56px for its row-status column.
+  🩺 **Connection health card (2026-12-08, #85, P7b slice 5)**: `GET /api/home/health` - one `releases` page-size=1
+  read (status + ms, never exception text), pool live/idle/max, `AlmUpstreamErrors` (fed by `AlmReadRetry` and
+  `AlmWriteClient`; counts + times only, last hour, 1000-event cap), sidecar `/health`, five newest generator runs. A
+  full pool shows "Busy" (the census fills it briefly). Office server: ALM OK, add-on running 32-bit.
+  🛠️ **Deploy gotcha**: a shell opened from VS Code carries the C# Dev Kit's MSBuild hooks
+  (`CustomAfterMicrosoftCommonTargets`...), which break `dotnet build ota-sidecar` (MSB4062) - `redeploy.sh` now unsets
+  them for that command and reports a failed build instead of exiting 1 silently.
+  🧭 **Left (2026-12-08)**: P7c key rotation (needs the user's guard decision), P7d Libraries, the polish pass, and the
+  gap list (move to folder - parent-id write UNVERIFIED; multiple new cycles; runner shortcuts; Unattached folder).
+  1561 BFF + 417 SPA tests.
   🧭 **NEXT = P7** (implementation-plan.md, user 2026-12-03): P7a warm frosted-glass design system; P7b My Homepage with
   all six integration/migration panels (changes-since-T is a LIVE query - deletions need an ids-only marker, since
   `deleted-asset-infos` is 403 and `event-logs` 405); P7c rotate the API key from the portal (guard = user decision);
