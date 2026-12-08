@@ -21,6 +21,8 @@ function serve(byProject: Record<string, { status: number; body: unknown }>) {
     vi.fn(async (url: string) => {
       const u = new URL(url, 'http://x')
       if (u.pathname === '/api/home/recent') return { ok: true, status: 200, json: async () => [] }
+      // The health card's own tests cover it; here it just must not get a census body.
+      if (u.pathname === '/api/home/health') return { ok: false, status: 503, json: async () => ({}) }
       const r = byProject[u.searchParams.get('project') ?? ''] ?? { status: 500, body: {} }
       return { ok: r.status === 200, status: r.status, json: async () => r.body }
     }),

@@ -103,6 +103,11 @@ public class OtaSidecarClient {
                 .timeout(Duration.ofMinutes(2)).GET().build());
     }
 
+    /** The sidecar's own {@code GET /health}: process bitness and whether the OTA client is registered. */
+    public Outcome health() {
+        return send(HttpRequest.newBuilder(URI.create(base + "/health")).timeout(Duration.ofSeconds(5)).GET().build());
+    }
+
     private static String enc(String s) {
         return URLEncoder.encode(s, StandardCharsets.UTF_8);
     }
