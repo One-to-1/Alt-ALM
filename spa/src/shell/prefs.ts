@@ -64,6 +64,25 @@ export function writeStringList(key: string, value: string[]): void {
   write(key, JSON.stringify(value))
 }
 
+/** A name -> number map, e.g. column widths. Anything malformed reads as absent. */
+export function readNumberMap(key: string): Record<string, number> | null {
+  return read<Record<string, number> | null>(key, null, (raw) => {
+    try {
+      const parsed: unknown = JSON.parse(raw)
+      if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return null
+      const entries = Object.entries(parsed as Record<string, unknown>)
+      if (!entries.every(([, v]) => typeof v === 'number' && Number.isFinite(v))) return null
+      return Object.fromEntries(entries) as Record<string, number>
+    } catch {
+      return null
+    }
+  })
+}
+
+export function writeNumberMap(key: string, value: Record<string, number>): void {
+  write(key, JSON.stringify(value))
+}
+
 export function clearKey(key: string): void {
   try {
     window.localStorage.removeItem(`${NS}.${key}`)
