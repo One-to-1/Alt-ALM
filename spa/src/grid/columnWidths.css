@@ -1,0 +1,63 @@
+/* Column resizing (columnWidths.tsx). The header cell is sticky, which positions it, so the handle sits on its edge. */
+
+.col-resizer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 2;
+  width: 7px;
+  height: 100%;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.col-resizer::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  right: 2px;
+  width: 2px;
+  border-radius: 1px;
+  background: transparent;
+  transition: background 120ms ease;
+}
+
+.col-resizer:hover::after,
+.col-resizer.is-dragging::after {
+  background: var(--accent);
+}
+
+.col-resizer:focus-visible {
+  outline: none;
+}
+
+.col-resizer:focus-visible::after {
+  background: var(--focus-ring);
+}
+
+/* Sized: the saved widths are the layout. min-width lets a narrow set still fill the pane; the slack goes to a column
+   with no width of its own (the grid's row-status column). */
+table.is-sized {
+  table-layout: fixed;
+  min-width: 100%;
+}
+
+/* The tree's name column claims 42% and 280px when fitting; sized, its saved width is the whole rule. */
+table.is-sized .treegrid-namecol {
+  min-width: 0;
+  width: auto;
+}
+
+table.is-sized th,
+table.is-sized td {
+  max-width: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .col-resizer::after {
+    transition: none;
+  }
+}

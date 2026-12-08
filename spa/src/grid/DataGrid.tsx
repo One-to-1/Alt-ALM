@@ -9,6 +9,9 @@ import { BulkUpdate } from './BulkUpdate.tsx'
 import { useRowKeys } from './rowKeys.ts'
 import './DataGrid.css'
 import { recordNoun } from '../shell/nouns.ts'
+import { ColumnResizer, SizedColumns } from './ColumnResizer.tsx'
+import { useColumnWidths } from './columnWidths.ts'
+import type { ColumnSizing } from './columnWidths.ts'
 
 const PAGE_SIZE = 50
 
@@ -91,6 +94,8 @@ export function DataGrid({
   const [checked, setChecked] = useState<Set<string>>(() => new Set())
   /** The rows a bulk update is working on, captured when it opened so a refresh cannot swap them. */
   const [bulkRows, setBulkRows] = useState<GridRow[] | null>(null)
+  // Per project and module; the tree view keeps its own (its first column is the hierarchy).
+  const sizing = useColumnWidths(`${project}.${collection}.grid`)
   const rowKeys = useRowKeys((index) => {
     const id = data?.rows[index]?.id
     if (id) onSelectRow?.(id, 'keys')
@@ -245,6 +250,7 @@ export function DataGrid({
       : data.columns
   // The one row in the Tab order: the selected one when it is on this page, else the first.
   const tabStop = data.rows.some((r) => r.id === selectedId) ? selectedId : data.rows[0]?.id
+  const sizedNames = [...(bulk ? [CHECK_COL] : []), ...shownColumns.map((c) => c.name)]
 
   return (
     <div className="data-grid">
@@ -297,14 +303,15 @@ export function DataGrid({
       )}
 
       <div className="data-grid-scroll">
-        <table>
+        <table ref={sizing.tableRef} {...sizing.tableProps(sizedNames, STATUS_COL_WIDTH)}>
+          <SizedColumns sizing={sizing} names={sizedNames} trailing />
           <caption className="sr-only">
             {collection} — page starting at row {start}
           </caption>
           <thead>
             <tr>
               {bulk && (
-                <th scope="col" className="cell-check">
+                <th scope="col" className="cell-check" data-col={CHECK_COL}>
                   <input
                     type="checkbox"
                     aria-label="Select every record on this page"
@@ -325,6 +332,7 @@ export function DataGrid({
                   sort={sort}
                   desc={desc}
                   onSort={handleSort}
+                  sizing={sizing}
                 />
               ))}
               <th scope="col">
@@ -426,9 +434,15 @@ interface GridHeaderCellProps {
   sort: string
   desc: boolean
   onSort: (name: string) => void
+  sizing: ColumnSizing
 }
 
-function GridHeaderCell({ column, sort, desc, onSort }: GridHeaderCellProps) {
+/** The bulk-selection column's key among the sized columns - not a field name (fields never start with "__"). */
+const CHECK_COL = '__check'
+/** Room for the row-status column (its "Error" badge) once the widths are sized. */
+const STATUS_COL_WIDTH = 56
+
+function GridHeaderCell({ column, sort, desc, onSort, sizing }: GridHeaderCellProps) {
   const isSorted = sort === column.name
   const ariaSort: 'ascending' | 'descending' | 'none' = isSorted
     ? desc
@@ -437,7 +451,7 @@ function GridHeaderCell({ column, sort, desc, onSort }: GridHeaderCellProps) {
     : 'none'
 
   return (
-    <th scope="col" aria-sort={ariaSort}>
+    <th scope="col" aria-sort={ariaSort} data-col={column.name}>
       <button type="button" className="sort-button" onClick={() => onSort(column.name)}>
         {column.label}
         {isSorted ? (
@@ -448,6 +462,7 @@ function GridHeaderCell({ column, sort, desc, onSort }: GridHeaderCellProps) {
           </span>
         )}
       </button>
+      <ColumnResizer sizing={sizing} name={column.name} label={column.label || column.name} />
     </th>
   )
 }

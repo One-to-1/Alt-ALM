@@ -6,6 +6,8 @@ import { useRowKeys } from '../grid/rowKeys.ts'
 import { ChevronDown, ChevronRight, Doc, FolderIcon, Stack } from '../shell/icons.tsx'
 import './TreeGrid.css'
 import { capitalised, recordNoun } from '../shell/nouns.ts'
+import { ColumnResizer, SizedColumns } from '../grid/ColumnResizer.tsx'
+import { useColumnWidths } from '../grid/columnWidths.ts'
 
 interface Props {
   project: string
@@ -296,6 +298,9 @@ export function TreeGrid({
   }, [columns, visibleColumns])
 
   // Arrow browsing selects without opening folders: walking past twenty folders must not expand all twenty.
+  const sizing = useColumnWidths(`${project}.${collection}.tree`)
+  const sizedNames = ['name', ...shownColumns.map((c) => c.name)]
+
   const rowKeys = useRowKeys((index) => {
     const line = lines[index]
     if (line) onSelect(line.row, 'keys')
@@ -334,18 +339,21 @@ export function TreeGrid({
       {renderToolbar && <div className="grid-toolbar">{renderToolbar(columns)}</div>}
 
       <div className="treegrid-scroll">
-        <table>
+        <table ref={sizing.tableRef} {...sizing.tableProps(sizedNames)}>
+          <SizedColumns sizing={sizing} names={sizedNames} />
           <caption className="sr-only">
             {collection} hierarchy under {rootName}
           </caption>
           <thead>
             <tr>
-              <th scope="col" className="treegrid-namecol">
+              <th scope="col" className="treegrid-namecol" data-col="name">
                 Name
+                <ColumnResizer sizing={sizing} name="name" label="Name" />
               </th>
               {shownColumns.map((c) => (
-                <th scope="col" key={c.name}>
+                <th scope="col" key={c.name} data-col={c.name}>
                   {c.label || c.name}
+                  <ColumnResizer sizing={sizing} name={c.name} label={c.label || c.name} />
                 </th>
               ))}
             </tr>
