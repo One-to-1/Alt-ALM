@@ -438,8 +438,19 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   🛠️ **Deploy gotcha**: a shell opened from VS Code carries the C# Dev Kit's MSBuild hooks
   (`CustomAfterMicrosoftCommonTargets`...), which break `dotnet build ota-sidecar` (MSB4062) - `redeploy.sh` now unsets
   them for that command and reports a failed build instead of exiting 1 silently.
-  🧭 **Left (2026-12-08)**: P7c key rotation (needs the user's guard decision), P7d Libraries, the polish pass, and the
-  gap list (move to folder - parent-id write UNVERIFIED; multiple new cycles; runner shortcuts; Unattached folder).
+  📚 **P7d step 1 done - probe 71 (2026-12-08, #87)**: the sandbox now HAS libraries (OTA-created, kept): library 1002
+  (part `ALL_LISTS`/test folder 1045, baseline 1003 COMPLETE) and library 1001 (broken `TestFolder` part; baselines
+  1001 empty-complete, 1002 failed). ⚠️ A part's `EntityType` must be the TABLE name (`REQ`/`ALL_LISTS`/
+  `COMPONENT_FOLDER`/`RESOURCE_FOLDERS`); OTA's own example `TestFolder` posts but can never be baselined. Probe 68's
+  "0 libraries everywhere" is UNVERIFIED (bad counting); its re-run hit "Failed to Connect Project" on other projects
+  (open - re-run later). **P7d step 2 = the read-only Libraries panel**: sidecar `GET /libraries?domain&project` ->
+  libraries (id, name, type, created) with their parts (`LIBPRT_ROOT_ENTITY`/`ROOT_KEY` - filter parts by
+  `LIBPRT_LIB_ID`, since an unfiltered list showed another library's part) and baselines (name, `CaptureState`
+  0-3, created; roots via `BaselineRootFactory`, filter UNVERIFIED); BFF proxy like `/api/business-models/tree`;
+  SPA panel; rail Libraries NEEDS_SIDECAR -> panel. Count OTA lists with the list's `Count` property or `foreach`.
+  🧭 **Left (2026-12-08)**: P7d step 2 (above), P7c key rotation (needs the user's guard decision), the polish pass,
+  and the gap list (move to folder - parent-id write UNVERIFIED; multiple new cycles; runner shortcuts; Unattached
+  folder).
   1561 BFF + 417 SPA tests.
   🧭 **NEXT = P7** (implementation-plan.md, user 2026-12-03): P7a warm frosted-glass design system; P7b My Homepage with
   all six integration/migration panels (changes-since-T is a LIVE query - deletions need an ids-only marker, since
