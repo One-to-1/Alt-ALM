@@ -3409,6 +3409,40 @@ READ-ONLY (`scripts/probe/probe-ota-libraries.ps1`), every enrolled project by a
   no countable list - UNVERIFIED why.)
 - Consequence: a Libraries view would be built and verified against nothing. It stays NEEDS_SIDECAR on the rail until
   someone creates a library (a sandbox OTA write - not done; it needs the user's go-ahead) or a project gains one.
+- ⚠️ **SUPERSEDED in part by probe 71 (2026-12-08): the "0 everywhere" counts are UNVERIFIED.** The script took
+  PowerShell's `.Count` of `NewList('')`'s result; probe 71 found that read 0 for a factory that held a library, and
+  on PROJECT-5 the list is actually **null**. The sandbox did hold 0 (re-checked before probe 71 wrote anything).
+
+## Probe 71 - creating a library and a baseline over OTA in the sandbox (P7d, 2026-12-08)
+
+SANDBOX WRITES (approved 2026-12-03), records KEPT, `ALTALM-PROBE-*` names: `scripts/probe/probe-ota-library-create.ps1`
+(write), `probe-ota-library-inspect.ps1` and `probe-ota-library-tlb.ps1` (read), `probe-ota-baseline-capture.ps1`.
+
+- **Recipe that works**: `LibraryFolderFactory.Root` (id 1, "Libraries") -> its `LibraryFactory.AddItem(DBNull)`, `Name`,
+  `Post` -> a library (`LibType` 2). Content is a **library part**: `library.LibraryPartFactory.AddItem(DBNull)` with
+  **`Name` (required)**, `EntityType` and `EntityKey` (the root's id), `Post`. Then `library.BaselineFactory.AddItem`,
+  `Name`, `Description`, `Post`, `Capture` -> `CaptureState` 3.
+- ⚠️ **`EntityType` must be the TABLE name** that `LibraryFactory.LibraryPartsEntitiesTables` lists - here `REQ`,
+  `ALL_LISTS` (test folders), `COMPONENT_FOLDER`, `RESOURCE_FOLDERS`. OTA's own help text says "for example,
+  TestFolder", and `TestFolder` **is accepted on Post** - but the library can then never be baselined: ALM's
+  pre-capture check (`library.CreateBaselineVerification()`) answers "Failed to create closure for Library ID #1001"
+  and `Capture` fails with "Failed to Capture Baseline" (state 2). With `ALL_LISTS` the check passes ("Baseline
+  expected content: Tests: 1") and the capture completes. A wrong value that posts fine is the probe-15 trap again.
+- `CanModifyParts` is False: a part cannot be edited after Post, so a wrong part means a new library.
+- Capture states (`TDAPI_BASELINE_CAPTURING_STATE`): 0 none, 1 in progress, 2 fail, 3 complete. A baseline of a
+  library with no parts captures fine (empty). `CaptureAsync` on a failed baseline returned a task id and stayed 2.
+- Kept in the sandbox: test folder 1045 (+ manual test 66); library 1001 (part `TestFolder`/1045 - the broken shape;
+  baselines 1001 complete-but-empty, 1002 failed); library 1002 (part `ALL_LISTS`/1045; baseline 1003 complete).
+- Counting: `NewList('')` must be counted with the list's own `Count` property, or enumerated with `foreach`;
+  `Item(i)` by index is DISP_E_UNKNOWNNAME. UNVERIFIED: library 1002's `LibraryPartFactory.NewList('')` listed part
+  **1001** (library 1001's), so per-library part listing may need a `LIBPRT_LIB_ID` filter; `BaselineRootFactory`
+  listed no roots for baseline 1003 (filter likewise UNVERIFIED).
+- UNVERIFIED: a re-run of probe 68's census with the corrected count found `LibraryFactory.NewList` **null** on
+  PROJECT-5 and **"Failed to Connect Project"** for every later project, though the sandbox and the office server's
+  add-on still connected. Two probe processes had crashed without logging out minutes earlier; whether leaked OTA
+  sessions or something else caused it is open - re-run the census later before trusting either answer.
+- The 32-bit host exited with code 35 straight after a part `Post` twice, when the part loop used `break` inside
+  `try`; with a flag instead it ran to the end.
 
 ## Probe 69 - counting records and "changed since T" for the homepage (P7b, 2026-12-04)
 

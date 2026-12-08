@@ -1,4 +1,4 @@
-# probe-ota-libraries.ps1 - probe 68: Libraries and baselines over OTA (rail "Libraries"). READ-ONLY.
+﻿# probe-ota-libraries.ps1 - probe 68: Libraries and baselines over OTA (rail "Libraries"). READ-ONLY.
 #
 # Counts only, by ALIAS for enrolled projects (never names): libraries, baselines, and each factory's field names.
 #
@@ -71,16 +71,19 @@ foreach ($p in $list.projects) {
         foreach ($f in 'LibraryFactory', 'BaselineFactory', 'LibraryFolderFactory') {
             try {
                 $factory = Get-Prop $td $f
-                $counts += "$f=" + (Call $factory 'NewList' @('')).Count
+                # Probe 71: PowerShell's .Count on the returned COM list read 0 for a factory that held a record; the
+                # list's own Count property is the number. Probe 68's "0 everywhere" used .Count and is superseded.
+                $list = Call $factory 'NewList' @('')
+                $counts += "$f=" + [string](Get-Prop $list 'Count')
                 if ($first) {
                     $names = @(); foreach ($fl in (Get-Prop $factory 'Fields')) { $names += [string](Get-Prop $fl 'Name') }
                     Say ("  fields $f : " + ($names -join ','))
                 }
-            } catch { $counts += "$f=ERR(" + $_.Exception.InnerException.Message + ")" }
+            } catch { $x = $_.Exception; while ($x.InnerException) { $x = $x.InnerException }; $counts += "$f=ERR(" + $x.Message + ")" }
         }
         $first = $false
         Say ("  " + $p.alias + ": " + ($counts -join ' '))
-    } catch { Say ("  " + $p.alias + " FAILED: " + $_.Exception.InnerException.Message) }
+    } catch { $x = $_.Exception; while ($x.InnerException) { $x = $x.InnerException }; Say ("  " + $p.alias + " FAILED: " + $x.Message) }
     finally {
         try { $null = $td.Disconnect() } catch {}
         try { $null = $td.Logout() } catch {}
