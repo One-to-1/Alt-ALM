@@ -53,10 +53,9 @@ export function readUrlState(): UrlState {
 /**
  * Writes the address without adding a history entry.
  *
- * `replaceState`, not `pushState`, and that is a decision: the app has its own Back button over its
- * own stack (a module switch keeps history, a project switch clears it, because those nodes do not
- * exist in the new project). Pushing here would give the browser a second, differently-shaped
- * history for the same actions, and the two would disagree on what Back means.
+ * `replaceState`, not `pushState`: entries are added only by the app's Back stack (shell/browserHistory.ts), one per
+ * step, so the browser's Back and the app's agree. This rewrites the entry the app is on, and keeps its state - the
+ * depth stamp the popstate handler reads.
  */
 export function writeUrlState(state: UrlState): void {
   try {
@@ -70,7 +69,7 @@ export function writeUrlState(state: UrlState): void {
     const query = params.toString()
     const next = query ? `${window.location.pathname}?${query}` : window.location.pathname
     if (next !== window.location.pathname + window.location.search) {
-      window.history.replaceState(null, '', next)
+      window.history.replaceState(window.history.state, '', next)
     }
   } catch {
     // A locked-down browser just will not get shareable URLs.

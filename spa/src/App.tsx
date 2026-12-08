@@ -60,6 +60,8 @@ import {
   writeStringList,
 } from './shell/prefs.ts'
 import { readUrlState, writeUrlState } from './shell/urlState.ts'
+import type { UrlState } from './shell/urlState.ts'
+import { entryDepth, isPanelEntry, planPop, pushEntry, unmarkPanel } from './shell/browserHistory.ts'
 import './App.css'
 
 /**
@@ -329,20 +331,45 @@ function App() {
    */
   const [treeRowId, setTreeRowId] = useState<string | null>(null)
   const [canGoBack, setCanGoBack] = useState(false)
-
-  const pushHistory = useCallback(() => {
-    historyRef.current.push({
-      view, collection, folder, rowId: selectedRowId, treeRowId, search, groupFields, groupValues, scope,
-    })
-    // 50 steps is far more than anyone walks back through, and bounds the memory.
-    if (historyRef.current.length > 50) historyRef.current.shift()
-    setCanGoBack(true)
+  /**
+   * The browser entry the app's stack starts from (shell/browserHistory.ts): each step on the stack is one browser
+   * entry above it. Re-read after a reload or a project switch, when the stack starts again.
+   */
+  const historyBase = useRef(entryDepth(window.history.state))
+  /** Where the app is now, as a Back point - read by the popstate handler, which outlives any one render. */
+  const here = useRef<NavPoint | null>(null)
+  const collectionNow = useRef(collection)
+  useEffect(() => {
+    here.current = { view, collection, folder, rowId: selectedRowId, treeRowId, search, groupFields, groupValues, scope }
+    collectionNow.current = collection
   }, [view, collection, folder, selectedRowId, treeRowId, search, groupFields, groupValues, scope])
 
-  const goBack = useCallback(() => {
-    const previous = historyRef.current.pop()
-    if (!previous) return
+  /** Puts a point on the app's stack without a browser entry (Forward pads with these). */
+  const stackPoint = useCallback((point: NavPoint) => {
+    historyRef.current.push(point)
+    // 50 steps is far more than anyone walks back through, and bounds the memory. The browser entry under the
+    // dropped point now predates the stack, so the base moves up with it.
+    if (historyRef.current.length > 50) {
+      historyRef.current.shift()
+      historyBase.current += 1
+    }
+    setCanGoBack(true)
+  }, [])
+
+  const pushHistory = useCallback(() => {
+    if (here.current) stackPoint(here.current)
+    pushEntry(historyBase.current + historyRef.current.length)
+  }, [stackPoint])
+
+  /** Puts the app back at a point taken off its stack. */
+  const restore = useCallback((previous: NavPoint) => {
+    setPanel(null)
     setView(previous.view)
+    // A module switch clears the selection in its effect, so the row is parked for that effect to re-apply - set
+    // directly, Back into another module landed on its list with nothing selected.
+    if (previous.collection !== collectionNow.current && previous.rowId) {
+      pendingReveal.current = { collection: previous.collection, id: previous.rowId }
+    }
     setCollection(previous.collection)
     setFolder(previous.folder)
     setSelectedRowId(previous.rowId)
@@ -356,6 +383,17 @@ function App() {
     pendingScope.current = previous.scope
     setScope(previous.scope)
     setCanGoBack(historyRef.current.length > 0)
+  }, [])
+
+  /** Closes a panel: by popping its browser entry when it has one, so Forward can reopen it. */
+  const closePanel = useCallback(() => {
+    if (isPanelEntry(window.history.state)) window.history.back()
+    else setPanel(null)
+  }, [])
+
+  /** The in-app Back: the browser's, so the two never disagree; the popstate handler below does the work. */
+  const goBack = useCallback(() => {
+    if (historyRef.current.length > 0) window.history.back()
   }, [])
 
   useEffect(() => {
@@ -522,8 +560,72 @@ function App() {
     setGroupFields([])
     setGroupValues([])
     historyRef.current = []
+    historyBase.current = entryDepth(window.history.state)
     setCanGoBack(false)
   }, [selectedProjectKey])
+
+  /**
+   * Applies an address the browser moved to - a step the app's stack cannot restore (shell/browserHistory.ts). The
+   * address holds the project, module, view, record and search only, so a folder scope or group drill-in is dropped
+   * when the address differs; when it matches where the app is (Back out of a panel), nothing else is touched.
+   */
+  const applyAddress = useRef<(url: UrlState) => void>(() => {})
+  useEffect(() => {
+    applyAddress.current = (url) => {
+      if (url.project && url.project !== selectedProjectKey && projects.some((p) => projectKey(p) === url.project)) {
+        setSelectedProjectKey(url.project)
+      }
+      if (isPanel(url.collection)) {
+        setPanel(url.collection)
+        return
+      }
+      setPanel(null)
+      const target = isCollection(url.collection) ? url.collection : collection
+      const same =
+        url.project === selectedProjectKey &&
+        target === collection &&
+        (url.view ?? view) === view &&
+        url.id === selectedRowId &&
+        (url.search ?? '') === search
+      if (same) return
+      setFolder(null)
+      setGroupFields([])
+      setGroupValues([])
+      setScope(null)
+      if (url.view) setView(url.view)
+      setSearch(url.search ?? '')
+      setSearchDraft(url.search ?? '')
+      setTreeRowId(null)
+      if (target !== collection) {
+        pendingReveal.current = url.id ? { collection: target, id: url.id } : null
+        setCollection(target)
+      } else {
+        setSelectedRowId(url.id)
+      }
+    }
+  })
+
+  // The browser's Back and Forward (shell/browserHistory.ts has the rules).
+  useEffect(() => {
+    const onPop = (event: PopStateEvent) => {
+      const plan = planPop(entryDepth(event.state), historyBase.current, historyRef.current.length)
+      if (plan.kind === 'pop') {
+        let point: NavPoint | undefined
+        for (let i = 0; i < plan.steps; i++) point = historyRef.current.pop() ?? point
+        if (point) restore(point)
+        return
+      }
+      if (plan.reset) {
+        historyRef.current = []
+        historyBase.current = entryDepth(event.state)
+        setCanGoBack(false)
+      }
+      for (let i = 0; i < plan.pad; i++) if (here.current) stackPoint(here.current)
+      applyAddress.current(readUrlState())
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [restore, stackPoint])
 
   // A cross-module link's selection is applied by the module-switch effect below, AFTER it clears - see there.
 
@@ -993,7 +1095,7 @@ function App() {
         <button
           type="button"
           className="btn btn-quiet"
-          onClick={panel !== null ? () => setPanel(null) : goBack}
+          onClick={panel !== null ? closePanel : goBack}
           disabled={panel === null && !canGoBack}
           title={
             panel !== null
@@ -1148,11 +1250,20 @@ function App() {
             // A panel first, before any collection handling: 'generator' must never reach
             // setCollection, and from there /api/grid.
             if (isPanel(c)) {
+              // Opening a panel is one browser entry, so the browser's Back closes it rather than leaving the app.
+              if (panel === null) pushEntry(historyBase.current + historyRef.current.length, true)
               setPanel(c)
               setCreating(false)
               return
             }
             const wasPanel = panel !== null
+            if (wasPanel && c === collection && isPanelEntry(window.history.state)) {
+              // Back to the module under the panel: that is the panel's own entry popping.
+              window.history.back()
+              return
+            }
+            // Left for another module: the entry now holds that module, not a panel.
+            if (wasPanel) unmarkPanel()
             setPanel(null)
             if (!isCollection(c) || c === collection) return
             // Leaving a panel is not a step worth Back: the history holds grid states only.
