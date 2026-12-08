@@ -241,3 +241,53 @@
 .home-table.home-quality td {
   vertical-align: top;
 }
+
+/* Connection health (HealthCard): a label column and one line per check, the badge leading. */
+.home-health {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+}
+
+.home-health dt {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  padding-top: 2px;
+}
+
+.home-health dd {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px var(--space-2);
+  min-width: 0;
+}
+
+.home-health dd .badge {
+  flex: 0 0 auto;
+}
+
+.home-runs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 2px;
+}
+
+.home-runs code {
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 560px) {
+  .home-health {
+    grid-template-columns: 1fr;
+  }
+
+  .home-health dt {
+    padding-top: var(--space-2);
+  }
+}

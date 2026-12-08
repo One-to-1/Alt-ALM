@@ -2248,6 +2248,39 @@ export interface QualityReport {
   errors: Record<string, string>
 }
 
+/** My Homepage's connection-health card (P7b #6): `GET /api/home/health`. */
+export interface Health {
+  checkedAt: string
+  alm: { ok: boolean; millis: number; problem: string | null }
+  pool: { live: number; idle: number; max: number }
+  upstream: {
+    windowMinutes: number
+    read5xx: number
+    readFailed: number
+    sessionsDropped: number
+    writeUnknown: number
+    last: string | null
+    lastKind: 'READ_5XX' | 'READ_FAILED' | 'SESSION_DROPPED' | 'WRITE_UNKNOWN' | null
+    lastStatus: number
+  }
+  /** `reachable` is null when this server has no add-on configured. */
+  sidecar: { configured: boolean; reachable: boolean | null; otaRegistered: boolean | null; bits: number | null }
+  runs: {
+    runId: string
+    thisProject: boolean
+    project: string
+    startedAt: string | null
+    total: number
+    state: 'RUNNING' | 'HALTED' | 'FINISHED' | 'INTERRUPTED' | null
+    done: number
+  }[]
+  runsProblem: string | null
+}
+
+export function fetchHealth(project: string): Promise<Health> {
+  return apiGet<Health>(`/api/home/health${projectQuery(project)}`)
+}
+
 export function fetchQuality(project: string): Promise<QualityReport> {
   return apiGet<QualityReport>(`/api/home/quality${projectQuery(project)}`)
 }

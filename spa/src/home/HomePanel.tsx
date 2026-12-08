@@ -3,6 +3,7 @@ import type { Census, Project } from '../api/client.ts'
 import { ApiError, fetchCensus } from '../api/client.ts'
 import { InfoTip } from '../shell/InfoTip.tsx'
 import { ChangesCard, RecentCard } from './ChangeCards.tsx'
+import { HealthCard } from './HealthCard.tsx'
 import { QualityCard } from './QualityCard.tsx'
 import { SchemaCard } from './SchemaCard.tsx'
 import { CENSUS_LABELS, censusColumns, delta, parseFile, toFile, type CensusFile } from './census.ts'
@@ -49,6 +50,7 @@ export function HomePanel({ projects, current }: Props) {
       )}
       {current && <QualityCard key={`q:${current}`} project={current} />}
       {projects.length > 0 && <SchemaCard key={`s:${current ?? ''}`} projects={projects} current={current} />}
+      {current && <HealthCard key={`h:${current}`} project={current} />}
     </div>
   )
 }

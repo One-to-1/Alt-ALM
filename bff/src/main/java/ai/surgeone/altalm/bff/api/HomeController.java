@@ -20,13 +20,21 @@ public class HomeController {
     private final SchemaService schemas;
     private final QualityService quality;
     private final AlmCredentials credentials;
+    private final HealthService health;
 
     public HomeController(HomeService home, SchemaService schemas, QualityService quality,
-            AlmCredentials credentials) {
+            AlmCredentials credentials, HealthService health) {
+        this.health = health;
         this.home = home;
         this.schemas = schemas;
         this.quality = quality;
         this.credentials = credentials;
+    }
+
+    /** Connection health: ALM for this project, the session pool, recent ALM errors, the add-on, generator runs. */
+    @GetMapping("/health")
+    public HealthService.Health health(@RequestParam(required = false) String project) {
+        return health.check(resolve(project));
     }
 
     /** Data-quality checks: orphans, duplicate names, empty required fields. Reads every checked collection once. */

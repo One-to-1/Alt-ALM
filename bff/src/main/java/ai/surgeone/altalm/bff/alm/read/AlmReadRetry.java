@@ -73,6 +73,7 @@ public final class AlmReadRetry {
     private final int maxAttempts;
     private final Duration backoff;
     private final Sleeper sleeper;
+    private final AlmUpstreamErrors errors;
 
     /** Indirection so tests do not actually sleep. */
     @FunctionalInterface
@@ -81,16 +82,26 @@ public final class AlmReadRetry {
     }
 
     public AlmReadRetry(int maxAttempts, Duration backoff) {
-        this(maxAttempts, backoff, d -> Thread.sleep(d.toMillis()));
+        this(maxAttempts, backoff, new AlmUpstreamErrors());
+    }
+
+    /** As above, telling {@code errors} about every 5xx, dead session and exhausted read (the health card). */
+    public AlmReadRetry(int maxAttempts, Duration backoff, AlmUpstreamErrors errors) {
+        this(maxAttempts, backoff, d -> Thread.sleep(d.toMillis()), errors);
     }
 
     AlmReadRetry(int maxAttempts, Duration backoff, Sleeper sleeper) {
+        this(maxAttempts, backoff, sleeper, new AlmUpstreamErrors());
+    }
+
+    AlmReadRetry(int maxAttempts, Duration backoff, Sleeper sleeper, AlmUpstreamErrors errors) {
         if (maxAttempts < 1) {
             throw new IllegalArgumentException("maxAttempts must be at least 1");
         }
         this.maxAttempts = maxAttempts;
         this.backoff = backoff == null ? Duration.ZERO : backoff;
         this.sleeper = sleeper;
+        this.errors = errors;
     }
 
     /**
@@ -106,6 +117,8 @@ public final class AlmReadRetry {
                 return attempt.run();
             } catch (Transient5xx e) {
                 last = e;
+                errors.record(e instanceof StaleSession ? AlmUpstreamErrors.Kind.SESSION_DROPPED
+                        : AlmUpstreamErrors.Kind.READ_5XX, e.status());
                 if (i == maxAttempts) {
                     break;
                 }
@@ -119,6 +132,7 @@ public final class AlmReadRetry {
                 }
             }
         }
+        errors.record(AlmUpstreamErrors.Kind.READ_FAILED, last == null ? 0 : last.status());
         throw new ReadFailedException(
                 "read failed after " + maxAttempts + " attempts, last status "
                         + (last == null ? "unknown" : last.status()),

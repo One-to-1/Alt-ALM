@@ -2,6 +2,7 @@ package ai.surgeone.altalm.bff.alm.write;
 
 import ai.surgeone.altalm.bff.alm.read.AlmAccessPolicy;
 import ai.surgeone.altalm.bff.alm.read.AlmProjectRef;
+import ai.surgeone.altalm.bff.alm.read.AlmUpstreamErrors;
 import ai.surgeone.altalm.bff.alm.session.AlmCredentials;
 import ai.surgeone.altalm.bff.alm.session.AlmDeadSession;
 import ai.surgeone.altalm.bff.alm.session.AlmSession;
@@ -71,10 +72,19 @@ public final class AlmWriteClient {
     private final AlmAccessPolicy policy;
     private final AlmFieldResolver fieldResolver;
     private final Duration borrowTimeout;
+    private final AlmUpstreamErrors errors;
 
     public AlmWriteClient(RestClient http, AlmCredentials credentials, AlmSessionPool pool,
                           AlmAccessPolicy policy, AlmFieldResolver fieldResolver,
                           Duration borrowTimeout) {
+        this(http, credentials, pool, policy, fieldResolver, borrowTimeout, new AlmUpstreamErrors());
+    }
+
+    /** As above, telling {@code errors} about every write whose outcome is unknown (the health card). */
+    public AlmWriteClient(RestClient http, AlmCredentials credentials, AlmSessionPool pool,
+                          AlmAccessPolicy policy, AlmFieldResolver fieldResolver,
+                          Duration borrowTimeout, AlmUpstreamErrors errors) {
+        this.errors = errors;
         this.http = http;
         this.credentials = credentials;
         this.pool = pool;
@@ -362,6 +372,7 @@ public final class AlmWriteClient {
                         e.getClass().getSimpleName());
                 dropSession(session);
                 session = null;
+                errors.record(AlmUpstreamErrors.Kind.WRITE_UNKNOWN, 0);
                 return Attempt.transport(e.getClass().getSimpleName());
             }
 
@@ -373,6 +384,9 @@ public final class AlmWriteClient {
                 // 13). Nothing is retried; the refusal is REJECTED and the caller decides.
                 dropSession(session);
                 session = null;
+            }
+            if (status >= 500) {
+                errors.record(AlmUpstreamErrors.Kind.WRITE_UNKNOWN, status);
             }
             return new Attempt(status, response.getBody(), null);
         } finally {

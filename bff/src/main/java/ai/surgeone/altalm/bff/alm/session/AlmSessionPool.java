@@ -155,6 +155,11 @@ public final class AlmSessionPool implements AutoCloseable {
     }
 
     /** Sessions currently open (idle plus borrowed). */
+    /** The bound: the most sessions this pool will hold open at once. */
+    public int maxSize() {
+        return maxSize;
+    }
+
     public int liveCount() {
         return live.get();
     }

@@ -13,6 +13,7 @@ import ai.surgeone.altalm.bff.alm.write.AlmWriteClient;
 import ai.surgeone.altalm.bff.alm.write.AlmWriteValidator;
 import ai.surgeone.altalm.bff.alm.read.AlmProjectRef;
 import ai.surgeone.altalm.bff.alm.read.AlmReadRetry;
+import ai.surgeone.altalm.bff.alm.read.AlmUpstreamErrors;
 import ai.surgeone.altalm.bff.alm.session.AlmAuthClient;
 import ai.surgeone.altalm.bff.alm.session.AlmCredentials;
 import ai.surgeone.altalm.bff.alm.session.AlmKeepalive;
@@ -181,8 +182,14 @@ public class AlmConfiguration {
      * rather than an outage.
      */
     @Bean
-    public AlmReadRetry almReadRetry() {
-        return new AlmReadRetry(3, Duration.ofMillis(250));
+    public AlmReadRetry almReadRetry(AlmUpstreamErrors errors) {
+        return new AlmReadRetry(3, Duration.ofMillis(250), errors);
+    }
+
+    /** Recent bad answers from ALM, for the homepage's health card. Counts and times only. */
+    @Bean
+    public AlmUpstreamErrors almUpstreamErrors() {
+        return new AlmUpstreamErrors();
     }
 
     @Bean
@@ -223,9 +230,10 @@ public class AlmConfiguration {
     @Bean
     public AlmWriteClient almWriteClient(RestClient almRestClient, AlmCredentials creds,
                                          AlmSessionPool pool, AlmAccessPolicy policy,
-                                         AlmFieldResolver resolver, AlmProperties props) {
+                                         AlmFieldResolver resolver, AlmProperties props,
+                                         AlmUpstreamErrors errors) {
         return new AlmWriteClient(almRestClient, creds, pool, policy, resolver,
-                props.getPool().getBorrowTimeout());
+                props.getPool().getBorrowTimeout(), errors);
     }
 
     /**
