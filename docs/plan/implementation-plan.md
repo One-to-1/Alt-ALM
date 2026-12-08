@@ -34,13 +34,16 @@ sections below keep their scope detail, corrected in place where it was wrong.
 |---|---|---|
 | P0 Foundations | ✅ Complete (2026-08-13) | — |
 | P1 Read-only Alt-ALM | ✅ Feature-complete (2026-08-18) | — (it also absorbed rich-text *display* from P5) |
-| P2 Write core | 🟡 Mostly done | `rbt-*` risk writes + Analyze (#17–19); ✅ Multi-level group #157 (2026-12-01, probe 47). ✅ Cross filter #155, BFF + SPA "Related" picker (2026-12-01, probes 45/46). ✅ Editing a test parameter in place (2026-12-01). ✅ Field filters + saved view + copy/paste settings #154/#156/#158 (2026-12-01). ✅ Bulk update #106 as a per-row loop (2026-12-01). Already absorbed from P5: attachment upload, memo images |
+| P2 Write core | ✅ Complete (2026-12-01) | — (risk writes + Analyze, multi-level group, cross filter, field filters, saved views, bulk update, parameter editing all built) |
 | **D Deployment track** | ✅ Complete (2026-12-03) | D1 2026-11-26; D2/D3 the office server (2026-12-02, `docs/deploy.md`: one origin, boot-time tasks as SYSTEM, Secrets ACL'd); D4 runbook in `docs/deploy.md` (2026-12-03) |
-| **P4a Generator over the existing write path** | 🆕 Next | See P4 below — split off from P3 |
-| P3 Test Lab + planning | Not started | Unchanged scope |
-| P4b Generator: Test Lab branch | After P3 | Test sets, instances, Fast_Run runs |
-| P5 Rich content | Shrunk | The memo **editor**, `<<<param>>>` tokens in step text, the generator's rich-text strategy, `IMAGE_COMPRESSION_LEVEL` |
-| P6 Optional + hardening | Not started | Unchanged; OTA sidecar still optional |
+| P4a Generator over the existing write path | ✅ Complete (2026-11-30) | — |
+| P3 Test Lab + planning | ✅ Complete (2026-12-02) | — |
+| P4b Generator: Test Lab branch | ✅ Complete | — |
+| P5 Rich content | ✅ Complete | — (memo editor, images, generator rich text) |
+| P6 Optional + hardening | 🟡 Mostly done | Built: OTA sidecar (on the office server), VC check-in/out, favorites, Similar Defects, Analysis View + graphs, Dashboard View, Business Models, Test Resources. **Not built**: alerts/follow-up flags, scorecard/KPI, report templates, data-hiding, timeslots, pinned test sets, mail (several are OTA read-verified only - Q39) |
+| P7 Landing page, design, key rotation, Libraries | 🟡 In progress | ✅ P7a glass (slate + indigo); ✅ P7b all six homepage cards (slice 5 = connection health, #85, 2026-12-08); UI critique fixes #74–#84 incl. browser Back and resizable columns. **Left**: P7c (needs the guard decision), P7d Libraries |
+
+_Table refreshed 2026-12-08; the row text below this table is the 2026-11-26 replan, kept for its reasoning._
 
 **Order:** D1 ✅ → P4a → P2 remainder → P3 → P4b → P5 → P6. D2–D4 land whenever the office server is
 set up; none of them blocks P4a.
@@ -785,6 +788,10 @@ returns: **orphans** (driven by metadata - every Reference field naming a checke
 probe-verified id fields; `0`/negative ids are sentinels unless such a row exists), **duplicate names** (same parent,
 case/space-insensitive; runs and test-instances skipped), **empty required** (required, non-system, non-virtual). The
 SPA card runs on demand only (it reads every record) and shows counts with up to 20 examples each.
+🟢 **Slice 5 BUILT 2026-12-08 (#85): (6) Connection health.** `GET /api/home/health?project`: ALM answering for the
+project (one `releases` read, status + time only), the session pool, ALM's bad answers in the last hour
+(`AlmUpstreamErrors`, counts and times only), the Windows add-on's `/health`, and the five newest generator runs.
+**All six homepage panels are now built**; the "one-click scenario" from item 6 is the generator panel itself.
 1. **Project census** - per enrolled project: counts by entity (requirements, tests, test sets, instances, runs,
    defects), links, attachments, folders; export JSON. The before/after fingerprint of a migration.
 2. **Changes since T** - **live query, no local copy of ALM data** (user's call, 2026-12-03): `last-modified[>=T]` per
