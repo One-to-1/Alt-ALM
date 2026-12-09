@@ -17,16 +17,15 @@ Tests: 1565 BFF + 422 SPA green.
 
 | # | Item | Notes |
 |---|---|---|
-| 2 | **Polish pass** | A Firefox walk through every module after P7d, fixing what it finds in one batch. |
-| 3 | **Re-run the probe-68 library census** | The last run got "Failed to Connect Project" on the other projects (possibly OTA sessions leaked by crashed runs). Read-only. Until it runs, "no project has libraries" stays UNVERIFIED. |
-| 4 | **Gap list** | Move a record to another folder (the `parent-id` write is UNVERIFIED and needs a sandbox probe first); create several new cycles at once; runner keyboard shortcuts; the "Unattached" test-set folder. |
+| 1 | **Polish pass** | A Firefox walk through every module, fixing what it finds in one batch. Includes a visual check of the new Libraries panel (its API and bundle are verified on the office server). |
+| 2 | **Gap list** | Move a record to another folder (the `parent-id` write is UNVERIFIED and needs a sandbox probe first); create several new cycles at once; runner keyboard shortcuts; the "Unattached" test-set folder. |
 
 ## 2. Waiting on a decision from the user
 
 | # | Item | The question |
 |---|---|---|
-| 5 | **P7c: rotate the ALM API key from the portal** | There is no Alt-ALM login, so anyone on the LAN could call this route. How should it be guarded? Options: an admin passphrase whose hash is set at deploy time, localhost only, or the caller must also present the current secret. |
-| 6 | **`.impeccable/`** (untracked) | Commit it as the design context, or add it to `.gitignore`? |
+| 3 | **P7c: rotate the ALM API key from the portal** | There is no Alt-ALM login, so anyone on the LAN could call this route. How should it be guarded? Options: an admin passphrase whose hash is set at deploy time, localhost only, or the caller must also present the current secret. |
+| 4 | **`.impeccable/`** (untracked) | Commit it as the design context, or add it to `.gitignore`? |
 
 ## 3. P6 features not built
 
@@ -45,4 +44,6 @@ Build them only if they are wanted:
 
 - `-Pcontract` (the live contract suite) has not been re-run since 2026-08-21. Run it with the local BFF stopped.
 - Whether `BaselineRootFactory` lists anything is UNVERIFIED (it listed no roots); the Libraries panel does not use it.
+- The Libraries panel is slow on the office server (17-92 s per project, mostly OTA's connect); a per-project
+  connection cache in the sidecar would fix it if it matters.
 - Libraries v2 (if wanted): compare two baselines, and links from a part to its folder in Test Plan / Requirements.

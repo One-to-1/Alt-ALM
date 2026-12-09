@@ -109,8 +109,9 @@ public class OtaSidecarClient {
      */
     public Outcome libraries(AlmProjectRef project) {
         String query = "domain=" + enc(project.domain()) + "&project=" + enc(project.project());
+        // 3 minutes: on the office server one call took 17-92 s per project (2026-12-09), most of it OTA's connect.
         return send(HttpRequest.newBuilder(URI.create(base + "/libraries?" + query))
-                .timeout(Duration.ofMinutes(2)).GET().build());
+                .timeout(Duration.ofMinutes(3)).GET().build());
     }
 
     /** The sidecar's own {@code GET /health}: process bitness and whether the OTA client is registered. */

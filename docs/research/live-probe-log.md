@@ -3463,6 +3463,12 @@ READ-ONLY, sandbox: `probe-ota-library-inspect.ps1 -FieldNames` and the sidecar'
   sandbox); libraries carry their folder in `LIB_PARENT_ID`. Dates come back as COM dates.
 - Still UNVERIFIED: whether `BaselineRootFactory` lists anything for a captured baseline (it listed none unfiltered);
   the panel does not use it.
+- ✅ **Probe 68's census, re-run and settled (2026-12-09)** - through the office server's `GET /api/libraries` (its own
+  sidecar), READ-ONLY, counts only: all 8 other enrolled projects have the root library folder and **0 libraries**;
+  the sandbox has 2 libraries / 2 parts / 3 baselines. Every project connected - the "Failed to Connect Project" of
+  2026-12-08 did not recur, consistent with it having been leaked sessions from the crashed probe runs (cause still
+  UNVERIFIED). ⚠️ Each call took **17-92 s** on the office server against 6.7 s from the dev box for the same sandbox
+  read, mostly OTA's connect; the BFF waits up to 3 minutes for this route.
 
 ## Probe 69 - counting records and "changed since T" for the homepage (P7b, 2026-12-04)
 
