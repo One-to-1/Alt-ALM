@@ -9,3 +9,14 @@
   color: var(--text-muted);
   font-size: var(--text-sm);
 }
+
+/* The shared chart table right-aligns every column after the first (it holds numbers); these hold text. */
+.library-table th,
+.library-table td {
+  text-align: left;
+}
+
+/* "2 baselines" stays on one line beside the library's name instead of breaking under it. */
+.library-count {
+  white-space: nowrap;
+}

@@ -20,7 +20,7 @@ Multiple New Cycles.
 
 | # | Item | Notes |
 |---|---|---|
-| 1 | **Polish pass** | A Firefox walk through every module, fixing what it finds in one batch. Includes a visual check of the new Libraries panel (its API and bundle are verified on the office server). |
+| 1 | **Polish pass** | A Firefox walk through every module, fixing what it finds in one batch. (Today's features were checked in Firefox on the office server on 2026-12-09 - Libraries, Unattached, Move to…, the key form, New cycles - and the Libraries tables fixed.) |
 
 ## 2. Waiting on a decision from the user
 

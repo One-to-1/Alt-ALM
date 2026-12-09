@@ -493,6 +493,12 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   file per request, no restart. SPA: Connection health card -> "Change the ALM API key…" (password field, forgets
   input on success, card re-checks). `ApiIsReadOnlyTest` exemption `AdminController.rotate`. `.impeccable/` committed
   (hook.cache.json ignored). P6 wanted LATER: report templates, scorecard/KPIs, alerts/follow-up flags.
+  👀 **Firefox check on the office server (2026-12-09)**: Libraries (sandbox: 2 libraries, part named "Test Plan folder
+  …(#1045)", baseline Captured), Test Lab's Unattached (last under Root; note shown; expands to set 701 + the default
+  set), Move to… on test 67 (current folder disabled, Unattached not offered; ALM's Recycle Bin IS offered - left),
+  the key form (password field), New cycles (preview from the day after the last cycle). Fixed: Libraries tables
+  right-aligned text headers; "2 baselines" wrapped. The project picker is switched by index computed locally, so no
+  project name enters the conversation.
   1561 BFF + 417 SPA tests.
   🧭 **NEXT = P7** (implementation-plan.md, user 2026-12-03): P7a warm frosted-glass design system; P7b My Homepage with
   all six integration/migration panels (changes-since-T is a LIVE query - deletions need an ids-only marker, since
