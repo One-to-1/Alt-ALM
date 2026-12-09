@@ -129,6 +129,9 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  /* The button's `/ 1` line-height is too tight for a box that clips: descenders were cut off
+     ("Coverage" read as "Coveraqe"). The 18px icon still sets the row height. */
+  line-height: 1.4;
   opacity: 0;
   transition: opacity 100ms ease;
 }

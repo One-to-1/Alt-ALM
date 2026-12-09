@@ -37,6 +37,7 @@ import { CommentBox } from './CommentBox.tsx'
 import { DeleteRecord } from './DeleteRecord.tsx'
 import { MoveRecord } from './MoveRecord.tsx'
 import { moveTree } from './move.ts'
+import { ParentName } from './ParentName.tsx'
 import { RecordTools } from './RecordTools.tsx'
 import { DetailRail, type RailTab } from './DetailRail.tsx'
 import {
@@ -239,6 +240,8 @@ export function DetailPane({
   const [editingMemo, setEditingMemo] = useState<string | null>(null)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [moving, setMoving] = useState(false)
+  const folderTree = moveTree(collection)
+  const parentTree = folderTree ? { project, tree: folderTree } : undefined
   /**
    * Which memo field is this entity's comment field, or null for "none, or not known yet".
    *
@@ -601,7 +604,9 @@ export function DetailPane({
     ...(collection === 'releases' ? [{ id: PLAN_TAB, label: 'Release Plan', icon: <Clock /> }] : []),
     ...(versioned ? [{ id: VERSIONS_TAB, label: 'Versions', icon: <Stack /> }] : []),
     ...(collection === 'defects' ? [{ id: SIMILAR_TAB, label: 'Similar Defects', icon: <Search /> }] : []),
-    ...related.map((rel) => ({
+    // A run's steps are already the Run Steps panel above, where they can be set; ALM's own run-steps relation
+    // listed the same rows a second time under the same name (polish pass, 2026-12-09).
+    ...related.filter((rel) => !(collection === 'runs' && rel.collection === 'run-steps')).map((rel) => ({
       id: tabKeyOf(rel),
       label: rel.label,
       icon: relatedIcon(rel),
@@ -755,7 +760,7 @@ export function DetailPane({
               onClose={() => setEditing(false)}
             />
           ) : (
-            <FieldTable columns={ordered} row={row} />
+            <FieldTable columns={ordered} row={row} parent={parentTree} />
           ))}
 
         {activeMemo && editingMemo === activeMemo.name && entityId && (
@@ -920,7 +925,7 @@ export function DetailPane({
 
         {tab === ALL && (
           <>
-            <FieldTable columns={data.columns.filter((c) => c.type !== 'MEMO')} row={row} showEmpty />
+            <FieldTable columns={data.columns.filter((c) => c.type !== 'MEMO')} row={row} showEmpty parent={parentTree} />
             <p className="detail-note">
               {populatedFields.length} of {data.columns.length} fields hold a value on this record.
               {' '}The Details tab shows the {ordered.length} ALM would probably render — an
@@ -1059,13 +1064,15 @@ interface FieldTableProps {
   columns: GridColumn[]
   row: GridResponse['rows'][number]
   showEmpty?: boolean
+  /** Shows a Number `parent-id` as its folder's name: the tree it lives in, from `moveTree`. */
+  parent?: { project: string; tree: string }
 }
 
 /**
  * ALM's own record layout: a two-column label/value list, label on the left against a tinted
  * column, value on the right. Dense enough that 20 fields fit without scrolling.
  */
-function FieldTable({ columns, row, showEmpty = false }: FieldTableProps) {
+function FieldTable({ columns, row, showEmpty = false, parent }: FieldTableProps) {
   const shown = showEmpty
     ? columns
     : columns.filter((c) => {
@@ -1082,7 +1089,13 @@ function FieldTable({ columns, row, showEmpty = false }: FieldTableProps) {
       {shown.map((col) => (
         <div className="detail-field" key={col.name}>
           <dt title={`${col.name} · ${col.type}`}>{col.label || col.name}</dt>
-          <dd>{renderCell(col, row.values[col.name] ?? [])}</dd>
+          <dd>
+            {parent && col.name === 'parent-id' && col.type === 'NUMBER' && row.values[col.name]?.[0] ? (
+              <ParentName project={parent.project} tree={parent.tree} id={row.values[col.name][0]} />
+            ) : (
+              renderCell(col, row.values[col.name] ?? [])
+            )}
+          </dd>
         </div>
       ))}
     </dl>

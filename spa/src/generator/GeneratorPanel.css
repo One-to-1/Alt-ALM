@@ -128,7 +128,9 @@
   justify-content: flex-start;
 }
 
-.gen-field.gen-check span {
+/* The direct text span only: a bare `span` also matched the InfoTip's span, which then took half the row and wrapped
+   the label to six lines (polish pass, 2026-12-09). */
+.gen-field.gen-check > span:not(.infotip) {
   flex: 1;
 }
 

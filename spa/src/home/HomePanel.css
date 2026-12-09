@@ -100,8 +100,10 @@
   text-align: end;
 }
 
+/* A background, not an inset box-shadow: in a border-collapsed table Firefox drew the shadow on the cell's RIGHT edge
+   too, a stray accent rule after the project name (polish pass, 2026-12-09). */
 .home-table tr.is-current th {
-  box-shadow: inset 3px 0 0 var(--accent);
+  background: linear-gradient(to right, var(--accent) 3px, transparent 3px);
 }
 
 /* A moved cell carries the change as text beside the number - the tint only says "look here". */

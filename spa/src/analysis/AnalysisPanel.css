@@ -17,7 +17,9 @@
 
 .analysis-body {
   display: grid;
-  grid-template-columns: minmax(240px, 2fr) 3fr;
+  /* A bounded tree, like the other side-tree panels: at 2fr it took 40% of a wide screen for short labels and
+     squeezed the graph (polish pass, 2026-12-09). Long graph names wrap. */
+  grid-template-columns: minmax(220px, 340px) minmax(0, 1fr);
   gap: var(--space-4);
   min-height: 0;
   flex: 1;

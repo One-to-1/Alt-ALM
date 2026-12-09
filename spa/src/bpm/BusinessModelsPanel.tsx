@@ -131,6 +131,11 @@ export function BusinessModelsPanel({ project }: Props) {
         <section className="analysis-detail" aria-label="Selected model">
           {selected ? (
             <ModelView key={selected} project={project} id={selected} />
+          ) : tree.models.length === 0 ? (
+            // Not "choose a model" when there is none to choose (polish pass, 2026-12-09).
+            <EmptyState title="No business models in this project">
+              <p>Models imported into ALM&rsquo;s Business Models module appear here.</p>
+            </EmptyState>
           ) : (
             <p className="analysis-muted">Choose a model to see its diagram.</p>
           )}

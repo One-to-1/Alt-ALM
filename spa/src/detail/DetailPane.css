@@ -111,6 +111,12 @@
   overflow-wrap: anywhere;
 }
 
+/* A grid right-aligns numbers so a column of them lines up; one value beside its label has nothing to line up with,
+   and right-aligned it sat a pane's width away from the label (polish pass, 2026-12-09). */
+.detail-field dd .cell-number {
+  text-align: left;
+}
+
 /* ---- description ---- */
 
 /* States a limitation, so it is quiet but not hidden. */

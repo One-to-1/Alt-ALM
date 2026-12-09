@@ -11,16 +11,16 @@ P0, P1, P2, P3, P4a, P4b and P5 are complete, and so is the deployment track (of
 `192.168.2.181:8080`). P7a (the glass design) and P7b (all six My Homepage cards) are complete. The
 UI critique fixes (#74–#84, including browser Back and resizable columns) are merged, and P7d's read-only
 Libraries panel is built (2026-12-09).
-Tests: 1522 BFF (`-Pcontract` adds 49 live tests, green against the sandbox 2026-12-09) + 446 SPA green. P7c (rotate
+Tests: 1522 BFF (`-Pcontract` adds 49 live tests, green against the sandbox 2026-12-09) + 449 SPA green. P7c (rotate
 the ALM key from the portal) is built. The gap list from the
 stock web-client survey is done: Move to… (probe 72), Unattached (probe 73), runner keys (incl. ALM's Ctrl+Alt+P/F),
 Multiple New Cycles.
 
 ## 1. Next up — no decision needed
 
-| # | Item | Notes |
-|---|---|---|
-| 1 | **Polish pass** | A Firefox walk through every module, fixing what it finds in one batch. (Today's features were checked in Firefox on the office server on 2026-12-09 - Libraries, Unattached, Move to…, the key form, New cycles - and the Libraries tables fixed.) |
+Nothing. The polish pass is done (2026-12-09): every module walked in Firefox, light and dark, and what it found fixed
+in one batch (see SESSION-STATE). One question it raised, for the user rather than a fix: Test Lab's tree lists test
+sets under their folders, but Test Plan's tree does not list tests under theirs (ALM's does) - say if wanted.
 
 ## 2. Waiting on a decision from the user
 
