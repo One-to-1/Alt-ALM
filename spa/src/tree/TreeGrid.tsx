@@ -4,7 +4,7 @@ import { ApiError, fetchTreeRoots, fetchTreeRows } from '../api/client.ts'
 import { unattachedRow } from './unattached.ts'
 import { renderCell } from '../grid/renderers.tsx'
 import { useRowKeys } from '../grid/rowKeys.ts'
-import { ChevronDown, ChevronRight, Doc, FolderIcon, Stack } from '../shell/icons.tsx'
+import { Beaker, ChevronDown, ChevronRight, Doc, FolderIcon, Stack } from '../shell/icons.tsx'
 import './TreeGrid.css'
 import { capitalised, recordNoun } from '../shell/nouns.ts'
 import { ColumnResizer, SizedColumns } from '../grid/ColumnResizer.tsx'
@@ -433,7 +433,7 @@ export function TreeGrid({
                         className={`treegrid-icon${folder ? ' is-folder' : ''}${leaf ? ' is-leaf' : ''}`}
                         aria-hidden="true"
                       >
-                        {leaf ? <Stack /> : folder ? <FolderIcon open={isOpen} /> : <Doc />}
+                        {leaf ? row.collection === 'tests' ? <Beaker /> : <Stack /> : folder ? <FolderIcon open={isOpen} /> : <Doc />}
                       </span>
                       <span className="treegrid-name" title={leaf ? `${name} (#${row.id})` : name}>
                         {name}
