@@ -50,10 +50,12 @@ ALM** (uses the OTA sidecar). Nothing else needs setting up per project.
 policy file in `rbt-policy\` and any generator manifests in `generator-runs\` can stay; nothing reads them for an
 unenrolled project.
 
-**Rotate the API key** - edit `C:\AltALM\Secrets\ALM_API_credentials.json` (`api_key`, `api_secret`), then restart
-**both** tasks: the BFF and the OTA sidecar each read the file once at start. Check: the app loads a grid, and
-`Invoke-RestMethod -Method Post "http://localhost:8091/rbt-policy?domain=D&project=P"` answers 200 for one enrolled
-project (read-only in ALM). Never copy the file anywhere else; the redeploy script deliberately does not touch it.
+**Rotate the API key** - from the app: My Homepage -> Connection health -> **Change the ALM API key…** (P7c,
+2026-12-09). Anyone on the LAN may change it; nobody can read it back. The server logs in with the new key first (a key
+ALM refuses changes nothing), then rewrites `C:\AltALM\Secrets\ALM_API_credentials.json` atomically (only `api_key` /
+`api_secret`), swaps the key in memory and retires open sessions. The OTA sidecar re-reads the file on every request,
+so **no restart** is needed. Editing the file by hand still works, but then restart **both** tasks (the BFF holds the
+key in memory). Never copy the file anywhere else; the redeploy script deliberately does not touch it.
 
 **Let users reach the server by a new name** (a DNS alias, a new IP) - every other name gets 403 `unknown-host` on every
 page (the DNS-rebinding defence). List every name users type, with the port if they type one:

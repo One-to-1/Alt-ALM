@@ -8,7 +8,7 @@ using System.Web.Script.Serialization;
 
 namespace AltAlm.OtaSidecar
 {
-    /// <summary>The URL and API key, read once at start from the same JSON shape as Secrets/ALM_API_credentials.json.</summary>
+    /// <summary>The URL and API key, in the same JSON shape as Secrets/ALM_API_credentials.json.</summary>
     sealed class Credentials
     {
         public string Url;
@@ -30,6 +30,36 @@ namespace AltAlm.OtaSidecar
         public override string ToString()
         {
             return "Credentials[REDACTED]";
+        }
+    }
+
+    /// <summary>
+    /// The credentials file, re-read on every request (P7c): the BFF rewrites it - atomically - when the API key is
+    /// rotated from the portal, and the sidecar must follow without a restart. A read that fails keeps the last good
+    /// copy rather than failing the request.
+    /// </summary>
+    sealed class CredentialSource
+    {
+        readonly string file;
+        Credentials last;
+
+        public CredentialSource(string file, Credentials first)
+        {
+            this.file = file;
+            this.last = first;
+        }
+
+        public Credentials Current()
+        {
+            try
+            {
+                last = Credentials.Load(file);
+            }
+            catch (Exception)
+            {
+                // Keep the last good key; the file is replaced by an atomic move, so this is a transient read error.
+            }
+            return last;
         }
     }
 
@@ -76,12 +106,12 @@ namespace AltAlm.OtaSidecar
     /// </summary>
     sealed class OtaRunner
     {
-        readonly Credentials creds;
+        readonly CredentialSource source;
         readonly object gate = new object();
 
-        public OtaRunner(Credentials creds)
+        public OtaRunner(CredentialSource source)
         {
-            this.creds = creds;
+            this.source = source;
         }
 
         public T Run<T>(string domain, string project, Func<object, T> job)
@@ -98,6 +128,7 @@ namespace AltAlm.OtaSidecar
                         Type t = Type.GetTypeFromProgID(Health.ProgId, true);
                         td = Activator.CreateInstance(t);
                         // Return values are project lists - discarded, never printed.
+                        Credentials creds = source.Current();
                         Com.Call(td, "InitConnectionWithApiKeyEx", creds.Url, creds.Key, creds.Secret);
                         Com.Call(td, "Connect", domain, project);
                         result = job(td);

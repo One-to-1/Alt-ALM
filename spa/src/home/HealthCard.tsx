@@ -3,6 +3,7 @@ import type { Health } from '../api/client.ts'
 import { ApiError, fetchHealth } from '../api/client.ts'
 import { InfoTip } from '../shell/InfoTip.tsx'
 import { plural, upstreamLines } from './health.ts'
+import { KeyChange } from './KeyChange.tsx'
 
 type Tone = 'ok' | 'warn' | 'bad' | 'off'
 
@@ -182,6 +183,8 @@ export function HealthCard({ project }: { project: string }) {
       {health && (
         <p className="home-foot home-muted">Checked {new Date(health.checkedAt).toLocaleTimeString()}.</p>
       )}
+      {/* P7c: after a rotation the card re-checks, which is the proof the new key reads this project. */}
+      <KeyChange onRotated={() => void load()} />
     </section>
   )
 }

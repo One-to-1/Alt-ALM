@@ -291,3 +291,41 @@
     padding-top: var(--space-2);
   }
 }
+
+/* P7c: changing the ALM key - a closed disclosure at the foot of the connection card. */
+.home-key {
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border);
+  font-size: var(--text-sm);
+}
+
+.home-key > summary {
+  color: var(--text-h);
+  cursor: pointer;
+}
+
+.home-key p {
+  margin: var(--space-2) 0;
+  max-width: 70ch;
+}
+
+.home-key-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2) var(--space-3);
+}
+
+.home-key-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--text-muted);
+}
+
+.home-key-form input {
+  font: inherit;
+  min-width: 16rem;
+  max-width: 100%;
+}

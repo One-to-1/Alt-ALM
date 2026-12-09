@@ -484,6 +484,15 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   🧪 **`-Pcontract` re-run 2026-12-09: 1565 run, 2 skipped (cleanup needs a run id), 0 failed**. ⚠️ Test counts were
   inflated: summing `target/surefire-reports/*.xml` counted August's stale contract XMLs (49 tests) - the default BFF
   suite is **1516**, not 1566. Use Maven's own final "Tests run" line.
+  🔑 **P7c done (2026-12-09)**: user's guard decision - *anyone may change the key, nobody can read the old one*.
+  `POST /api/admin/credentials {clientId, secret}` (`KeyRotationService`): `AlmAuthClient.test(key)` logs in once
+  (4xx = REFUSED -> 422, nothing changed; other failure -> 502, nothing changed), then the credentials file is
+  rewritten atomically (temp + ATOMIC_MOVE; only api_key/api_secret), `AlmApiKey` (the one holder logins read) is
+  swapped and `AlmSessionPool.retireAll()` ABANDONS every open session - never a logout, which would end the key's
+  whole authentication (probe 13). `GET` returns only source + file mtime. Sidecar: `CredentialSource` re-reads the
+  file per request, no restart. SPA: Connection health card -> "Change the ALM API key…" (password field, forgets
+  input on success, card re-checks). `ApiIsReadOnlyTest` exemption `AdminController.rotate`. `.impeccable/` committed
+  (hook.cache.json ignored). P6 wanted LATER: report templates, scorecard/KPIs, alerts/follow-up flags.
   1561 BFF + 417 SPA tests.
   🧭 **NEXT = P7** (implementation-plan.md, user 2026-12-03): P7a warm frosted-glass design system; P7b My Homepage with
   all six integration/migration panels (changes-since-T is a LIVE query - deletions need an ids-only marker, since

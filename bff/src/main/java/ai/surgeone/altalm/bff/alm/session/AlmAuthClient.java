@@ -34,10 +34,17 @@ public final class AlmAuthClient {
 
     private final RestClient http;
     private final AlmCredentials credentials;
+    private final AlmApiKey apiKey;
 
     public AlmAuthClient(RestClient http, AlmCredentials credentials) {
+        this(http, credentials, new AlmApiKey(credentials));
+    }
+
+    /** With a swappable key (P7c): logins use whatever {@code apiKey} holds at the time. */
+    public AlmAuthClient(RestClient http, AlmCredentials credentials, AlmApiKey apiKey) {
         this.http = http;
         this.credentials = credentials;
+        this.apiKey = apiKey;
     }
 
     /**
@@ -55,10 +62,37 @@ public final class AlmAuthClient {
      * documented flow and costs one call at session open; the merge above is what makes it safe.
      */
     public AlmSession login() {
+        return login(apiKey.get());
+    }
+
+    /** What ALM said to a candidate key (P7c). {@code status} is ALM's HTTP status, 0 when it was not reached. */
+    public record KeyTest(Verdict verdict, int status) {
+        public enum Verdict { ACCEPTED, REFUSED, FAILED }
+    }
+
+    /**
+     * Logs in once with a candidate key, before it replaces the current one (P7c). A 4xx is ALM refusing the key; any
+     * other failure says nothing about the key. The session is abandoned, never logged out: a logout ends the key's
+     * whole authentication (probe 13), which would kill the live sessions when the "new" key is the current one.
+     */
+    public KeyTest test(AlmApiKey.Key key) {
+        try {
+            login(key);
+            return new KeyTest(KeyTest.Verdict.ACCEPTED, 200);
+        } catch (org.springframework.web.client.RestClientResponseException e) {
+            return new KeyTest(e.getStatusCode().is4xxClientError() ? KeyTest.Verdict.REFUSED : KeyTest.Verdict.FAILED,
+                    e.getStatusCode().value());
+        } catch (RuntimeException e) {
+            return new KeyTest(KeyTest.Verdict.FAILED, 0);
+        }
+    }
+
+    /** Logs in with a given key - the current one, or (P7c) a candidate being tested. */
+    public AlmSession login(AlmApiKey.Key key) {
         ResponseEntity<Void> login = http.post()
                 .uri(credentials.baseUrl() + "/rest/oauth2/login")
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(Map.of("clientId", credentials.apiKey(), "secret", credentials.apiSecret()))
+                .body(Map.of("clientId", key.clientId(), "secret", key.secret()))
                 .retrieve()
                 .toBodilessEntity();
 

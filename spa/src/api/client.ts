@@ -1961,6 +1961,27 @@ export function fetchBpmModel(project: string, id: string): Promise<BpmModelDeta
   return apiGet<BpmModelDetail>(`/api/business-models/${encodeURIComponent(id)}${projectQuery(project)}`)
 }
 
+/**
+ * The ALM API key the server uses (P7c). Where it lives and when it last changed - never the key itself: anyone may
+ * change it, nobody can read it (user, 2026-12-09).
+ */
+export interface KeyStatus {
+  source: 'file' | 'properties'
+  changedAt: string | null
+}
+
+export function fetchKeyStatus(): Promise<KeyStatus> {
+  return apiGet<KeyStatus>('/api/admin/credentials')
+}
+
+/**
+ * Tests a new key with ALM and, if ALM accepts it, makes it the server's key. 422 `key-refused` when ALM does not
+ * accept it (nothing changes). Not retried on a dropped connection: the swap may already have happened.
+ */
+export function rotateKey(clientId: string, secret: string): Promise<{ status: string; changedAt: string }> {
+  return apiPost('/api/admin/credentials', { clientId, secret }, true)
+}
+
 /** Libraries (P7d, probe 71), read through the OTA sidecar. */
 export interface LibraryFolder {
   id: string | null

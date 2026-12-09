@@ -19,6 +19,9 @@ ota-sidecar/bin/Release/net48/altalm-ota-sidecar.exe --credentials <ALM_API_cred
 | `GET /libraries?domain=D&project=P` | ALM's Libraries (probe 71), read-only: `{folders:[{LIBFOL_ID, LIBFOL_NAME, LIBFOL_PARENT_ID}], libraries:[{LIB_ID, LIB_NAME, LIB_PARENT_ID, ..., parts:[{LIBPRT_ROOT_ENTITY, LIBPRT_ROOT_KEY, ...}], baselines:[{BL_ID, BL_NAME, BL_CAPTURE_STATE, ...}]}]}` - parts and baselines filtered by their owning library id and re-checked per row (an unfiltered part list returned another library's part) |
 | `POST /rbt-policy?domain=D&project=P` | reads the four RBQM tables over OTA (read-only in ALM), writes `D__P.json` into `--policy-dir` (the BFF's `alt-alm.rbt.policy-dir`), returns it |
 
+The credentials file is re-read on every request (P7c): when the BFF rotates the API key from the portal it rewrites
+the file atomically, and the sidecar follows without a restart; a failed read keeps the last good copy.
+
 Refused with 403: a `Host` other than `localhost`/`127.0.0.1` (DNS rebinding), any request carrying `Origin`
 (a browser). It refuses to start as a 64-bit process. Errors come back as 502 `ota-failed` with the COM message
 **masked** (URL, host, key, secret, domain, project) - the version-mismatch message names the ALM host.
