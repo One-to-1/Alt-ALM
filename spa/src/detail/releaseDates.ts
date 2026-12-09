@@ -29,3 +29,55 @@ export function releaseWindowProblem(
 function isDate(s: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(s)
 }
+
+/** One cycle of a "Multiple New Cycles" plan, with its window problem (null when it fits). */
+export interface PlannedCycle {
+  name: string
+  start: string
+  end: string
+  problem: string | null
+}
+
+/**
+ * ALM's "Multiple New Cycles" (Releases toolbar; gap list): `count` back-to-back cycles of `days` days each, from
+ * `start`, named "<prefix> 1".."<prefix> N". Each is checked against the release window exactly as a single cycle is,
+ * so a plan that runs past the release says which cycle does, before anything is written.
+ */
+export function planCycles(
+  prefix: string,
+  count: number,
+  start: string,
+  days: number,
+  releaseStart: string,
+  releaseEnd: string,
+): PlannedCycle[] {
+  if (!isDate(start) || !Number.isInteger(count) || count < 1 || !Number.isInteger(days) || days < 1) return []
+  const out: PlannedCycle[] = []
+  let from = start
+  for (let i = 1; i <= count; i++) {
+    const to = addDays(from, days - 1)
+    const name = `${prefix.trim()} ${i}`
+    out.push({ name, start: from, end: to, problem: releaseWindowProblem(from, to, releaseStart, releaseEnd) })
+    from = addDays(to, 1)
+  }
+  return out
+}
+
+/** Where a new plan should start: the day after the latest cycle, else the release's own start. */
+export function nextCycleStart(cycleEnds: string[], releaseStart: string): string {
+  const last = cycleEnds.filter(isDate).sort().at(-1)
+  return last ? addDays(last, 1) : releaseStart
+}
+
+/** Whole days from `start` to `end` inclusive; 0 when either is not a date or the range is inverted. */
+export function daysBetween(start: string, end: string): number {
+  if (!isDate(start) || !isDate(end) || start > end) return 0
+  return Math.round((Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86_400_000) + 1
+}
+
+/** `yyyy-MM-dd` plus n days, in UTC so no zone or daylight-saving shift moves the date. */
+export function addDays(date: string, n: number): string {
+  const t = new Date(`${date}T00:00:00Z`)
+  t.setUTCDate(t.getUTCDate() + n)
+  return t.toISOString().slice(0, 10)
+}

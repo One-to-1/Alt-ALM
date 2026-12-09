@@ -173,6 +173,18 @@ describe('the keyboard runner (matrix #93)', () => {
     expect(calls.some((c) => c.method === 'PUT')).toBe(false)
   })
 
+  it("ALM's own Ctrl+Alt+P passes the step even while typing its result", async () => {
+    const calls = serve()
+    render(<RunPanel project="D/P" collection="test-instances" entityId="12" writable onChanged={() => {}} />)
+    await screen.findByText('Fast_Run_12-1_22-22-42')
+    screen.getByLabelText('Actual result of Step 2').focus()
+    await userEvent.keyboard('{Control>}{Alt>}p{/Alt}{/Control}')
+    await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true))
+    const put = calls.find((c) => c.method === 'PUT')!
+    expect(put.url).toContain('/api/records/run-steps/1106')
+    expect(put.body).toMatchObject({ fields: { status: 'Passed' } })
+  })
+
   it('read-only: arrows still move, result keys do nothing and are not offered', async () => {
     const calls = serve()
     render(<RunPanel project="D/P" collection="test-instances" entityId="12" writable={false} onChanged={() => {}} />)

@@ -341,3 +341,18 @@
   font: inherit;
   text-align: center;
 }
+
+/* "New cycles…" (ALM's Multiple New Cycles): a closed disclosure until asked for. */
+.cycle-batch > summary {
+  color: var(--text-h);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.cycle-batch[open] > summary {
+  margin-bottom: var(--space-1);
+}
+
+.cycle-batch label input {
+  max-width: 10rem;
+}

@@ -11,21 +11,22 @@ P0, P1, P2, P3, P4a, P4b and P5 are complete, and so is the deployment track (of
 `192.168.2.181:8080`). P7a (the glass design) and P7b (all six My Homepage cards) are complete. The
 UI critique fixes (#74–#84, including browser Back and resizable columns) are merged, and P7d's read-only
 Libraries panel is built (2026-12-09).
-Tests: 1566 BFF + 437 SPA green.
+Tests: 1516 BFF (1565 with `-Pcontract`, green against the sandbox 2026-12-09) + 443 SPA green. The gap list from the
+stock web-client survey is done: Move to… (probe 72), Unattached (probe 73), runner keys (incl. ALM's Ctrl+Alt+P/F),
+Multiple New Cycles.
 
 ## 1. Next up — no decision needed
 
 | # | Item | Notes |
 |---|---|---|
 | 1 | **Polish pass** | A Firefox walk through every module, fixing what it finds in one batch. Includes a visual check of the new Libraries panel (its API and bundle are verified on the office server). |
-| 2 | **Gap list** | Create several new cycles at once (origin unclear - confirm what is wanted before building). (Built: Move to… - probe 72; the Unattached node - probe 73; runner keyboard keys.) |
 
 ## 2. Waiting on a decision from the user
 
 | # | Item | The question |
 |---|---|---|
-| 3 | **P7c: rotate the ALM API key from the portal** | There is no Alt-ALM login, so anyone on the LAN could call this route. How should it be guarded? Options: an admin passphrase whose hash is set at deploy time, localhost only, or the caller must also present the current secret. |
-| 4 | **`.impeccable/`** (untracked) | Commit it as the design context, or add it to `.gitignore`? |
+| 2 | **P7c: rotate the ALM API key from the portal** | There is no Alt-ALM login, so anyone on the LAN could call this route. How should it be guarded? Options: an admin passphrase whose hash is set at deploy time, localhost only, or the caller must also present the current secret. |
+| 3 | **`.impeccable/`** (untracked) | Commit it as the design context, or add it to `.gitignore`? |
 
 ## 3. P6 features not built
 
@@ -42,7 +43,6 @@ Build them only if they are wanted:
 
 ## 4. Housekeeping
 
-- `-Pcontract` (the live contract suite) has not been re-run since 2026-08-21. Run it with the local BFF stopped.
 - Whether `BaselineRootFactory` lists anything is UNVERIFIED (it listed no roots); the Libraries panel does not use it.
 - The Libraries panel is slow on the office server (17-92 s per project, mostly OTA's connect); a per-project
   connection cache in the sidecar would fix it if it matters.

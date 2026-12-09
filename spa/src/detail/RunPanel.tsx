@@ -23,7 +23,8 @@ import './RunPanel.css'
  *
  * Keyboard (gap list, matrix #93): the steps are one roving tab stop. On a step, ↑/↓ (or K/J) move, Home/End jump,
  * P/F/B/N record Passed/Failed/Blocked/N/A - when the project's list has that status - and move to the next step,
- * and A or Enter goes to the step's actual result. Keys typed inside the result box or a dropdown are theirs.
+ * and A or Enter goes to the step's actual result. Keys typed inside the result box or a dropdown are theirs, except
+ * ALM's own chords Ctrl+Alt+P / Ctrl+Alt+F, which work from anywhere in the step.
  */
 export function RunPanel({
   project,
@@ -134,9 +135,23 @@ export function RunPanel({
   }
 
   function onStepKey(e: React.KeyboardEvent<HTMLLIElement>, i: number, step: GridRow) {
-    // Keys typed in the result box, the status dropdown or a button belong to them.
-    if (e.target !== e.currentTarget || e.ctrlKey || e.metaKey || e.altKey) return
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key
+    // ALM's own runner keys (stock web-client survey, 2026-12-04): Ctrl+Alt+P passes, Ctrl+Alt+F fails - from anywhere
+    // in the step, the result box included, since a chord types nothing. `code` too: Ctrl+Alt is AltGr on some
+    // layouts, where `key` is the AltGr character rather than the letter.
+    const chord = e.ctrlKey && e.altKey && !e.metaKey && (e.code === 'KeyP' || e.code === 'KeyF')
+    // Otherwise keys typed in the result box, the status dropdown or a button belong to them.
+    if (!chord && (e.target !== e.currentTarget || e.ctrlKey || e.metaKey || e.altKey)) return
+    if (chord) {
+      const hit = busy === null ? keys.find((x) => x.key === (e.code === 'KeyP' ? 'p' : 'f')) : undefined
+      if (hit) {
+        const status = hit.choice.value
+        void write(`s${step.id}`, () => updateRecord(project, 'run-steps', step.id, { status }),
+          `${one(step, 'name')}: ${status}.`).then((ok) => focusStep(ok ? i + 1 : i))
+      }
+      e.preventDefault()
+      return
+    }
     if (k === 'ArrowDown' || k === 'j') focusStep(i + 1)
     else if (k === 'ArrowUp' || k === 'k') focusStep(i - 1)
     else if (k === 'Home') focusStep(0)

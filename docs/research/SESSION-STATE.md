@@ -476,6 +476,14 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   no result): ↑/↓ or K/J, Home/End; P/F/B/N set Passed/Failed/Blocked/N/A when the project's run-step list has that
   status (`detail/runnerKeys.ts`) and move on only if the write COMMITTED; A/Enter -> the actual-result box; keys in the
   box or a dropdown are theirs. Legend under the run summary and a group on the "?" sheet. Alt-ALM's own binding.
+  ⌨️ ALM's own runner chords **Ctrl+Alt+P / Ctrl+Alt+F** (stock web-client survey) work too, from anywhere in the step
+  incl. the result box (matched on `code`, so AltGr layouts work). 📆 **Multiple New Cycles (2026-12-09)**: Release
+  plan -> "New cycles…" (`detail/CycleBatch.tsx`): prefix, count (≤20), first start (day after the latest cycle), days
+  each; a preview checks every cycle against the window (`releaseDates.planCycles`); one POST per cycle in order,
+  STOPS at the first non-committed (an unknown may exist), never retried.
+  🧪 **`-Pcontract` re-run 2026-12-09: 1565 run, 2 skipped (cleanup needs a run id), 0 failed**. ⚠️ Test counts were
+  inflated: summing `target/surefire-reports/*.xml` counted August's stale contract XMLs (49 tests) - the default BFF
+  suite is **1516**, not 1566. Use Maven's own final "Tests run" line.
   1561 BFF + 417 SPA tests.
   🧭 **NEXT = P7** (implementation-plan.md, user 2026-12-03): P7a warm frosted-glass design system; P7b My Homepage with
   all six integration/migration panels (changes-since-T is a LIVE query - deletions need an ids-only marker, since
