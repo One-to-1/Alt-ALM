@@ -15,6 +15,7 @@ class AlmKnownRefusalsTest {
             "These requirements are already traced",          // probe 44 §2: tuple re-read, 1 row
             "Duplicate coverage",                             // probe 44 §2
             "These entities are already linked.",             // probe 44 §2 and §3 (B->A)
+            "A parent item cannot be placed under one of its sub-items.", // probe 72 §5 (both trees)
     })
     @DisplayName("probe-verified refusals that committed nothing")
     void known(String title) {

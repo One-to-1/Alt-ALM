@@ -96,7 +96,7 @@ Evidence citation shorthand: `[probeN]` = `live-probe-log.md` Probe *N*; `[api-r
 | 2 | Delete Requirement/Folder | FULL | `DELETE requirements/{id}` | [probe4][probe5][probe6] cleanup, all DELETEs 200 | Bulk `?ids-to-delete=` also available |
 | 3 | Rename Requirement | FULL | `PUT requirements/{id}` | [probe4] rich-text PUT 200 on requirement demonstrates the PUT mechanism | Same call, `name` field |
 | 4 | Cut/Copy/Paste Requirement | PARTIAL | `POST requirements/copy`; `PUT parent-id` | [api-ref §5] generic `copy` sub-resource exists, gated `SupportsCopying`, never write-probed | Cut/paste via reparent+recreate is FULL by ordinary CRUD |
-| 5 | Move (drag / Move Up/Down) | PARTIAL | `PUT parent-id` | Reparent uses same verified PUT mechanism as #3 | Sibling reorder (Move Up/Down) field/mechanism unconfirmed |
+| 5 | Move (drag / Move Up/Down) | PARTIAL | `PUT parent-id` | Reparent **verified, probe 72** (tests, test folders, requirements, test sets, test-set folders; subtree follows; a cycle is a 500 that commits nothing) — built as "Move to…" | Sibling reorder (Move Up/Down) field/mechanism unconfirmed |
 | 6 | Convert to Tests wizard | FULL* [^composite] | `POST tests` + `POST requirement-coverages` | [api-ref §6.1/§6.2] both sub-steps 201-verified | Composite client-side operation, no single endpoint |
 | 7 | Assign to Release/Cycle | UNVERIFIED | `PUT target-rel/target-rcyc` OR `POST requirement-target-releases` | [data-model §2.10/§7] two candidate write paths, neither probed | Exp: try both, compare |
 | 8 | Find / Go to Requirement by ID | FULL | `GET requirements/{id}` | Used as the verification step in every probe round | |

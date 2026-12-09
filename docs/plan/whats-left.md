@@ -11,14 +11,14 @@ P0, P1, P2, P3, P4a, P4b and P5 are complete, and so is the deployment track (of
 `192.168.2.181:8080`). P7a (the glass design) and P7b (all six My Homepage cards) are complete. The
 UI critique fixes (#74–#84, including browser Back and resizable columns) are merged, and P7d's read-only
 Libraries panel is built (2026-12-09).
-Tests: 1565 BFF + 422 SPA green.
+Tests: 1566 BFF + 427 SPA green.
 
 ## 1. Next up — no decision needed
 
 | # | Item | Notes |
 |---|---|---|
 | 1 | **Polish pass** | A Firefox walk through every module, fixing what it finds in one batch. Includes a visual check of the new Libraries panel (its API and bundle are verified on the office server). |
-| 2 | **Gap list** | Move a record to another folder (the `parent-id` write is UNVERIFIED and needs a sandbox probe first); create several new cycles at once; runner keyboard shortcuts; the "Unattached" test-set folder. |
+| 2 | **Gap list** | Create several new cycles at once; runner keyboard shortcuts; the "Unattached" test-set folder. (Move to another folder is built - probe 72.) |
 
 ## 2. Waiting on a decision from the user
 

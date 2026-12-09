@@ -460,6 +460,13 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   tree, Content table, Baselines table with state badges, a note when a part cannot be baselined). Rail: Libraries is a
   READABLE panel (`ModuleService.PANELS`); no rail entry is non-readable any more. 503 `needs-ota-sidecar` without the
   add-on. **One list of everything left: `docs/plan/whats-left.md`.**
+  ✅ **Probe 68 census settled (2026-12-09, #91)**: 0 libraries in all 8 other projects, all connected; office-server
+  calls take 17-92 s (the BFF waits 3 min).
+  ↪️ **Move to… (2026-12-09, probe 72)**: a `parent-id` PUT reparents tests, test folders, requirements, test sets and
+  test-set folders; the subtree follows; a cycle is a 500 that commits nothing (`AlmKnownRefusals`). SPA: More menu ->
+  "Move to…" -> `detail/MoveRecord.tsx` (lazy picker over `/api/tree/{c}/children`, the record itself left out, its
+  current parent marked and disabled; one `updateRecord` with `parent-id` as the baseline, so a record moved by someone
+  else is a 409). Trees in `detail/move.ts`. No BFF change beyond the refusal.
   1561 BFF + 417 SPA tests.
   🧭 **NEXT = P7** (implementation-plan.md, user 2026-12-03): P7a warm frosted-glass design system; P7b My Homepage with
   all six integration/migration panels (changes-since-T is a LIVE query - deletions need an ids-only marker, since

@@ -11,7 +11,7 @@ export const DUPLICABLE: ReadonlySet<string> = new Set(['requirements', 'tests',
 type Note = { tone: 'success' | 'warning' | 'error'; text: string }
 
 /**
- * The record's More menu: Copy link, Duplicate and - after a rule, in red - Delete (user, 2026-12-04 - from ALM's own
+ * The record's More menu: Copy link, Duplicate, Move to… and - after a rule, in red - Delete (user, 2026-12-04 - from ALM's own
  * Copy URL and Copy/Paste; critique 2026-12-04 moved Delete out from beside Edit, where it looked like Edit).
  *
  * Duplicate puts "{name} (copy)" beside the original, with a test's parameters and design steps. Its outcome follows
@@ -23,6 +23,7 @@ export function RecordTools({
   id,
   writable,
   onDuplicated,
+  onMove,
   onDelete,
 }: {
   project: string
@@ -31,6 +32,8 @@ export function RecordTools({
   writable: boolean
   /** The copy's id when known, null when a copy may exist but its id is not. Omit to hide Duplicate. */
   onDuplicated?: (id: string | null) => void
+  /** Opens the host's move picker (probe 72). Omit to leave Move to… out. */
+  onMove?: () => void
   /** Opens the host's delete confirmation. Omit to leave Delete out. */
   onDelete?: () => void
 }) {
@@ -108,6 +111,7 @@ export function RecordTools({
       onSelect: () => void duplicate(),
     })
   }
+  if (onMove) items.push({ label: 'Move to…', title: 'Put it under another folder or parent', onSelect: onMove })
   if (onDelete) items.push({ label: 'Delete…', danger: true, onSelect: onDelete })
 
   return (
