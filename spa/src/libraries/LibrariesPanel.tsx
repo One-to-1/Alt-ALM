@@ -86,7 +86,7 @@ export function LibrariesPanel({ project }: Props) {
         onClick={() => setSelected(l.id)}
       >
         {l.name ?? `Library ${l.id}`}{' '}
-        <span className="analysis-muted">
+        <span className="analysis-muted library-count">
           {l.baselines.length} {l.baselines.length === 1 ? 'baseline' : 'baselines'}
         </span>
       </button>
@@ -167,7 +167,7 @@ function LibraryView({ library }: { library: Library }) {
       {library.parts.length === 0 ? (
         <p className="analysis-muted">This library has no content, so its baselines capture nothing.</p>
       ) : (
-        <table className="summary-chart-table">
+        <table className="summary-chart-table library-table">
           <thead>
             <tr>
               <th scope="col">Part</th>
@@ -196,7 +196,7 @@ function LibraryView({ library }: { library: Library }) {
       {library.baselines.length === 0 ? (
         <p className="analysis-muted">No baseline has been taken of this library.</p>
       ) : (
-        <table className="summary-chart-table">
+        <table className="summary-chart-table library-table">
           <thead>
             <tr>
               <th scope="col">Baseline</th>
