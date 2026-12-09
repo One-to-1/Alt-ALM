@@ -44,6 +44,7 @@ Build them only if they are wanted:
 ## 4. Housekeeping
 
 - Whether `BaselineRootFactory` lists anything is UNVERIFIED (it listed no roots); the Libraries panel does not use it.
-- The Libraries panel is slow on the office server (17-92 s per project, mostly OTA's connect); a per-project
-  connection cache in the sidecar would fix it if it matters.
+- OTA panels on the office server: a project's FIRST call after a restart took 17-92 s (census, 2026-12-09); repeat
+  calls take 4-9 s (Libraries 6-9 s, Business Models 4 s). A sidecar connection cache is not needed unless that
+  first call becomes a complaint.
 - Libraries v2 (if wanted): compare two baselines, and links from a part to its folder in Test Plan / Requirements.

@@ -3504,6 +3504,8 @@ READ-ONLY, sandbox: `probe-ota-library-inspect.ps1 -FieldNames` and the sidecar'
   2026-12-08 did not recur, consistent with it having been leaked sessions from the crashed probe runs (cause still
   UNVERIFIED). ⚠️ Each call took **17-92 s** on the office server against 6.7 s from the dev box for the same sandbox
   read, mostly OTA's connect; the BFF waits up to 3 minutes for this route.
+  Re-timed an hour later on the same server: `/api/libraries` 6.4-8.7 s, `/api/business-models/tree` 3.9 s - so the
+  slow figures were each project's FIRST OTA connect after the deploy, not the steady state.
 
 ## Probe 69 - counting records and "changed since T" for the homepage (P7b, 2026-12-04)
 
