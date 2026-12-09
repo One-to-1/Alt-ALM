@@ -212,7 +212,7 @@ Evidence citation shorthand: `[probeN]` = `live-probe-log.md` Probe *N*; `[api-r
 | 90 | Continue Manual Run | PARTIAL | See #74 | | Cross-referenced with Test Lab |
 | 91 | Run Details page (OS info, Attach to Run, New Defect, Start/End/Cancel) | PARTIAL | `PUT run` fields + attachments + defect create/link | Attach-to-Run FULL (generic contract); New-Defect-auto-link = client orchestration of two verified calls | OS-info field writability on a Fast_Run-synthesized run unconfirmed |
 | 92 | Step Details page (Pass/Fail Selected, Attach to Step, New Defect) | FULL* [^composite] | `PUT run-steps` status + attachments + defect create/link | All 3 sub-calls individually verified | Multi-call client orchestration |
-| 93 | Web Client Manual Runner (custom statuses, arrow-key nav, in-run defect linking) | PARTIAL | `PUT runs/status` | Fixed status list is LookupList-bound; whether arbitrary custom statuses are accepted is unconfirmed | Exp: PUT a custom-defined status string, verify |
+| 93 | Web Client Manual Runner (custom statuses, arrow-key nav, in-run defect linking) | PARTIAL | `PUT runs/status` | Fixed status list is LookupList-bound; whether arbitrary custom statuses are accepted is unconfirmed | Exp: PUT a custom-defined status string, verify — arrow-key nav + P/F/B/N result keys built 2026-12-09 (Alt-ALM's own binding; ALM's exact keys UNVERIFIED) |
 | 94 | *(Views)* Test Runs / Test Set Runs / BVS Runs tabs | FULL | `GET runs?query=…` scoped by test-set/subtype | BVS is ALM-Edition-specific — license-tier UNVERIFIED on this instance | |
 | 95 | *(View)* Web Client Test Runs tabs | PARTIAL | Same composition as #85 | | |
 

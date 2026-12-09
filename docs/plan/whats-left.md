@@ -11,14 +11,14 @@ P0, P1, P2, P3, P4a, P4b and P5 are complete, and so is the deployment track (of
 `192.168.2.181:8080`). P7a (the glass design) and P7b (all six My Homepage cards) are complete. The
 UI critique fixes (#74–#84, including browser Back and resizable columns) are merged, and P7d's read-only
 Libraries panel is built (2026-12-09).
-Tests: 1566 BFF + 432 SPA green.
+Tests: 1566 BFF + 437 SPA green.
 
 ## 1. Next up — no decision needed
 
 | # | Item | Notes |
 |---|---|---|
 | 1 | **Polish pass** | A Firefox walk through every module, fixing what it finds in one batch. Includes a visual check of the new Libraries panel (its API and bundle are verified on the office server). |
-| 2 | **Gap list** | Create several new cycles at once; runner keyboard shortcuts. (Built: Move to… - probe 72; the Unattached node - probe 73.) |
+| 2 | **Gap list** | Create several new cycles at once (origin unclear - confirm what is wanted before building). (Built: Move to… - probe 72; the Unattached node - probe 73; runner keyboard keys.) |
 
 ## 2. Waiting on a decision from the user
 

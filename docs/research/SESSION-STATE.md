@@ -472,6 +472,10 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   and test-set-folders trees (Test Lab expands to the sets; Test Plan lists its tests by opening it in the grid);
   selecting it shows `tree/UnattachedNote.tsx` instead of a 404 detail; nothing is created into it; the move picker
   never offers it. The delete confirmation for those folders now says where the contents go. SPA-only.
+  ⌨️ **Runner keys (2026-12-09, matrix #93)**: `RunPanel` steps are one roving tab stop (starts on the first step with
+  no result): ↑/↓ or K/J, Home/End; P/F/B/N set Passed/Failed/Blocked/N/A when the project's run-step list has that
+  status (`detail/runnerKeys.ts`) and move on only if the write COMMITTED; A/Enter -> the actual-result box; keys in the
+  box or a dropdown are theirs. Legend under the run summary and a group on the "?" sheet. Alt-ALM's own binding.
   1561 BFF + 417 SPA tests.
   🧭 **NEXT = P7** (implementation-plan.md, user 2026-12-03): P7a warm frosted-glass design system; P7b My Homepage with
   all six integration/migration panels (changes-since-T is a LIVE query - deletions need an ids-only marker, since
