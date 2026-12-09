@@ -11,7 +11,8 @@ P0, P1, P2, P3, P4a, P4b and P5 are complete, and so is the deployment track (of
 `192.168.2.181:8080`). P7a (the glass design) and P7b (all six My Homepage cards) are complete. The
 UI critique fixes (#74–#84, including browser Back and resizable columns) are merged, and P7d's read-only
 Libraries panel is built (2026-12-09).
-Tests: 1516 BFF (1565 with `-Pcontract`, green against the sandbox 2026-12-09) + 443 SPA green. The gap list from the
+Tests: 1522 BFF (`-Pcontract` adds 49 live tests, green against the sandbox 2026-12-09) + 446 SPA green. P7c (rotate
+the ALM key from the portal) is built. The gap list from the
 stock web-client survey is done: Move to… (probe 72), Unattached (probe 73), runner keys (incl. ALM's Ctrl+Alt+P/F),
 Multiple New Cycles.
 
@@ -23,15 +24,13 @@ Multiple New Cycles.
 
 ## 2. Waiting on a decision from the user
 
-| # | Item | The question |
-|---|---|---|
-| 2 | **P7c: rotate the ALM API key from the portal** | There is no Alt-ALM login, so anyone on the LAN could call this route. How should it be guarded? Options: an admin passphrase whose hash is set at deploy time, localhost only, or the caller must also present the current secret. |
-| 3 | **`.impeccable/`** (untracked) | Commit it as the design context, or add it to `.gitignore`? |
+Nothing (2026-12-09): P7c was decided and built (anyone may change the key, nobody can read it); `.impeccable/` is
+committed (its per-session `hook.cache.json` is git-ignored).
 
 ## 3. P6 features not built
 
-These are OTA-reachable at most, and several have been verified as readable over OTA only (Q39).
-Build them only if they are wanted:
+These are OTA-reachable at most, and several have been verified as readable over OTA only (Q39). User, 2026-12-09:
+**wanted, but not now** - report templates, scorecard / KPIs, alerts and follow-up flags (the rest: only if asked):
 
 - alerts and follow-up flags;
 - scorecard / KPI;

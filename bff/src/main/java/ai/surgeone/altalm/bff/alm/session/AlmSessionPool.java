@@ -30,6 +30,8 @@ public final class AlmSessionPool implements AutoCloseable {
     private final int maxSize;
     private final AtomicInteger live = new AtomicInteger();
     private volatile boolean closed;
+    /** Sessions opened before this instant belong to a retired key (P7c) and are never handed out again. */
+    private volatile Instant retiredBefore = Instant.MIN;
 
     /**
      * @param maxSize  pool bound; a politeness limit, see class docs
@@ -62,7 +64,9 @@ public final class AlmSessionPool implements AutoCloseable {
         // Prefer a pooled session, discarding any that have gone stale.
         AlmSession pooled;
         while ((pooled = idle.poll()) != null) {
-            if (pooled.isLikelyExpired(maxIdle, Instant.now())) {
+            if (isRetired(pooled)) {
+                abandon(pooled);
+            } else if (pooled.isLikelyExpired(maxIdle, Instant.now())) {
                 discard(pooled);
             } else {
                 pooled.touch();
@@ -100,6 +104,10 @@ public final class AlmSessionPool implements AutoCloseable {
             return;
         }
         session.touch();
+        if (isRetired(session)) {
+            abandon(session);
+            return;
+        }
         if (closed || !idle.offer(session)) {
             discard(session);
         }
@@ -152,6 +160,31 @@ public final class AlmSessionPool implements AutoCloseable {
         } catch (RuntimeException ignored) {
             // Logout failure must never break the caller's path; the server will time it out.
         }
+    }
+
+    /**
+     * Retires every session open now (P7c: the API key changed). Idle ones go at once; borrowed ones finish their
+     * request and go when returned. Every later borrow opens a session with the key current then.
+     *
+     * <p>⚠️ Retired sessions are ABANDONED, never logged out: a logout ends the key's whole authentication (probe 13),
+     * so when the "new" key is the old one re-entered, logging out a retired session would kill the fresh ones too.
+     * ALM idles an abandoned session out on its own, as with {@link #drop}.
+     */
+    public void retireAll() {
+        retiredBefore = Instant.now();
+        AlmSession s;
+        while ((s = idle.poll()) != null) {
+            abandon(s);
+        }
+    }
+
+    /** Frees a session's slot without logging it out. */
+    private void abandon(AlmSession session) {
+        live.decrementAndGet();
+    }
+
+    private boolean isRetired(AlmSession session) {
+        return !session.createdAt().isAfter(retiredBefore);
     }
 
     /** Sessions currently open (idle plus borrowed). */

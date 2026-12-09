@@ -61,3 +61,6 @@ replay_pid*.log
 # Record generator run manifests (write-ahead logs; may name sandbox ids)
 generator-runs/
 bff/generator-runs/
+
+# impeccable design-tool per-session cache (local paths, session ids)
+.impeccable/hook.cache.json

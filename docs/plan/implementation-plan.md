@@ -41,7 +41,7 @@ sections below keep their scope detail, corrected in place where it was wrong.
 | P4b Generator: Test Lab branch | ✅ Complete | — |
 | P5 Rich content | ✅ Complete | — (memo editor, images, generator rich text) |
 | P6 Optional + hardening | 🟡 Mostly done | Built: OTA sidecar (on the office server), VC check-in/out, favorites, Similar Defects, Analysis View + graphs, Dashboard View, Business Models, Test Resources. **Not built**: alerts/follow-up flags, scorecard/KPI, report templates, data-hiding, timeslots, pinned test sets, mail (several are OTA read-verified only - Q39) |
-| P7 Landing page, design, key rotation, Libraries | 🟡 In progress | ✅ P7a glass (slate + indigo); ✅ P7b all six homepage cards (slice 5 = connection health, #85, 2026-12-08); UI critique fixes #74–#84 incl. browser Back and resizable columns; ✅ P7d Libraries (read-only panel over the sidecar, 2026-12-09). **Left**: P7c (needs the guard decision) — full list in `whats-left.md` |
+| P7 Landing page, design, key rotation, Libraries | ✅ Built (polish pass left) | ✅ P7a glass (slate + indigo); ✅ P7b all six homepage cards (slice 5 = connection health, #85, 2026-12-08); UI critique fixes #74–#84 incl. browser Back and resizable columns; ✅ P7d Libraries (read-only panel over the sidecar, 2026-12-09); ✅ P7c key rotation from the portal (user: anyone may change it, nobody can read it, 2026-12-09). **Left**: the Firefox polish pass — full list in `whats-left.md` |
 
 _Table refreshed 2026-12-09; the row text below this table is the 2026-11-26 replan, kept for its reasoning._
 

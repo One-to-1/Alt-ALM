@@ -54,7 +54,8 @@ namespace AltAlm.OtaSidecar
                 Console.Error.WriteLine("cannot read credentials: " + e.GetType().Name);
                 return 1;
             }
-            var ota = new OtaRunner(creds);
+            var source = new CredentialSource(opts.CredentialsFile, creds);
+            var ota = new OtaRunner(source);
             var listener = new HttpListener();
             listener.Prefixes.Add("http://localhost:" + opts.Port + "/");
             listener.Prefixes.Add("http://127.0.0.1:" + opts.Port + "/");
@@ -72,12 +73,12 @@ namespace AltAlm.OtaSidecar
                     break;
                 }
                 // One request at a time: OTA work is serialised anyway, and the BFF is the only caller.
-                Handle(ctx, ota, opts, creds);
+                Handle(ctx, ota, opts, source);
             }
             return 0;
         }
 
-        static void Handle(HttpListenerContext ctx, OtaRunner ota, Options opts, Credentials creds)
+        static void Handle(HttpListenerContext ctx, OtaRunner ota, Options opts, CredentialSource source)
         {
             var req = ctx.Request;
             try
@@ -197,7 +198,7 @@ namespace AltAlm.OtaSidecar
             catch (Exception e)
             {
                 // A COM error can carry the ALM host (the version-mismatch message names a server DLL path).
-                var masker = new Masker(creds, req.QueryString["domain"], req.QueryString["project"]);
+                var masker = new Masker(source.Current(), req.QueryString["domain"], req.QueryString["project"]);
                 string msg = masker.Mask(Com.Unwrap(e).Message);
                 Console.Error.WriteLine("request failed: " + msg);
                 Send(ctx, 502, new Dictionary<string, object> { { "error", "ota-failed" }, { "detail", msg } });

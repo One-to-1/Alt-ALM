@@ -46,8 +46,11 @@ class ApiIsReadOnlyTest {
      * POST routes that write nothing to ALM, by {@code Class.method}. Each needs its reason here; keep it short.
      * {@code RbtController.refreshPolicy}: asks the loopback OTA sidecar to RE-READ a project's RBQM policy into a
      * local file (user-approved exemption, 2026-12-03). ALM sees only reads.
+     * {@code AdminController.rotate}: P7c - tests a new API key with a LOGIN and rewrites the local credentials file
+     * (user, 2026-12-09). ALM sees only a login.
      */
-    private static final java.util.Set<String> NOT_ALM_WRITES = java.util.Set.of("RbtController.refreshPolicy");
+    private static final java.util.Set<String> NOT_ALM_WRITES =
+            java.util.Set.of("RbtController.refreshPolicy", "AdminController.rotate");
 
     private static final Path API_SOURCES =
             Path.of("src", "main", "java", "ai", "surgeone", "altalm", "bff", "api");

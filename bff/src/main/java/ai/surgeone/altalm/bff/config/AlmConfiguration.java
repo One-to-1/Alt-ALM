@@ -15,6 +15,7 @@ import ai.surgeone.altalm.bff.alm.read.AlmProjectRef;
 import ai.surgeone.altalm.bff.alm.read.AlmReadRetry;
 import ai.surgeone.altalm.bff.alm.read.AlmUpstreamErrors;
 import ai.surgeone.altalm.bff.alm.session.AlmAuthClient;
+import ai.surgeone.altalm.bff.alm.session.AlmApiKey;
 import ai.surgeone.altalm.bff.alm.session.AlmCredentials;
 import ai.surgeone.altalm.bff.alm.session.AlmKeepalive;
 import ai.surgeone.altalm.bff.alm.session.AlmSessionPool;
@@ -103,9 +104,15 @@ public class AlmConfiguration {
                 props.getDomain(), props.getProject());
     }
 
+    /** The key logins use; swapped by a rotation from the portal (P7c). */
     @Bean
-    public AlmAuthClient almAuthClient(RestClient almRestClient, AlmCredentials almCredentials) {
-        return new AlmAuthClient(almRestClient, almCredentials);
+    public AlmApiKey almApiKey(AlmCredentials almCredentials) {
+        return new AlmApiKey(almCredentials);
+    }
+
+    @Bean
+    public AlmAuthClient almAuthClient(RestClient almRestClient, AlmCredentials almCredentials, AlmApiKey almApiKey) {
+        return new AlmAuthClient(almRestClient, almCredentials, almApiKey);
     }
 
     /** Closed on shutdown, which logs every held session out — both calls (see {@code logout}). */

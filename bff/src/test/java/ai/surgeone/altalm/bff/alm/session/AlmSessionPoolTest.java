@@ -161,4 +161,29 @@ class AlmSessionPoolTest {
         assertThat(s.toString()).doesNotContain("xsrf").doesNotContain("=q").doesNotContain("=l");
         assertThat(s.cookieHeader()).contains("QCSession=q");
     }
+
+    @Test
+    @DisplayName("P7c: retireAll drops every open session WITHOUT a logout; a borrowed one goes when returned")
+    void retireAllAbandons() throws Exception {
+        List<AlmSession> closed = new CopyOnWriteArrayList<>();
+        // Sessions opened before the retirement are stamped in the past, later ones in the future: no clock ties.
+        java.util.concurrent.atomic.AtomicReference<Instant> stamp =
+                new java.util.concurrent.atomic.AtomicReference<>(Instant.now().minusSeconds(60));
+        try (AlmSessionPool p = new AlmSessionPool(4, Duration.ofMinutes(60), () -> session(stamp.get()), closed::add)) {
+            AlmSession idle = p.borrow(Duration.ofSeconds(1));
+            AlmSession busy = p.borrow(Duration.ofSeconds(1));
+            p.release(idle);
+            assertThat(p.liveCount()).isEqualTo(2);
+
+            p.retireAll();
+            stamp.set(Instant.now().plusSeconds(60));
+            assertThat(p.liveCount()).isEqualTo(1); // the borrowed one is still out
+            AlmSession fresh = p.borrow(Duration.ofSeconds(1));
+            assertThat(fresh).isNotSameAs(idle);
+            p.release(busy); // retired while borrowed: not put back
+            assertThat(p.borrow(Duration.ofSeconds(1))).isNotSameAs(busy);
+            // A logout would end the key's whole authentication (probe 13) - nothing was logged out.
+            assertThat(closed).isEmpty();
+        }
+    }
 }

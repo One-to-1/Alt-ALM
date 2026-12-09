@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "layout-transition",
+        "value": "*",
+        "files": [
+          "spa/src/App.css"
+        ],
+        "createdAt": "2026-12-04T10:38:53.634Z",
+        "reason": "Claude triage: the sliver panel is position:absolute (out of flow, nothing around it reflows) and its contents are laid out at fixed full width and only clipped, the same pattern as DetailRail's width transition; clip-path would cut the pane's lit ring and shadow, scaleX would squash its contents"
+      }
+    ]
+  }
+}
