@@ -519,6 +519,10 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   the sliver; the user chose alignment, accepting that an open OVERLAY covers the toolbar's right end until it closes.
   Collapsed, the record header has no height (grows with the opening), so the icons start at the top. Memo tabs got
   distinct icons: description = lines, the comment field (discovered) = bubble, any other memo = pen.
+  ⚙️ **Settings cog (2026-12-09, user: "collapse all the top right things into a settings menu")**: theme, panes
+  (frosted/solid), row density and Keyboard shortcuts now live in `shell/SettingsMenu.tsx` - a disclosure panel
+  (not role=menu: it holds toggle groups), Esc / outside press closes and refocuses the cog. The PROJECT PICKER and its
+  Read-only badge stay in the bar (where you are, not how it looks). `?` still opens the sheet. 1523 BFF + 454 SPA.
   🧭 **NEXT = P7** (implementation-plan.md, user 2026-12-03): P7a warm frosted-glass design system; P7b My Homepage with
   all six integration/migration panels (changes-since-T is a LIVE query - deletions need an ids-only marker, since
   `deleted-asset-infos` is 403 and `event-logs` 405); P7c rotate the API key from the portal (guard = user decision);
