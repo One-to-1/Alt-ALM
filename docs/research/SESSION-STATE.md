@@ -510,6 +510,10 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   gradient); Business Models said "Choose a model" with none to choose; Analysis View's tree took 40% of the width;
   the generator's checkbox labels wrapped to six lines (a bare `span` rule also flexed the InfoTip). 1522 BFF + 449 SPA.
   ⚠️ The homepage census and schema-drift picker show other projects' names: inspect them by DOM query, not screenshot.
+  🌳 **Test Plan tree lists tests (2026-12-09, user "yes")**: `TreeService.LEAVES` gains `test-folders -> tests`, so
+  a folder holding only tests draws an expander, tests hang under their folders (folders first, by name), Unattached
+  (-2) expands to its tests, revealing a test from the grid opens its folder chain (`leafPath`), and a test leaf draws
+  the Test Plan beaker. 1523 BFF + 449 SPA.
   🧭 **NEXT = P7** (implementation-plan.md, user 2026-12-03): P7a warm frosted-glass design system; P7b My Homepage with
   all six integration/migration panels (changes-since-T is a LIVE query - deletions need an ids-only marker, since
   `deleted-asset-infos` is 403 and `event-logs` 405); P7c rotate the API key from the portal (guard = user decision);

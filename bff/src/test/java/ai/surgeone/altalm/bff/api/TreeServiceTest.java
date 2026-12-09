@@ -249,17 +249,32 @@ class TreeServiceTest {
 
         // The root (0) is always open, so path() stops below it - as for every other tree.
         assertThat(path.ids()).containsExactly("19", "505");
-        assertThatThrownBy(() -> service.leafPath(PROJECT, "test-folders", "tests", "5"))
+        assertThatThrownBy(() -> service.leafPath(PROJECT, "test-folders", "test-sets", "5"))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
-    @DisplayName("other trees carry no leaves: Test Plan's tree stays folders only")
-    void otherTreesHaveNoLeaves() {
+    @DisplayName("Test Plan's tree hangs the tests under their folders, as ALM's does (user, 2026-12-09)")
+    void testPlanTreeCarriesTests() {
         when(metadata.fields(eq(PROJECT), any())).thenReturn(List.of());
+        // Folder 5 under the Subject root 2 holds only tests: it must still draw an expander.
         stubCollection("test-folders", Map.of("2", List.of("5")));
+        stubCollection("tests", Map.of("5", List.of("67"), "2", List.of("68")));
 
         TreeDto.Rows rows = service.rows(PROJECT, "test-folders", List.of("2"));
+
+        assertThat(rows.nodes()).extracting(TreeDto.Row::collection, TreeDto.Row::id).containsExactly(
+                org.assertj.core.groups.Tuple.tuple(null, "5"), org.assertj.core.groups.Tuple.tuple("tests", "68"));
+        assertThat(rows.nodes()).extracting(TreeDto.Row::hasChildren).containsExactly(true, false);
+    }
+
+    @Test
+    @DisplayName("a tree with no leaf collection stays its own records only: requirements")
+    void otherTreesHaveNoLeaves() {
+        when(metadata.fields(eq(PROJECT), any())).thenReturn(List.of());
+        stubCollection("requirements", Map.of("0", List.of("5")));
+
+        TreeDto.Rows rows = service.rows(PROJECT, "requirements", List.of("0"));
 
         assertThat(rows.nodes()).extracting(TreeDto.Row::collection).containsOnlyNulls();
         org.mockito.Mockito.verify(entities, org.mockito.Mockito.never()).page(eq(PROJECT), eq("tests"), any());

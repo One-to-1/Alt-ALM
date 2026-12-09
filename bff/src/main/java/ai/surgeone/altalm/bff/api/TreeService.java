@@ -34,11 +34,14 @@ public class TreeService {
      * Folder trees whose rows also carry the records filed in each folder, as leaves - tree collection -> the records'
      * collection, which points at its folder with {@code parent-id}.
      *
-     * <p>Only Test Lab: ALM's own Test Lab tree lists the test sets under their folders, and a test set is the way in to
+     * <p>Test Lab: ALM's own Test Lab tree lists the test sets under their folders, and a test set is the way in to
      * its instances. Without them the tree showed folders alone, and a folder holding only test sets drew as a leaf - so
      * nothing below it could be reached from Tree view (user report, 2026-12-04).
+     *
+     * <p>Test Plan: ALM's Test Plan tree lists the tests under their folders the same way (user, 2026-12-09, after the
+     * polish pass found Test Lab did and Test Plan did not).
      */
-    static final Map<String, String> LEAVES = Map.of("test-set-folders", "test-sets");
+    static final Map<String, String> LEAVES = Map.of("test-set-folders", "test-sets", "test-folders", "tests");
 
     /** Server-stated maximum rows per page (api-ref §4.4); over it, ALM answers 404, not a clamp. */
     private static final int MAX_PAGE = 2000;

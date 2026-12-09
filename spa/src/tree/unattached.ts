@@ -15,8 +15,8 @@ export const UNATTACHED_ID = '-2'
 const TREES: Readonly<Record<string, { leaves: boolean; holds: string }>> = {
   // Test Lab's tree draws test sets as leaves, so the node expands to them.
   'test-set-folders': { leaves: true, holds: 'test sets' },
-  // Test Plan's tree draws folders only; its tests are listed by opening the folder in the grid.
-  'test-folders': { leaves: false, holds: 'tests' },
+  // Test Plan's tree draws its tests as leaves too (2026-12-09).
+  'test-folders': { leaves: true, holds: 'tests' },
 }
 
 export function hasUnattached(collection: string): boolean {
