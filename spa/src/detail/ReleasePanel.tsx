@@ -5,6 +5,7 @@ import { EmptyState } from '../shell/EmptyState.tsx'
 import { InfoTip } from '../shell/InfoTip.tsx'
 import { releaseWindowProblem } from './releaseDates.ts'
 import { ReleaseTimeline } from './ReleaseTimeline.tsx'
+import { CycleBatch } from './CycleBatch.tsx'
 import { outcomeMessage } from './writeOutcome.ts'
 import './RunPanel.css'
 
@@ -133,6 +134,19 @@ export function ReleasePanel({
           releaseId={entityId}
           releaseStart={releaseStart}
           releaseEnd={releaseEnd}
+          onAdded={() => {
+            void load()
+            onChanged()
+          }}
+        />
+      )}
+      {writable && phase === 'ready' && (
+        <CycleBatch
+          project={project}
+          releaseId={entityId}
+          releaseStart={releaseStart}
+          releaseEnd={releaseEnd}
+          cycleEnds={cycles.map((c) => one(c, 'end-date'))}
           onAdded={() => {
             void load()
             onChanged()

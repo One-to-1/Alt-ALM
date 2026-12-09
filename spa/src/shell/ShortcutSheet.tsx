@@ -31,6 +31,7 @@ const GROUPS: { title: string; keys: [string[], string][] }[] = [
     keys: [
       [['↑', '↓'], 'Previous / next step'],
       [['P', 'F', 'B', 'N'], 'Passed / Failed / Blocked / N/A, then the next step'],
+      [['Ctrl', 'Alt', 'P'], 'Passed - ALM’s own key; Ctrl+Alt+F for Failed. Works while typing the result'],
       [['A'], 'Type the actual result'],
     ],
   },
