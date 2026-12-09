@@ -365,11 +365,19 @@
   box-shadow: 0 0 0 5px var(--surface);
 }
 
-/* The preview's sliver starts below the grid's toolbar (App measures it into --side-top), closed or open, so opening
-   is one movement - a width - and the grid's own tools are never under it. (Offsetting only the open state made the
-   pane jump down as it opened.) */
-.app-side-right.is-sliver .app-side-panel {
-  inset-block-start: var(--side-top, 0);
+/* Collapsed, the preview's sliver shows its section icons from the top, level with the menu's glyphs: the record
+   header has no height until the pane opens (user, 2026-12-09 - the hidden header was a blank band above the icons).
+   It grows in step with the width, on the same curve, so the icons move down once, with the opening. */
+.app-side-right.is-sliver .detail-head {
+  max-height: 240px;
+  transition: max-height 180ms cubic-bezier(0.2, 0.8, 0.2, 1), padding 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.app-side-right.is-sliver:not(.is-expanded) .detail-head {
+  max-height: 0;
+  padding-block: 0;
+  border-bottom-width: 0;
+  overflow: hidden;
 }
 
 /* Open over the main pane: the same glass, lifted. Over the main pane it floats over TEXT, and blur is not a
@@ -388,8 +396,8 @@
   opacity: 0;
 }
 
-/* Hidden, not removed: with display: none the header popped in as the pane opened and shoved the section icons
-   down mid-animation. visibility keeps the layout still; the icons just sit where they will be. */
+/* Hidden, not removed: display: none would pop the header in as the pane opened. It is also height-collapsed (above)
+   and grows with the opening, so the icons start at the top of the sliver and move down once, in step. */
 .app-side-right.is-sliver:not(.is-expanded) .splitter,
 .app-side-right.is-sliver:not(.is-expanded) .detail-head,
 .app-side-right.is-sliver:not(.is-expanded) .detail-alert {

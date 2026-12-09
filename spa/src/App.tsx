@@ -459,37 +459,9 @@ function App() {
     true,
   )
 
-  // Floating over the main pane, the preview starts BELOW the grid's toolbar: Filter, Columns, Favorites and Export
-  // stay reachable while a record is open (critique 2026-12-04 - text-occlusion on all of them).
-  // A callback ref (state, not useRef): the slot mounts only after the app has booted, and the effect must run then.
-  const [previewSlot, setPreviewSlot] = useState<HTMLDivElement | null>(null)
-  const [previewTop, setPreviewTop] = useState(0)
-  useEffect(() => {
-    const slot = previewSlot
-    const main = slot?.parentElement?.querySelector<HTMLElement>('.app-pane-main')
-    if (!slot || !main) return
-    const measure = () => {
-      const bars = main.querySelectorAll<HTMLElement>('.groupbar, .grid-toolbar')
-      const last = bars[bars.length - 1]
-      setPreviewTop(last ? Math.max(0, Math.round(last.getBoundingClientRect().bottom - slot.getBoundingClientRect().top)) : 0)
-    }
-    // The toolbar may not exist yet (the grid is still loading), and it can wrap taller: re-measure on any change to
-    // the pane's content or size. Directly, not via requestAnimationFrame - a browser pauses rAF in a window it is not
-    // painting, which left the offset at 0. One getBoundingClientRect per batch is cheap, and setState with an
-    // unchanged value does not re-render.
-    const schedule = () => measure()
-    measure()
-    const resize = new ResizeObserver(schedule)
-    resize.observe(main)
-    const mutation = new MutationObserver(schedule)
-    mutation.observe(main, { childList: true, subtree: true })
-    window.addEventListener('resize', schedule)
-    return () => {
-      resize.disconnect()
-      mutation.disconnect()
-      window.removeEventListener('resize', schedule)
-    }
-  }, [previewSlot, panel, collection, view, preview.docked, preview.expanded])
+  // The preview's sliver and its open overlay start level with the main pane and the menu (user, 2026-12-09). They used
+  // to start below the grid's toolbar so it stayed reachable (critique 2026-12-04), which left an empty notch above
+  // the sliver; the user chose alignment, accepting that an open overlay covers the toolbar's right end until it closes.
   const { show: showPreview, hide: hidePreview } = preview
   // Picking a record (or starting a new one) is asking to see it: the preview comes in. Clearing the
   // selection sends it away, since all it would show is "No record selected".
@@ -1457,12 +1429,8 @@ function App() {
         </main>
 
         <div
-          ref={setPreviewSlot}
           className={sideClass('right', preview)}
-          style={{
-            ['--side-open' as string]: `min(${detailWidth + 1}px, calc(100vw - 32px))`,
-            ['--side-top' as string]: `${previewTop}px`,
-          }}
+          style={{ ['--side-open' as string]: `min(${detailWidth + 1}px, calc(100vw - 32px))` }}
         >
         <div
           ref={preview.paneRef}
