@@ -103,6 +103,16 @@ public class OtaSidecarClient {
                 .timeout(Duration.ofMinutes(2)).GET().build());
     }
 
+    /**
+     * ALM's Libraries (probe 71), read-only: {@code {folders:[...], libraries:[{..., parts:[...], baselines:[...]}]}}.
+     * The sidecar lists each library's parts and baselines through a filter on the owning id.
+     */
+    public Outcome libraries(AlmProjectRef project) {
+        String query = "domain=" + enc(project.domain()) + "&project=" + enc(project.project());
+        return send(HttpRequest.newBuilder(URI.create(base + "/libraries?" + query))
+                .timeout(Duration.ofMinutes(2)).GET().build());
+    }
+
     /** The sidecar's own {@code GET /health}: process bitness and whether the OTA client is registered. */
     public Outcome health() {
         return send(HttpRequest.newBuilder(URI.create(base + "/health")).timeout(Duration.ofSeconds(5)).GET().build());

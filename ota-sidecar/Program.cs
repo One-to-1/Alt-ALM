@@ -23,6 +23,7 @@ namespace AltAlm.OtaSidecar
     ///                                              - ALM's Progress/Trend graph (read-only): {startDate, columns, rows, total}
     ///   GET  /bpm-models?domain&amp;project           - every Business Model (read-only): {models}
     ///   GET  /bpm-model?domain&amp;project&amp;id=N   - one model with its elements and paths (read-only)
+    ///   GET  /libraries?domain&amp;project            - library folders, libraries, their parts and baselines (read-only)
     ///
     /// Refuses: a Host other than localhost/127.0.0.1 (DNS rebinding), any request carrying Origin (a browser),
     /// and running as a 64-bit process (the OTA client is 32-bit and would fail later, less clearly).
@@ -177,6 +178,18 @@ namespace AltAlm.OtaSidecar
                     Send(ctx, 200, path == "/bpm-models"
                         ? ota.Run(domain, project, BpmModels.List)
                         : ota.Run(domain, project, td => BpmModels.Read(td, int.Parse(id))));
+                    return;
+                }
+                if (req.HttpMethod == "GET" && path == "/libraries")
+                {
+                    string domain = req.QueryString["domain"];
+                    string project = req.QueryString["project"];
+                    if (string.IsNullOrEmpty(domain) || string.IsNullOrEmpty(project))
+                    {
+                        Send(ctx, 400, new Dictionary<string, object> { { "error", "bad-request" } });
+                        return;
+                    }
+                    Send(ctx, 200, ota.Run(domain, project, Libraries.List));
                     return;
                 }
                 Send(ctx, 404, new Dictionary<string, object> { { "error", "no-route" } });

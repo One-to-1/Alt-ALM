@@ -3444,6 +3444,26 @@ SANDBOX WRITES (approved 2026-12-03), records KEPT, `ALTALM-PROBE-*` names: `scr
 - The 32-bit host exited with code 35 straight after a part `Post` twice, when the part loop used `break` inside
   `try`; with a flag instead it ran to the end.
 
+### Probe 71 continued - listing a library's parts and baselines (P7d step 2, 2026-12-09)
+
+READ-ONLY, sandbox: `probe-ota-library-inspect.ps1 -FieldNames` and the sidecar's new `GET /libraries`.
+
+- Field names (this client): folders `LIBFOL_ID/NAME/PARENT_ID/PATH/DESCRIPTION`; libraries `LIB_ID/NAME/PARENT_ID/TYPE/
+  DESCRIPTION/CREATED_BY/CREATION_DATE` (+ `LIB_CFR_*` cross-project fields); parts `LIBPRT_ID/NAME/LIB_ID/ROOT_ENTITY/
+  ROOT_KEY/ROOT_FILTER/ASSIGNED_ROOT_KEY`; baselines `BL_ID/NAME/LIB_ID/CAPTURE_STATE/IS_REPOSITORY_CAPTURED/DESCRIPTION/
+  CREATED_BY/CREATION_DATE`; baseline roots `BLR_ID/BL_ID/ROOT_ENTITY/ROOT_KEY/IS_OBSOLETE`.
+- ✅ **Settled: an unfiltered `LibraryPartFactory.NewList("")` is wrong.** It again listed library 1001's part under
+  library 1002 and did not list 1002's own. Through the factory's `TDFilter` with `Filter("LIBPRT_LIB_ID") = <id>` (C#,
+  late-bound - the sidecar), library 1002 lists exactly its `ALL_LISTS`/1045 part (id 1002) and library 1001 its
+  `TestFolder` part. Baselines filtered on `BL_LIB_ID` match the per-library lists (1001: 1001, 1002; 1002: 1003). The
+  sidecar also re-checks each row's owner field, so a row from another library can never be shown.
+- `TDFilter.Filter(field) = value` from PowerShell 5.1 (`$f.Filter('X') = 'v'`) hung the 32-bit host for minutes and
+  was stopped; the C# `InvokeMember(SetProperty, [field, value])` form answered in under 7 s for the whole module.
+- The library folder list is flat (`LibraryFolderFactory.NewList("")`: the root "Libraries", id 1, parent -1, in the
+  sandbox); libraries carry their folder in `LIB_PARENT_ID`. Dates come back as COM dates.
+- Still UNVERIFIED: whether `BaselineRootFactory` lists anything for a captured baseline (it listed none unfiltered);
+  the panel does not use it.
+
 ## Probe 69 - counting records and "changed since T" for the homepage (P7b, 2026-12-04)
 
 READ-ONLY (`scripts/probe/probe-census.py`): the sandbox and every enrolled project by alias, counts only.

@@ -46,7 +46,7 @@ class ModuleServiceTest {
     @DisplayName("S8: the PANELS exemption covers only panels, and no panel key is an ALM collection")
     void panelsAreTheOnlyExemption() {
         assertThat(ModuleService.PANELS).containsExactlyInAnyOrder("generator", "analysis-view", "dashboard-view",
-                "business-models", "homepage");
+                "business-models", "homepage", "libraries");
         assertThat(items()).filteredOn(i -> i.reach() == ModuleDto.Reach.READABLE && i.collection().isEmpty())
                 .extracting(ModuleDto.Item::key).containsExactlyInAnyOrderElementsOf(ModuleService.PANELS);
         for (String key : ModuleService.PANELS) {
@@ -59,8 +59,8 @@ class ModuleServiceTest {
     @DisplayName("every entry that is not readable explains itself")
     void unreachableEntriesCarryTheirReason() {
         assertThat(items())
+                // Empty since P7d (2026-12-09): Libraries was the last entry that was not readable.
                 .filteredOn(i -> i.reach() != ModuleDto.Reach.READABLE)
-                .isNotEmpty()
                 .allSatisfy(i -> assertThat(i.reason())
                         .as("entry '%s' is not readable and must say why", i.key())
                         .isNotBlank());
@@ -76,10 +76,11 @@ class ModuleServiceTest {
         assertThat(item("business-models").reach()).isEqualTo(ModuleDto.Reach.READABLE);
         assertThat(item("releases").reach()).isEqualTo(ModuleDto.Reach.READABLE);
 
-        // Libraries is a third case: every documented REST path 404s, but OTA has LibraryFactory and
-        // BaselineFactory (probe 60), so it waits on the Windows sidecar, not on a screen alone.
-        // ⚠️ The rail said NO_API until 2026-12-03 although the feasibility matrix already scored it OTA (#147).
-        assertThat(item("libraries").reach()).isEqualTo(ModuleDto.Reach.NEEDS_SIDECAR);
+        // Libraries: every documented REST path 404s, but OTA has LibraryFactory and BaselineFactory (probe 60).
+        // ⚠️ The rail said NO_API until 2026-12-03 although the feasibility matrix already scored it OTA (#147);
+        // NEEDS_SIDECAR until P7d (2026-12-09), now a panel that reads them through the sidecar (probe 71).
+        assertThat(item("libraries").reach()).isEqualTo(ModuleDto.Reach.READABLE);
+        assertThat(ModuleService.PANELS).contains("libraries");
 
         // The Dashboard entries were "sidecar only" until probe 61 tried REST: both are panels now -
         // Dashboard View since probe 65 found a page's cells at dashboard-pages/{id}/items.

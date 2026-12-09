@@ -1,0 +1,11 @@
+/* Libraries (P7d): index.css tokens only, on top of the shared analysis-panel layout. */
+
+.library-section {
+  margin: var(--space-3) 0 var(--space-2);
+}
+
+.library-note {
+  margin: var(--space-2) 0 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}

@@ -451,6 +451,15 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   🧭 **Left (2026-12-08)**: P7d step 2 (above), P7c key rotation (needs the user's guard decision), the polish pass,
   and the gap list (move to folder - parent-id write UNVERIFIED; multiple new cycles; runner shortcuts; Unattached
   folder).
+  📚 **P7d step 2 done - Libraries panel (2026-12-09)**: sidecar `GET /libraries` (`ota-sidecar/Libraries.cs`: flat
+  folders + libraries, each library's parts/baselines through a `TDFilter` on `LIBPRT_LIB_ID`/`BL_LIB_ID`, re-checked
+  per row - the unfiltered part list is wrong, now settled) -> `GET /api/libraries` (`LibraryService`: names part roots
+  over REST for `REQ`/`ALL_LISTS`/`RESOURCE_FOLDERS` with one `id[a OR b]` query each; `COMPONENT_FOLDER` is not looked
+  up (REST 403); an unknown table such as probe 71's `TestFolder` is flagged `recognised:false`; capture state 0-3 ->
+  NOT_CAPTURED/CAPTURING/FAILED/CAPTURED; memo descriptions as text) -> SPA `libraries/LibrariesPanel.tsx` (folder
+  tree, Content table, Baselines table with state badges, a note when a part cannot be baselined). Rail: Libraries is a
+  READABLE panel (`ModuleService.PANELS`); no rail entry is non-readable any more. 503 `needs-ota-sidecar` without the
+  add-on. **One list of everything left: `docs/plan/whats-left.md`.**
   1561 BFF + 417 SPA tests.
   🧭 **NEXT = P7** (implementation-plan.md, user 2026-12-03): P7a warm frosted-glass design system; P7b My Homepage with
   all six integration/migration panels (changes-since-T is a LIVE query - deletions need an ids-only marker, since

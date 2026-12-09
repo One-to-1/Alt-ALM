@@ -16,6 +16,7 @@ ota-sidecar/bin/Release/net48/altalm-ota-sidecar.exe --credentials <ALM_API_cred
 | `GET /time-graph?domain=D&project=P&type=progress\|trend&module=defect\|requirement\|test\|test-instance&since=yyyy-MM-dd[&groupBy=COL][&field=COL&cond=C]...` | ALM's Progress / Trend graph (probe 66), read-only: `GraphBuilder` with the module factory's `TDFilter` - `{startDate, columns, rows:[{name, cells}], total}`, rows one per day from `startDate`; "Empty graph data." is returned as no rows |
 | `GET /bpm-models?domain=D&project=P` | ALM's Business Models (probe 67), read-only: `{models:[{BPMM_ID, BPMM_NAME, BPMM_PARENT_ID, BPMM_NOTATION, ...}]}` |
 | `GET /bpm-model?domain=D&project=P&id=N` | one model with its elements (geometry, type, connector ends) and paths, read-only |
+| `GET /libraries?domain=D&project=P` | ALM's Libraries (probe 71), read-only: `{folders:[{LIBFOL_ID, LIBFOL_NAME, LIBFOL_PARENT_ID}], libraries:[{LIB_ID, LIB_NAME, LIB_PARENT_ID, ..., parts:[{LIBPRT_ROOT_ENTITY, LIBPRT_ROOT_KEY, ...}], baselines:[{BL_ID, BL_NAME, BL_CAPTURE_STATE, ...}]}]}` - parts and baselines filtered by their owning library id and re-checked per row (an unfiltered part list returned another library's part) |
 | `POST /rbt-policy?domain=D&project=P` | reads the four RBQM tables over OTA (read-only in ALM), writes `D__P.json` into `--policy-dir` (the BFF's `alt-alm.rbt.policy-dir`), returns it |
 
 Refused with 403: a `Host` other than `localhost`/`127.0.0.1` (DNS rebinding), any request carrying `Origin`
