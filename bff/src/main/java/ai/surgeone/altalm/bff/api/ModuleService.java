@@ -39,7 +39,7 @@ public class ModuleService {
      * security allowlist, so "generator" stays out of both.
      */
     public static final java.util.Set<String> PANELS = java.util.Set.of("generator", "analysis-view", "dashboard-view",
-            "business-models", "homepage");
+            "business-models", "homepage", "libraries");
 
     /** The rail, in ALM's own order and grouping. */
     public ModuleDto.Rail rail() {
@@ -59,11 +59,9 @@ public class ModuleService {
 
                 new ModuleDto.Group("Management", List.of(
                         item("releases", "Releases", "releases", ModuleDto.Reach.READABLE, ""),
-                        item("libraries", "Libraries", "", ModuleDto.Reach.NEEDS_SIDECAR,
-                                "Libraries and baselines are absent from REST (every documented path "
-                                        + "404s), but OTA has LibraryFactory and BaselineFactory "
-                                        + "(probe 60); no enrolled project has a library yet (probe 68), "
-                                        + "so nothing renders them"))),
+                        // A panel (P7d): REST has no library or baseline resource (every documented path 404s);
+                        // the sidecar reads them over OTA (probe 71), and the panel says so when it is absent.
+                        new ModuleDto.Item("libraries", "Libraries", "", ModuleDto.Reach.READABLE, ""))),
 
                 new ModuleDto.Group("Requirements", List.of(
                         item("requirements", "Requirements", "requirements",

@@ -23,6 +23,7 @@ import { HomePanel } from './home/HomePanel.tsx'
 import { AnalysisPanel } from './analysis/AnalysisPanel.tsx'
 import { DashboardPanel } from './analysis/DashboardPanel.tsx'
 import { BusinessModelsPanel } from './bpm/BusinessModelsPanel.tsx'
+import { LibrariesPanel } from './libraries/LibrariesPanel.tsx'
 import {
   ChevronLeft,
   Close,
@@ -111,7 +112,7 @@ const MODULES = [
  * generator). ⚠️ Never in {@link COLLECTIONS}: those are interpolated into `/api/grid/{c}`, and the
  * BFF's matching rule (`ModuleService.PANELS`) keeps them off its collection allowlist too.
  */
-const PANELS = ['generator', 'analysis-view', 'dashboard-view', 'business-models', 'homepage'] as const
+const PANELS = ['generator', 'analysis-view', 'dashboard-view', 'business-models', 'homepage', 'libraries'] as const
 type Panel = (typeof PANELS)[number]
 
 /** The slot class of a side pane: docked (pinned, full width) or a sliver that may be expanded over the main pane. */
@@ -127,6 +128,7 @@ const PANEL_LABELS: Record<Panel, string> = {
   'dashboard-view': 'Dashboard View',
   'business-models': 'Business Models',
   homepage: 'My Homepage',
+  libraries: 'Libraries',
 }
 
 function isPanel(value: string | null): value is Panel {
@@ -1289,6 +1291,10 @@ function App() {
         ) : panel === 'business-models' ? (
           <main id="main" tabIndex={-1} className="app-pane app-pane-main app-pane-panel" aria-label="Business Models">
             {selectedProjectKey && <BusinessModelsPanel key={selectedProjectKey} project={selectedProjectKey} />}
+          </main>
+        ) : panel === 'libraries' ? (
+          <main id="main" tabIndex={-1} className="app-pane app-pane-main app-pane-panel" aria-label="Libraries">
+            {selectedProjectKey && <LibrariesPanel key={selectedProjectKey} project={selectedProjectKey} />}
           </main>
         ) : panel === 'generator' ? (
           <main id="main" tabIndex={-1} className="app-pane app-pane-main app-pane-panel" aria-label="Record Generator">

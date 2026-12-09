@@ -1961,6 +1961,58 @@ export function fetchBpmModel(project: string, id: string): Promise<BpmModelDeta
   return apiGet<BpmModelDetail>(`/api/business-models/${encodeURIComponent(id)}${projectQuery(project)}`)
 }
 
+/** Libraries (P7d, probe 71), read through the OTA sidecar. */
+export interface LibraryFolder {
+  id: string | null
+  name: string | null
+  parentId: string | null
+}
+
+/** A library part: the root ALM copies into each baseline. `recognised` is false for a table this build does not know. */
+export interface LibraryPart {
+  id: string | null
+  name: string | null
+  table: string | null
+  rootId: string | null
+  kind: string | null
+  collection: string | null
+  rootName: string | null
+  recognised: boolean
+}
+
+export type BaselineState = 'NOT_CAPTURED' | 'CAPTURING' | 'FAILED' | 'CAPTURED'
+
+export interface LibraryBaseline {
+  id: string | null
+  name: string | null
+  state: BaselineState | null
+  repositoryCaptured: boolean
+  description: string | null
+  createdBy: string | null
+  created: string | null
+}
+
+export interface Library {
+  id: string | null
+  name: string | null
+  folderId: string | null
+  description: string | null
+  createdBy: string | null
+  created: string | null
+  parts: LibraryPart[]
+  baselines: LibraryBaseline[]
+}
+
+export interface LibrariesView {
+  folders: LibraryFolder[]
+  libraries: Library[]
+}
+
+/** 503 `needs-ota-sidecar` (reason in `detail`) where the server runs no sidecar. */
+export function fetchLibraries(project: string): Promise<LibrariesView> {
+  return apiGet<LibrariesView>(`/api/libraries${projectQuery(project)}`)
+}
+
 /** Dashboard View (#125), read over REST (probe 65). Folders share the Analysis View's shape. */
 export interface DashboardPage {
   id: string

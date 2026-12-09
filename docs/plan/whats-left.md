@@ -9,14 +9,14 @@ file in the same PR that finishes it.
 
 P0, P1, P2, P3, P4a, P4b and P5 are complete, and so is the deployment track (office server at
 `192.168.2.181:8080`). P7a (the glass design) and P7b (all six My Homepage cards) are complete. The
-UI critique fixes (#74–#84, including browser Back and resizable columns) are merged.
-Tests: 1561 BFF + 417 SPA green.
+UI critique fixes (#74–#84, including browser Back and resizable columns) are merged, and P7d's read-only
+Libraries panel is built (2026-12-09).
+Tests: 1565 BFF + 422 SPA green.
 
 ## 1. Next up — no decision needed
 
 | # | Item | Notes |
 |---|---|---|
-| 1 | **P7d step 2: read-only Libraries panel** | Sidecar `GET /libraries` → BFF proxy → SPA panel; rail entry Libraries goes from NEEDS_SIDECAR to a panel. Plan and OTA facts in SESSION-STATE (probe 71). Built against sandbox library 1002. |
 | 2 | **Polish pass** | A Firefox walk through every module after P7d, fixing what it finds in one batch. |
 | 3 | **Re-run the probe-68 library census** | The last run got "Failed to Connect Project" on the other projects (possibly OTA sessions leaked by crashed runs). Read-only. Until it runs, "no project has libraries" stays UNVERIFIED. |
 | 4 | **Gap list** | Move a record to another folder (the `parent-id` write is UNVERIFIED and needs a sandbox probe first); create several new cycles at once; runner keyboard shortcuts; the "Unattached" test-set folder. |
@@ -44,6 +44,5 @@ Build them only if they are wanted:
 ## 4. Housekeeping
 
 - `-Pcontract` (the live contract suite) has not been re-run since 2026-08-21. Run it with the local BFF stopped.
-- Library parts: the per-library part list needs a `LIBPRT_LIB_ID` filter. Whether `BaselineRootFactory` can be
-  filtered is UNVERIFIED (it listed no roots).
-- The office server is deployed through #85. Later PRs are docs and probes only, so redeploy with P7d.
+- Whether `BaselineRootFactory` lists anything is UNVERIFIED (it listed no roots); the Libraries panel does not use it.
+- Libraries v2 (if wanted): compare two baselines, and links from a part to its folder in Test Plan / Requirements.
