@@ -35,6 +35,8 @@ import { ReleasePanel } from './ReleasePanel.tsx'
 import { RecordEditor } from './RecordEditor.tsx'
 import { CommentBox } from './CommentBox.tsx'
 import { DeleteRecord } from './DeleteRecord.tsx'
+import { MoveRecord } from './MoveRecord.tsx'
+import { moveTree } from './move.ts'
 import { RecordTools } from './RecordTools.tsx'
 import { DetailRail, type RailTab } from './DetailRail.tsx'
 import {
@@ -83,6 +85,8 @@ interface Props {
   onDeleted?: (id: string) => void
   /** A copy was made (or may have been: null id). Omitting it hides Duplicate, as omitting onDeleted hides Delete. */
   onDuplicated?: (id: string | null) => void
+  /** The record moved to another parent (or may have: an unknown outcome). Omitting it hides Move to…. */
+  onMoved?: () => void
 }
 
 /**
@@ -207,6 +211,7 @@ export function DetailPane({
   onDrillIn,
   onDeleted,
   onDuplicated,
+  onMoved,
 }: Props) {
   const [data, setData] = useState<GridResponse | null>(null)
   const [status, setStatus] = useState<Status>('idle')
@@ -233,6 +238,7 @@ export function DetailPane({
   /** The memo field open in the memo editor (P5), or null. One at a time, and never the comment field. */
   const [editingMemo, setEditingMemo] = useState<string | null>(null)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
+  const [moving, setMoving] = useState(false)
   /**
    * Which memo field is this entity's comment field, or null for "none, or not known yet".
    *
@@ -339,6 +345,8 @@ export function DetailPane({
     // Nor an open delete confirmation — a dialog naming one record while the pane has moved to
     // another is how the wrong row gets deleted by someone who read the dialog before it moved.
     setConfirmingDelete(false)
+    // Nor a move picker: it would move whichever record the pane had moved on to.
+    setMoving(false)
   }, [entityId, collection, project])
 
   /**
@@ -625,7 +633,7 @@ export function DetailPane({
             </span>
           )}
           <div className="detail-actions">
-          {data.writable && !editing && !confirmingDelete && tab === DETAILS && (
+          {data.writable && !editing && !confirmingDelete && !moving && tab === DETAILS && (
             <button
               type="button"
               className="detail-edit"
@@ -638,7 +646,7 @@ export function DetailPane({
               Edit
             </button>
           )}
-          {!editing && !confirmingDelete && (
+          {!editing && !confirmingDelete && !moving && (
             <RecordTools
               key={`${collection}/${row.id}`}
               project={project}
@@ -646,6 +654,14 @@ export function DetailPane({
               id={row.id}
               writable={data.writable}
               onDuplicated={onDuplicated}
+              onMove={
+                data.writable && onMoved && moveTree(collection)
+                  ? () => {
+                      setTab(DETAILS)
+                      setMoving(true)
+                    }
+                  : undefined
+              }
               // Only offered where a host can act on the answer. Without `onDeleted` the row would vanish from ALM
               // while the grid and this pane went on displaying it. The confirmation lives on the Details section.
               onDelete={
@@ -706,8 +722,27 @@ export function DetailPane({
           />
         )}
 
+        {tab === DETAILS && moving && onMoved && (
+          <MoveRecord
+            // Remount per record: a picker that outlived the row it names would move whichever record was open.
+            key={`move/${collection}/${row.id}`}
+            project={project}
+            collection={collection}
+            id={row.id}
+            name={title}
+            currentParentId={row.values['parent-id']?.[0] ?? null}
+            onMoved={() => {
+              setMoving(false)
+              setReloadToken((n) => n + 1)
+              onMoved()
+            }}
+            onCancel={() => setMoving(false)}
+          />
+        )}
+
         {tab === DETAILS &&
           !confirmingDelete &&
+          !moving &&
           (editing ? (
             <RecordEditor
               // Remount when the record changes so no draft can outlive the row it belongs to.

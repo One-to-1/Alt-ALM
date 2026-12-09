@@ -1,0 +1,114 @@
+/* "Move to…": sits in the detail body in place of the field table, like the delete confirmation, so the pane's header
+   still names the record being moved. index.css tokens only. */
+
+.move-record {
+  padding: var(--space-4);
+}
+
+.move-record-title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.move-record-hint {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.move-record-tree {
+  max-height: 50vh;
+  overflow: auto;
+  margin: 0 0 var(--space-3);
+  padding: var(--space-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.move-record-tree ul {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 var(--space-3);
+}
+
+.move-record-tree > ul {
+  padding-left: 0;
+}
+
+.move-record-node {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.move-record-toggle,
+.move-record-pick {
+  font: inherit;
+  border: 0;
+  background: none;
+  color: var(--text-h);
+  cursor: pointer;
+}
+
+.move-record-toggle {
+  width: 20px;
+  padding: 0;
+  color: var(--text-muted);
+}
+
+.move-record-toggle:disabled {
+  visibility: hidden;
+}
+
+.move-record-pick {
+  flex: 1;
+  min-width: 0;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.move-record-pick:hover:not(:disabled) {
+  background: var(--surface-alt);
+}
+
+.move-record-pick[aria-pressed='true'] {
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.move-record-pick:disabled {
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.move-record-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.move-record-actions button {
+  font: inherit;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-h);
+  cursor: pointer;
+}
+
+.move-record-actions .move-record-confirm {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-fill);
+}
+
+.move-record-actions button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

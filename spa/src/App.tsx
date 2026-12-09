@@ -1533,6 +1533,10 @@ function App() {
               setSelectedRowId(null)
               setListReloadToken((n) => n + 1)
             }}
+            onMoved={() => {
+              // The record stays selected; the list and tree re-read so it shows under its new parent.
+              setListReloadToken((n) => n + 1)
+            }}
             onDuplicated={(id) => {
               // The list must show the copy either way; select it when its id is known (an unknown outcome
               // without one leaves the original selected - the reloaded list is where to look).

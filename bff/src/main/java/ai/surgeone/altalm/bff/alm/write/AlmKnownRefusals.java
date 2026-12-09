@@ -38,7 +38,10 @@ public final class AlmKnownRefusals {
             // answers B->A after A->B between two defects, again with one row after (probe 44 §3).
             Pattern.compile("^These requirements are already traced"),
             Pattern.compile("^Duplicate coverage"),
-            Pattern.compile("^These entities are already linked"));
+            Pattern.compile("^These entities are already linked"),
+            // Probe 72 §5: a parent-id PUT that would put a test folder, or a requirement, under one of its own
+            // descendants answers this 500, and a re-read shows parent-id and hierarchical-path unchanged (2 of 2).
+            Pattern.compile("^A parent item cannot be placed under one of its sub-items"));
 
     private AlmKnownRefusals() {
     }

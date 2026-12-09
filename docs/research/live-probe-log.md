@@ -3413,6 +3413,26 @@ READ-ONLY (`scripts/probe/probe-ota-libraries.ps1`), every enrolled project by a
   PowerShell's `.Count` of `NewList('')`'s result; probe 71 found that read 0 for a factory that held a library, and
   on PROJECT-5 the list is actually **null**. The sandbox did hold 0 (re-checked before probe 71 wrote anything).
 
+## Probe 72 - moving a record to another parent: a `parent-id` PUT (gap list, 2026-12-09)
+
+SANDBOX WRITES, records KEPT, `ALTALM-PROBE-*` names: `scripts/probe/probe-move.py`. Judged on re-reads; the
+before/after diff showed exactly the 13 created rows plus the requirement root's `ver-stamp` (two children filed
+under it) - no surprises.
+
+- ✅ **A PUT of `parent-id` moves the record** - HTTP 200 and the re-read shows the new parent - for a **test** (between
+  test folders), a **test folder**, a **requirement**, a **test set** (between test-set folders) and a **test-set folder**.
+- ✅ **The subtree comes with it**: a moved test folder keeps its test (the test's `parent-id` is still the folder); a
+  moved requirement's child keeps its parent, and ALM rewrites `hierarchical-path` for the node AND its descendants
+  (`AAAABXAAA` -> `AAAABYAAA`, child `AAAABYAAAAAA`).
+- ✅ **A cycle is refused and commits nothing**: a test folder under its own child, and a requirement under its own
+  grandchild, both answer **500 `A parent item cannot be placed under one of its sub-items.`**, and the re-read shows
+  `parent-id` and `hierarchical-path` unchanged (2 of 2). Now in `AlmKnownRefusals`, so it reaches the user as REJECTED.
+- Through the BFF (office server, the SPA's request shape): `PUT /api/records/tests/67 {fields:{parent-id}, expectedValues:
+  {parent-id: <current>}}` COMMITTED and read back; the same write with a stale baseline was refused 409
+  `version-conflict` and nothing moved.
+- Not probed: sibling order (ALM's Move Up/Down), resources and resource folders, a test set directly under the
+  test-set root folder.
+
 ## Probe 71 - creating a library and a baseline over OTA in the sandbox (P7d, 2026-12-08)
 
 SANDBOX WRITES (approved 2026-12-03), records KEPT, `ALTALM-PROBE-*` names: `scripts/probe/probe-ota-library-create.ps1`
