@@ -514,6 +514,11 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   a folder holding only tests draws an expander, tests hang under their folders (folders first, by name), Unattached
   (-2) expands to its tests, revealing a test from the grid opens its folder chain (`leafPath`), and a test leaf draws
   the Test Plan beaker. 1523 BFF + 449 SPA.
+  🪟 **Preview pane aligned (2026-12-09, user)**: the sliver and its open overlay now start level with the main pane
+  and the menu - the `--side-top` offset (critique 2026-12-04, kept the grid toolbar clear) left an empty notch above
+  the sliver; the user chose alignment, accepting that an open OVERLAY covers the toolbar's right end until it closes.
+  Collapsed, the record header has no height (grows with the opening), so the icons start at the top. Memo tabs got
+  distinct icons: description = lines, the comment field (discovered) = bubble, any other memo = pen.
   🧭 **NEXT = P7** (implementation-plan.md, user 2026-12-03): P7a warm frosted-glass design system; P7b My Homepage with
   all six integration/migration panels (changes-since-T is a LIVE query - deletions need an ids-only marker, since
   `deleted-asset-infos` is 403 and `event-logs` 405); P7c rotate the API key from the portal (guard = user decision);

@@ -228,6 +228,26 @@ export function Text(props: IconProps) {
   )
 }
 
+/** A record's comment thread: a speech bubble, so it no longer looks like the description beside it. */
+export function Comment(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M3.5 3h9A1.5 1.5 0 0 1 14 4.5v5A1.5 1.5 0 0 1 12.5 11H7.5L4.5 13.5V11h-1A1.5 1.5 0 0 1 2 9.5v-5A1.5 1.5 0 0 1 3.5 3Z" />
+    </Svg>
+  )
+}
+
+/** Any other memo field (a project's own "Rich Text", say): a pen over a line, written text that is not the description. */
+export function Pen(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M10.25 3.25 12.75 5.75 6 12.5H3.5V10Z" />
+      <path d="M8.75 4.75 11.25 7.25" />
+      <path d="M9 13.25h4" />
+    </Svg>
+  )
+}
+
 /** Attachments: a paperclip, the one icon everyone reads without a label. */
 export function Paperclip(props: IconProps) {
   return (

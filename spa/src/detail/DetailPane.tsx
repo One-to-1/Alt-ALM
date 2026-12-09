@@ -44,6 +44,8 @@ import {
   Beaker,
   Bug,
   Clock,
+  Comment,
+  Pen,
   Search,
   Stack,
   Coverage,
@@ -590,7 +592,9 @@ export function DetailPane({
     ...memos.map((col) => ({
       id: col.name,
       label: col.label || col.name,
-      icon: <Text />,
+      // One glyph per kind (user, 2026-12-09: Description, Comments and Rich Text all drew the same lines): the
+      // description keeps the text lines, the comment field - discovered, never assumed - a bubble, any other memo a pen.
+      icon: col.name === commentField ? <Comment /> : col.name === 'description' ? <Text /> : <Pen />,
       filled: memoText(col) !== '',
     })),
     ...(risk.length > 0
