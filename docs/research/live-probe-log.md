@@ -3413,6 +3413,21 @@ READ-ONLY (`scripts/probe/probe-ota-libraries.ps1`), every enrolled project by a
   PowerShell's `.Count` of `NewList('')`'s result; probe 71 found that read 0 for a factory that held a library, and
   on PROJECT-5 the list is actually **null**. The sandbox did hold 0 (re-checked before probe 71 wrote anything).
 
+## Probe 73 - ALM's "Unattached" is `parent-id` -2 (gap list, 2026-12-09)
+
+SANDBOX WRITES: `scripts/probe/probe-unattached.py`. Two folders created and DELETED (the question); their test set
+and test KEPT. Diff: exactly the set and the test added - the folders came and went within the run.
+
+- ✅ **`DELETE test-set-folders/{id}` with no flag** (HTTP 200) removes the folder (re-read 404) and re-parents its test
+  set to **`parent-id` -2**. **`DELETE test-folders/{id}`** does the same to its test: `parent-id` -2. This is the
+  documented `force-delete-children=n` default ("relocates children to Unattached"), now observed.
+- ✅ **-2 is a sentinel, not a row**: `GET test-set-folders/-2` and `GET test-folders/-2` are both 404. The sandbox's
+  built-in test set 0 already sat at -2 (probe 69), i.e. in Unattached.
+- Through the BFF, unchanged code already reads it: `/api/tree/test-set-folders/rows?parentId=-2` returns sets 701 and
+  0 as leaves, `/api/grid/tests?filter=parent-id:-2` returns test 69. The SPA now draws the node (synthesised).
+- Not probed: `force-delete-children=y`; requirements (no Unattached in ALM's Requirements tree); a folder delete
+  through OTA (CLAUDE.md: OTA folder deletes leave tests behind - whether at -2 is UNVERIFIED).
+
 ## Probe 72 - moving a record to another parent: a `parent-id` PUT (gap list, 2026-12-09)
 
 SANDBOX WRITES, records KEPT, `ALTALM-PROBE-*` names: `scripts/probe/probe-move.py`. Judged on re-reads; the

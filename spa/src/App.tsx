@@ -24,6 +24,8 @@ import { AnalysisPanel } from './analysis/AnalysisPanel.tsx'
 import { DashboardPanel } from './analysis/DashboardPanel.tsx'
 import { BusinessModelsPanel } from './bpm/BusinessModelsPanel.tsx'
 import { LibrariesPanel } from './libraries/LibrariesPanel.tsx'
+import { UnattachedNote } from './tree/UnattachedNote.tsx'
+import { isUnattached, unattachedRow } from './tree/unattached.ts'
 import {
   ChevronLeft,
   Close,
@@ -1499,7 +1501,8 @@ function App() {
               // `requirements` that node is itself a requirement; for `tests` it is a test folder.
               // Both are the right `parent-id`, which is why this reads the scope rather than
               // knowing anything about which collection parents which.
-              parentId={folder?.id}
+              // ALM's Unattached (probe 73) is a sentinel, not a folder: nothing is created into it.
+              parentId={folder && !isUnattached(treeCollection, folder.id) ? folder.id : undefined}
               parentLabel={folder?.name}
               // ⚠️ Whether a parent is REQUIRED, not whether one happens to be selected. A tree
               // collection with no folder open cannot be created into at all: its root parent-id is
@@ -1514,6 +1517,15 @@ function App() {
                 if (id) setSelectedRowId(id)
               }}
               onCancel={() => setCreating(false)}
+            />
+          ) : showTree && treeCollection && isUnattached(treeCollection, selectedRowId)
+              && treeRowId === selectedRowId ? (
+            <UnattachedNote
+              collection={treeCollection}
+              onList={() => {
+                const row = unattachedRow(treeCollection, '')
+                if (row) handleOpenInGrid(row)
+              }}
             />
           ) : (
           <DetailPane

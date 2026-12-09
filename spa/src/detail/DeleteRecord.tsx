@@ -5,6 +5,7 @@ import { outcomeMessage } from './writeOutcome.ts'
 import './RecordEditor.css'
 import './DeleteRecord.css'
 import { recordNoun } from '../shell/nouns.ts'
+import { hasUnattached } from '../tree/unattached.ts'
 
 interface Props {
   project: string
@@ -148,8 +149,12 @@ export function DeleteRecord({
               it is not a count. */}
           <p className="delete-record-orphans" role="alert">
             ALM does not delete what is filed underneath. Anything under this record — including
-            records in other modules, such as tests under a test folder — stays in the project with
-            nothing listing it. <strong>Alt-ALM has not checked whether there is anything.</strong>
+            records in other modules, such as tests under a test folder —{' '}
+            {hasUnattached(collection)
+              ? // Probe 73: a folder delete re-parents its records to -2, which the tree shows as Unattached.
+                'moves to Unattached, at the bottom of the tree, and stays in the project.'
+              : 'stays in the project with nothing listing it.'}{' '}
+            <strong>Alt-ALM has not checked whether there is anything.</strong>
           </p>
 
           <p className="delete-record-note">This cannot be undone from Alt-ALM.</p>

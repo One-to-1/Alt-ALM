@@ -467,6 +467,11 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   "Move to…" -> `detail/MoveRecord.tsx` (lazy picker over `/api/tree/{c}/children`, the record itself left out, its
   current parent marked and disabled; one `updateRecord` with `parent-id` as the baseline, so a record moved by someone
   else is a 409). Trees in `detail/move.ts`. No BFF change beyond the refusal.
+  🗂️ **Unattached (2026-12-09, probe 73)**: a folder delete without force re-parents its tests / test sets to `parent-id`
+  -2 (no row). `tree/unattached.ts` synthesises an "Unattached" node after the root's children in the test-folders
+  and test-set-folders trees (Test Lab expands to the sets; Test Plan lists its tests by opening it in the grid);
+  selecting it shows `tree/UnattachedNote.tsx` instead of a 404 detail; nothing is created into it; the move picker
+  never offers it. The delete confirmation for those folders now says where the contents go. SPA-only.
   1561 BFF + 417 SPA tests.
   🧭 **NEXT = P7** (implementation-plan.md, user 2026-12-03): P7a warm frosted-glass design system; P7b My Homepage with
   all six integration/migration panels (changes-since-T is a LIVE query - deletions need an ids-only marker, since

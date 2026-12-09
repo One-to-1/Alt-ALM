@@ -56,7 +56,8 @@ describe('TreeGrid with leaves', () => {
     )
     expect(await screen.findByText('Smoke set')).toBeTruthy()
     expect(screen.getByText('Regression')).toBeTruthy()
-    expect(container.querySelectorAll('.treegrid-icon.is-folder')).toHaveLength(2) // root + folder 18
+    // root + folder 18 + ALM's Unattached (probe 73)
+    expect(container.querySelectorAll('.treegrid-icon.is-folder')).toHaveLength(3)
     expect(container.querySelectorAll('.treegrid-icon.is-leaf')).toHaveLength(1)
   })
 
@@ -110,3 +111,57 @@ describe('TreeGrid with leaves', () => {
     expect(screen.queryByText('505')).toBeNull()
   })
 })
+
+describe("ALM's Unattached (probe 73)", () => {
+  function stubWithUnattached(collection: string) {
+    const calls: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        const path = String(url)
+        calls.push(path)
+        const body = path.includes('/api/tree/roots')
+          ? [{ collection, root: { id: '0', name: 'Root', parentId: null, hasChildren: true }, error: null }]
+          : {
+              collection,
+              writable: true,
+              columns: [{ name: 'name', label: 'Name', type: 'STRING' }],
+              parentIds: [],
+              nodes: path.includes('parentId=0')
+                ? [row('5', '0', 'Regression')]
+                : path.includes('parentId=-2')
+                  ? [row('701', '-2', 'Orphaned set', { collection: 'test-sets' })]
+                  : [],
+              exact: true,
+            }
+        return { ok: true, status: 200, json: async () => body }
+      }),
+    )
+    return calls
+  }
+
+  it('Test Lab draws Unattached after the folders, and it expands to the sets filed at -2', async () => {
+    const calls = stubWithUnattached('test-set-folders')
+    const onSelect = vi.fn()
+    render(<TreeGrid project="D/P" collection="test-set-folders" selectedId={null} onSelect={onSelect} />)
+    await screen.findByText('Regression')
+    const names = [...document.querySelectorAll('tbody tr')].map((tr) => tr.textContent ?? '')
+    expect(names.findIndex((t) => t.includes('Unattached'))).toBeGreaterThan(names.findIndex((t) => t.includes('Regression')))
+    await userEvent.click(screen.getByText('Unattached'))
+    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: '-2' }))
+    expect(await screen.findByText('Orphaned set')).toBeTruthy()
+    expect(calls.some((c) => c.includes('/rows?') && c.includes('parentId=-2'))).toBe(true)
+  })
+
+  it('Test Plan draws it with no expander (its tests open in the grid); requirements have none', async () => {
+    stubWithUnattached('test-folders')
+    const { unmount } = render(<TreeGrid project="D/P" collection="test-folders" selectedId={null} onSelect={() => {}} />)
+    expect(await screen.findByText('Unattached')).toBeTruthy()
+    unmount()
+    stubWithUnattached('requirements')
+    render(<TreeGrid project="D/P" collection="requirements" selectedId={null} onSelect={() => {}} />)
+    await screen.findByText('Regression')
+    expect(screen.queryByText('Unattached')).toBeNull()
+  })
+})
+
