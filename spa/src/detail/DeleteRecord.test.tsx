@@ -76,6 +76,15 @@ describe('the confirmation', () => {
     expect(screen.getByRole('alert').textContent).toContain('other modules')
   })
 
+  it('a folder delete says where ALM puts what was in it (probe 73: Unattached)', () => {
+    respondWith(200, COMMITTED)
+    render(<DeleteRecord {...PROPS} collection="test-set-folders" />)
+    expect(screen.getByRole('alert').textContent).toContain('moves to Unattached')
+    cleanup()
+    render(<DeleteRecord {...PROPS} />)
+    expect(screen.getByRole('alert').textContent).toContain('nothing listing it')
+  })
+
   it('does not write anything until Delete is pressed', async () => {
     const fetchMock = respondWith(200, COMMITTED)
     const onCancel = vi.fn()

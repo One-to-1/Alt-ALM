@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { GridColumn, TreeRow } from '../api/client.ts'
 import { ApiError, fetchTreeRoots, fetchTreeRows } from '../api/client.ts'
+import { unattachedRow } from './unattached.ts'
 import { renderCell } from '../grid/renderers.tsx'
 import { useRowKeys } from '../grid/rowKeys.ts'
 import { ChevronDown, ChevronRight, Doc, FolderIcon, Stack } from '../shell/icons.tsx'
@@ -280,8 +281,14 @@ export function TreeGrid({
       }
     }
     walk(root.id, 1)
+    // ALM's "Unattached" (probe 73): drawn once the root's own level has loaded, after its folders.
+    const unattached = expanded.has(root.id) && children[root.id] ? unattachedRow(collection, root.id) : null
+    if (unattached) {
+      out.push({ row: unattached, depth: 1 })
+      walk(unattached.id, 2)
+    }
     return out
-  }, [root, children, expanded])
+  }, [root, children, expanded, collection])
 
   const folderTree = collection.endsWith('-folders')
 

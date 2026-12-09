@@ -1,0 +1,30 @@
+/* The Unattached node's stand-in for a detail pane. index.css tokens only. */
+
+.unattached-note {
+  padding: var(--space-4);
+  color: var(--text);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+.unattached-note h2 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-md);
+  color: var(--text-h);
+}
+
+.unattached-note p {
+  margin: 0 0 var(--space-2);
+  max-width: 60ch;
+}
+
+.unattached-note button {
+  font: inherit;
+  margin-top: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-h);
+  cursor: pointer;
+}
