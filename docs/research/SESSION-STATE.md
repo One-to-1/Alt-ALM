@@ -500,6 +500,16 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   right-aligned text headers; "2 baselines" wrapped. The project picker is switched by index computed locally, so no
   project name enters the conversation.
   1561 BFF + 417 SPA tests.
+  🧹 **Polish pass DONE (2026-12-09)**: a Firefox walk of every module on the office server (light + dark; a
+  vertical-clipping detector run on each). Fixed in one batch: detail-rail labels clipped their descenders (`/ 1`
+  line-height in an overflow-hidden box: "Coveraqe"); a test's Subject showed a raw folder id - ALM types its
+  `parent-id` as a Number, now `ParentName` looks the folder up (Unattached -2 named without a request); single numbers
+  in the detail field list sat right-aligned a pane away from their label; a run listed "Run Steps" twice (ALM's
+  run-steps relation duplicated the step panel - dropped for runs); the Runs "no New" hint had no style and ran into
+  the crumb; the census's current-row marker drew on both edges in Firefox (inset box-shadow in a collapsed table ->
+  gradient); Business Models said "Choose a model" with none to choose; Analysis View's tree took 40% of the width;
+  the generator's checkbox labels wrapped to six lines (a bare `span` rule also flexed the InfoTip). 1522 BFF + 449 SPA.
+  ⚠️ The homepage census and schema-drift picker show other projects' names: inspect them by DOM query, not screenshot.
   🧭 **NEXT = P7** (implementation-plan.md, user 2026-12-03): P7a warm frosted-glass design system; P7b My Homepage with
   all six integration/migration panels (changes-since-T is a LIVE query - deletions need an ids-only marker, since
   `deleted-asset-infos` is 403 and `event-logs` 405); P7c rotate the API key from the portal (guard = user decision);

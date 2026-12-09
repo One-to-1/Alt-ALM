@@ -157,6 +157,17 @@
 
 /* ---- breadcrumb scope ---- */
 
+/* Stands where New would: why there is no New. Muted and ruled off, or it ran straight into the crumb as one
+   sentence (polish pass, 2026-12-09). */
+.app-subbar-hint {
+  padding-right: 10px;
+  margin-right: 2px;
+  border-right: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
 .app-crumbs {
   display: flex;
   align-items: center;
