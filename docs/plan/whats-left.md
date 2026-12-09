@@ -11,7 +11,7 @@ P0, P1, P2, P3, P4a, P4b and P5 are complete, and so is the deployment track (of
 `192.168.2.181:8080`). P7a (the glass design) and P7b (all six My Homepage cards) are complete. The
 UI critique fixes (#74–#84, including browser Back and resizable columns) are merged, and P7d's read-only
 Libraries panel is built (2026-12-09).
-Tests: 1523 BFF (`-Pcontract` adds 49 live tests, green against the sandbox 2026-12-09) + 449 SPA green. P7c (rotate
+Tests: 1523 BFF (`-Pcontract` adds 49 live tests, green against the sandbox 2026-12-09) + 454 SPA green. P7c (rotate
 the ALM key from the portal) is built. The gap list from the
 stock web-client survey is done: Move to… (probe 72), Unattached (probe 73), runner keys (incl. ALM's Ctrl+Alt+P/F),
 Multiple New Cycles.

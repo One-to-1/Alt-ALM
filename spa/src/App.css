@@ -64,15 +64,7 @@
   margin-inline-start: auto;
 }
 
-/* ---- theme toggle ---- */
-
-.app-themetoggle {
-  display: inline-flex;
-  padding: 2px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface-alt);
-}
+/* ---- bar buttons (the settings cog) ---- */
 
 .app-themebtn {
   display: grid;

@@ -17,6 +17,8 @@ import { ModuleRail } from './shell/ModuleRail.tsx'
 import { PaneToggle } from './shell/PaneToggle.tsx'
 import { MAIN_MIN, useSidePane } from './shell/useSidePane.ts'
 import type { SidePane } from './shell/useSidePane.ts'
+import { SettingsMenu } from './shell/SettingsMenu.tsx'
+import { DENSITIES, type Density } from './shell/density.ts'
 import { ShortcutSheet } from './shell/ShortcutSheet.tsx'
 import { GeneratorPanel } from './generator/GeneratorPanel.tsx'
 import { HomePanel } from './home/HomePanel.tsx'
@@ -29,16 +31,10 @@ import { isUnattached, unattachedRow } from './tree/unattached.ts'
 import {
   ChevronLeft,
   Close,
-  GlassPanes,
   GridView,
-  KeyboardIcon,
   MenuIcon,
-  Moon,
-  Monitor,
   PanelRight,
   Search,
-  SolidPane,
-  Sun,
   TreeView,
 } from './shell/icons.tsx'
 import {
@@ -47,8 +43,6 @@ import {
   glassUnavailable,
   readSurface,
   readTheme,
-  SURFACES,
-  THEMES,
   type Surface,
   type Theme,
 } from './shell/theme.ts'
@@ -191,8 +185,6 @@ const NOT_CREATABLE: Readonly<Partial<Record<Collection, string>>> = {
   runs: 'Runs are created by executing a test instance in Test Lab.',
 }
 
-const DENSITIES = ['comfortable', 'compact', 'condensed'] as const
-type Density = (typeof DENSITIES)[number]
 
 const VIEWS = ['tree', 'grid'] as const
 type View = (typeof VIEWS)[number]
@@ -965,53 +957,6 @@ function App() {
         </div>
 
         <div className="app-bar-right">
-          {/* Three states, not two: "system" stamps no attribute and lets the OS decide, so a
-              machine that switches at sunset carries the app with it. */}
-          <div className="app-themetoggle" role="group" aria-label="Colour theme">
-            {THEMES.map((t) => (
-              <button
-                key={t}
-                type="button"
-                className={`app-themebtn${theme === t ? ' is-active' : ''}`}
-                aria-pressed={theme === t}
-                title={t === 'system' ? 'Follow the system theme' : `Always ${t}`}
-                onClick={() => setTheme(t)}
-              >
-                {t === 'light' ? <Sun /> : t === 'dark' ? <Moon /> : <Monitor />}
-                <span className="sr-only">
-                  {t === 'system' ? 'Follow the system theme' : `Always ${t}`}
-                </span>
-              </button>
-            ))}
-          </div>
-
-          {/* Glass or solid panes (P7a). When the OS asks for reduced transparency, or the browser cannot
-              blur, CSS keeps everything solid, so the switch is disabled and says why. */}
-          <div className="app-themetoggle" role="group" aria-label="Surface style">
-            {SURFACES.map((v) => {
-              const label = noGlass
-                ? 'Solid panes: your system asks for reduced transparency, or this browser cannot blur'
-                : v === 'glass'
-                  ? 'Frosted glass panes'
-                  : 'Solid panes'
-              const active = noGlass ? v === 'solid' : surface === v
-              return (
-                <button
-                  key={v}
-                  type="button"
-                  className={`app-themebtn${active ? ' is-active' : ''}`}
-                  aria-pressed={active}
-                  disabled={noGlass}
-                  title={label}
-                  onClick={() => setSurface(v)}
-                >
-                  {v === 'glass' ? <GlassPanes /> : <SolidPane />}
-                  <span className="sr-only">{label}</span>
-                </button>
-              )
-            })}
-          </div>
-
           <label className="app-field">
             <span className="sr-only">Project</span>
             <select
@@ -1037,31 +982,18 @@ function App() {
             </span>
           )}
 
-          <button
-            type="button"
-            className="app-themebtn app-keysbtn"
-            title="Keyboard shortcuts (?)"
-            aria-label="Keyboard shortcuts"
-            aria-keyshortcuts="?"
-            onClick={() => setShortcutsOpen(true)}
-          >
-            <KeyboardIcon />
-          </button>
-
-          <label className="app-field">
-            <span className="sr-only">Row density</span>
-            <select
-              className="field"
-              value={density}
-              onChange={(e) => setDensity(e.target.value as Density)}
-            >
-              {DENSITIES.map((d) => (
-                <option key={d} value={d}>
-                  {d}
-                </option>
-              ))}
-            </select>
-          </label>
+          {/* Theme, panes, density and the shortcut sheet behind one cog (user, 2026-12-09). The project picker
+              stays in the bar: it is where you are, not how it looks. */}
+          <SettingsMenu
+            theme={theme}
+            onTheme={setTheme}
+            surface={surface}
+            onSurface={setSurface}
+            noGlass={noGlass}
+            density={density}
+            onDensity={setDensity}
+            onShortcuts={() => setShortcutsOpen(true)}
+          />
         </div>
       </header>
 
