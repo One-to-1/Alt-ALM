@@ -313,3 +313,31 @@
   border-color: var(--accent);
   background: var(--accent-bg);
 }
+
+/* Keyboard runner (matrix #93): the step holding the tab stop, and the key legend. */
+.run-step:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.run-step.is-current {
+  border-color: var(--accent);
+}
+
+.run-keys {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.run-keys kbd {
+  display: inline-block;
+  min-width: 1.4em;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-h);
+  font: inherit;
+  text-align: center;
+}

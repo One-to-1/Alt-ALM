@@ -3,6 +3,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { RunPanel } from './RunPanel.tsx'
 import { memoToLines, plainTextToMemo } from './richText.ts'
+import { firstOpenStep, resultKeys } from './runnerKeys.ts'
 
 /** Manual test execution (P3) — the write pattern probe 49 dictates. */
 
@@ -127,6 +128,67 @@ describe('RunPanel', () => {
     expect(screen.queryByRole('combobox')).toBeNull()
     expect(screen.queryByRole('textbox')).toBeNull()
     expect(screen.getAllByText('Passed').length).toBeGreaterThan(0)
+  })
+})
+
+describe('the keyboard runner (matrix #93)', () => {
+  const step = (name: string) => screen.getByRole('listitem', { name: new RegExp(`^${name}:`) })
+
+  it('the tab stop starts on the first step without a result; F records Failed on it', async () => {
+    const calls = serve()
+    render(<RunPanel project="D/P" collection="test-instances" entityId="12" writable onChanged={() => {}} />)
+    await screen.findByText('Fast_Run_12-1_22-22-42')
+    expect(step('Step 1').tabIndex).toBe(-1)
+    expect(step('Step 2').tabIndex).toBe(0)
+    step('Step 2').focus()
+    await userEvent.keyboard('f')
+    await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true))
+    const put = calls.find((c) => c.method === 'PUT')!
+    expect(put.url).toContain('/api/records/run-steps/1106')
+    expect(put.body).toMatchObject({ fields: { status: 'Failed' } })
+  })
+
+  it('arrows move between steps; P records Passed and moves on to the next step', async () => {
+    const calls = serve()
+    render(<RunPanel project="D/P" collection="test-instances" entityId="12" writable onChanged={() => {}} />)
+    await screen.findByText('Fast_Run_12-1_22-22-42')
+    step('Step 2').focus()
+    await userEvent.keyboard('{ArrowUp}')
+    expect(document.activeElement).toBe(step('Step 1'))
+    await userEvent.keyboard('p')
+    await waitFor(() => expect(document.activeElement).toBe(step('Step 2')))
+    expect(calls.find((c) => c.method === 'PUT')!.url).toContain('/api/records/run-steps/1105')
+  })
+
+  it('a key typed in the actual-result box is text, not a result; A goes to that box', async () => {
+    const calls = serve()
+    render(<RunPanel project="D/P" collection="test-instances" entityId="12" writable onChanged={() => {}} />)
+    await screen.findByText('Fast_Run_12-1_22-22-42')
+    step('Step 2').focus()
+    await userEvent.keyboard('a')
+    const box = screen.getByLabelText('Actual result of Step 2')
+    expect(document.activeElement).toBe(box)
+    await userEvent.keyboard('pf')
+    expect((box as HTMLTextAreaElement).value).toBe('pf')
+    expect(calls.some((c) => c.method === 'PUT')).toBe(false)
+  })
+
+  it('read-only: arrows still move, result keys do nothing and are not offered', async () => {
+    const calls = serve()
+    render(<RunPanel project="D/P" collection="test-instances" entityId="12" writable={false} onChanged={() => {}} />)
+    await screen.findByText('Fast_Run_12-1_22-22-42')
+    expect(screen.getByText(/On a step:/).textContent).not.toContain('Passed')
+    step('Step 2').focus()
+    await userEvent.keyboard('p{ArrowUp}')
+    expect(document.activeElement).toBe(step('Step 1'))
+    expect(calls.some((c) => c.method === 'PUT')).toBe(false)
+  })
+
+  it("keys exist only for statuses the project's list has; focus starts at the first open step", () => {
+    const custom = [{ value: 'Passed', label: 'Passed' }, { value: 'Fail', label: 'Failed' }, { value: 'Skipped', label: 'Skipped' }]
+    expect(resultKeys(custom).map((k) => [k.key, k.choice.value])).toEqual([['p', 'Passed'], ['f', 'Fail']])
+    expect(firstOpenStep(['Passed', 'No Run', ''])).toBe(1)
+    expect(firstOpenStep(['Passed', 'Failed'])).toBe(0)
   })
 })
 

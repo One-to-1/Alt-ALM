@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Choice, GridRow, WriteResult } from '../api/client.ts'
 import { ApiError, fetchChoices, fetchGrid, startRun, updateRecord } from '../api/client.ts'
 import { InfoTip } from '../shell/InfoTip.tsx'
 import { memoToLines, plainTextToMemo } from './richText.ts'
 import { outcomeMessage } from './writeOutcome.ts'
 import { StatusBadge } from './StatusBadge.tsx'
+import { firstOpenStep, resultKeys } from './runnerKeys.ts'
 import './RunPanel.css'
 
 /**
@@ -19,6 +20,10 @@ import './RunPanel.css'
  *   shows the verdict — without a second run being created.
  *
  * On a test instance it works on the instance's latest run; on a run, on that run (continuing a run, #74/#90).
+ *
+ * Keyboard (gap list, matrix #93): the steps are one roving tab stop. On a step, ↑/↓ (or K/J) move, Home/End jump,
+ * P/F/B/N record Passed/Failed/Blocked/N/A - when the project's list has that status - and move to the next step,
+ * and A or Enter goes to the step's actual result. Keys typed inside the result box or a dropdown are theirs.
  */
 export function RunPanel({
   project,
@@ -39,6 +44,10 @@ export function RunPanel({
   const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>('loading')
   const [busy, setBusy] = useState<string | null>(null)
   const [message, setMessage] = useState<{ tone: string; text: string } | null>(null)
+  /** The step that holds the roving tab stop. */
+  const [current, setCurrent] = useState(0)
+  const stepRefs = useRef<(HTMLLIElement | null)[]>([])
+  const placed = useRef<string | null>(null)
 
   const load = useCallback(async () => {
     setPhase('loading')
@@ -64,6 +73,11 @@ export function RunPanel({
           filters: { 'parent-id': current.id },
         })
         setSteps(s.rows)
+        // Start at the first step without a result - once per run, not on every reload after a write.
+        if (placed.current !== current.id) {
+          placed.current = current.id
+          setCurrent(firstOpenStep(s.rows.map((r) => one(r, 'status'))))
+        }
       } else {
         setSteps([])
       }
@@ -91,13 +105,16 @@ export function RunPanel({
     }
   }
 
-  async function write(key: string, action: () => Promise<WriteResult>, success: string) {
+  /** True when the write committed - the keyboard runner moves on only then. */
+  async function write(key: string, action: () => Promise<WriteResult>, success: string): Promise<boolean> {
     setBusy(key)
     setMessage(null)
+    let committed = false
     try {
       const result = await action()
       report(result, success)
-      if (result.kind === 'committed' || result.kind === 'unknown') {
+      committed = result.kind === 'committed'
+      if (committed || result.kind === 'unknown') {
         await load()
         onChanged()
       }
@@ -105,6 +122,34 @@ export function RunPanel({
       setMessage({ tone: 'error', text: err instanceof ApiError ? err.message : 'The write did not go through.' })
     }
     setBusy(null)
+    return committed
+  }
+
+  const keys = writable ? resultKeys(statuses.step) : []
+
+  function focusStep(i: number) {
+    const next = Math.max(0, Math.min(steps.length - 1, i))
+    setCurrent(next)
+    stepRefs.current[next]?.focus()
+  }
+
+  function onStepKey(e: React.KeyboardEvent<HTMLLIElement>, i: number, step: GridRow) {
+    // Keys typed in the result box, the status dropdown or a button belong to them.
+    if (e.target !== e.currentTarget || e.ctrlKey || e.metaKey || e.altKey) return
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key
+    if (k === 'ArrowDown' || k === 'j') focusStep(i + 1)
+    else if (k === 'ArrowUp' || k === 'k') focusStep(i - 1)
+    else if (k === 'Home') focusStep(0)
+    else if (k === 'End') focusStep(steps.length - 1)
+    else if ((k === 'a' || k === 'Enter') && writable) e.currentTarget.querySelector('textarea')?.focus()
+    else {
+      const hit = busy === null ? keys.find((x) => x.key === k) : undefined
+      if (!hit) return
+      const status = hit.choice.value
+      void write(`s${step.id}`, () => updateRecord(project, 'run-steps', step.id, { status }),
+        `${one(step, 'name')}: ${status}.`).then((ok) => focusStep(ok ? i + 1 : i))
+    }
+    e.preventDefault()
   }
 
   const runStatus = one(run, 'status')
@@ -182,10 +227,32 @@ export function RunPanel({
           {steps.length === 0 ? (
             <p className="run-note">This run has no steps — its test had no design steps when the run started.</p>
           ) : (
-            <ol className="run-steps">
-              {steps.map((s) => (
+            <>
+            <p className="run-keys" id="run-keys">
+              On a step: <kbd>↑</kbd> <kbd>↓</kbd> move
+              {keys.map((x) => (
+                <span key={x.key}>
+                  {' · '}
+                  <kbd>{x.key.toUpperCase()}</kbd> {x.choice.label}
+                </span>
+              ))}
+              {writable && (
+                <>
+                  {' · '}
+                  <kbd>A</kbd> actual result
+                </>
+              )}
+            </p>
+            <ol className="run-steps" aria-describedby="run-keys">
+              {steps.map((s, i) => (
                 <RunStep
                   key={s.id}
+                  itemRef={(el) => {
+                    stepRefs.current[i] = el
+                  }}
+                  isCurrent={i === Math.min(current, steps.length - 1)}
+                  onFocus={() => setCurrent(i)}
+                  onKeyDown={(e) => onStepKey(e, i, s)}
                   step={s}
                   choices={statuses.step}
                   writable={writable}
@@ -202,6 +269,7 @@ export function RunPanel({
                 />
               ))}
             </ol>
+            </>
           )}
         </>
       )}
@@ -210,6 +278,10 @@ export function RunPanel({
 }
 
 function RunStep({
+  itemRef,
+  isCurrent,
+  onFocus,
+  onKeyDown,
   step,
   choices,
   writable,
@@ -217,6 +289,10 @@ function RunStep({
   onStatus,
   onActual,
 }: {
+  itemRef: (el: HTMLLIElement | null) => void
+  isCurrent: boolean
+  onFocus: () => void
+  onKeyDown: (e: React.KeyboardEvent<HTMLLIElement>) => void
   step: GridRow
   choices: Choice[]
   writable: boolean
@@ -232,7 +308,16 @@ function RunStep({
   const status = one(step, 'status')
 
   return (
-    <li className="run-step">
+    <li
+      ref={itemRef}
+      className={`run-step${isCurrent ? ' is-current' : ''}`}
+      tabIndex={isCurrent ? 0 : -1}
+      aria-label={`${one(step, 'name')}: ${status || 'No Run'}`}
+      onFocus={(e) => {
+        if (e.target === e.currentTarget) onFocus()
+      }}
+      onKeyDown={onKeyDown}
+    >
       <div className="run-step-head">
         <span className="run-step-name">{one(step, 'name')}</span>
         {writable && choices.length > 0 ? (

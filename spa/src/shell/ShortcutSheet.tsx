@@ -27,6 +27,14 @@ const GROUPS: { title: string; keys: [string[], string][] }[] = [
     ],
   },
   {
+    title: 'Running a test (on a step)',
+    keys: [
+      [['↑', '↓'], 'Previous / next step'],
+      [['P', 'F', 'B', 'N'], 'Passed / Failed / Blocked / N/A, then the next step'],
+      [['A'], 'Type the actual result'],
+    ],
+  },
+  {
     title: 'Preview and menu',
     keys: [
       [['Esc'], 'Back to the records'],
