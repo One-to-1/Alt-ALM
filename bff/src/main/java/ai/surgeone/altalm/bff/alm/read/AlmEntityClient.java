@@ -243,6 +243,15 @@ public final class AlmEntityClient {
     }
 
     /**
+     * Every domain the API key can reach, with its projects: {@code GET /rest/domains?include-projects-info=y} (probe
+     * 74), for {@link AlmProjectDirectory}. Site level, so no project is read and the access policy is not consulted -
+     * listing which projects exist is what the policy's wildcard enrolment is built from.
+     */
+    public String siteProjectsJson() {
+        return retry.call(() -> getBody(credentials.baseUrl() + "/rest/domains?include-projects-info=y"));
+    }
+
+    /**
      * The cells of one Dashboard View page (probe 65): {@code dashboard-pages/{id}/items} - each a
      * {@code dashboard-page-item} naming an {@code analysis-item-id} and its place in the page's grid. ⚠️ The entity
      * list calls the collection {@code dashboard-page-items}, which 404s at the top level and under the page; only

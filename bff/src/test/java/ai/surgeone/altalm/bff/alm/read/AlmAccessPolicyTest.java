@@ -144,6 +144,54 @@ class AlmAccessPolicyTest {
                 .contains("redacted");
     }
 
+    // ---- wildcard enrolment (2026-12-21: "dont hardcode such things") ----------------------------------------------
+
+    private static final AlmProjectRef OTHER_DOMAIN = new AlmProjectRef("ELSEWHERE", "PROJ");
+
+    private static AlmAccessPolicy wildcard(AlmAccessPolicy.Wildcards w, AlmProjectRef... listed) {
+        StringBuilder domains = new StringBuilder();
+        var byDomain = new java.util.LinkedHashMap<String, java.util.List<String>>();
+        for (AlmProjectRef p : listed) {
+            byDomain.computeIfAbsent(p.domain(), k -> new java.util.ArrayList<>()).add(p.project());
+        }
+        byDomain.forEach((d, ps) -> {
+            StringBuilder projects = new StringBuilder();
+            ps.forEach(p -> projects.append(projects.isEmpty() ? "" : ",").append("{\"Name\":\"").append(p).append("\"}"));
+            domains.append(domains.isEmpty() ? "" : ",")
+                    .append("{\"Name\":\"").append(d).append("\",\"Projects\":{\"Project\":[").append(projects).append("]}}");
+        });
+        String json = "{\"Domains\":{\"Domain\":[" + domains + "]}}";
+        var dir = new AlmProjectDirectory(() -> json, java.time.Duration.ofMinutes(5), java.time.Clock.systemUTC());
+        return new AlmAccessPolicy(SANDBOX, Set.of(), w, dir);
+    }
+
+    @Test
+    @DisplayName("'*' enrols every project ALM lists, readable and writable, and nothing it does not list")
+    void starEnrolsWhatAlmLists() {
+        var p = wildcard(new AlmAccessPolicy.Wildcards(true, Set.of()), SANDBOX, READABLE, OTHER_DOMAIN);
+        assertThat(p.readableProjects()).containsExactlyInAnyOrder(SANDBOX, READABLE, OTHER_DOMAIN);
+        assertThatCode(() -> p.checkWrite(OTHER_DOMAIN)).doesNotThrowAnyException();
+        assertThat(p.isWritable(READABLE)).isTrue();
+        assertThatThrownBy(() -> p.checkRead(STRANGER)).isInstanceOf(AlmAccessPolicy.AccessDeniedException.class);
+        // The generator's list: the sandbox only, since nothing was named.
+        assertThat(p.namedProjects()).containsExactly(SANDBOX);
+    }
+
+    @Test
+    @DisplayName("'DOMAIN/*' enrols that domain's projects and no other domain's")
+    void domainWildcard() {
+        var p = wildcard(new AlmAccessPolicy.Wildcards(false, Set.of("DOMAIN")), READABLE, OTHER_DOMAIN);
+        assertThat(p.readableProjects()).containsExactlyInAnyOrder(SANDBOX, READABLE);
+        assertThatThrownBy(() -> p.checkRead(OTHER_DOMAIN)).isInstanceOf(AlmAccessPolicy.AccessDeniedException.class);
+    }
+
+    @Test
+    @DisplayName("a wildcard with no project list to read is refused at construction")
+    void wildcardNeedsADirectory() {
+        assertThatThrownBy(() -> new AlmAccessPolicy(SANDBOX, Set.of(), new AlmAccessPolicy.Wildcards(true, Set.of()), null))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
     @Test
     @DisplayName("the pseudonym is stable for the same project and differs between projects")
     void pseudonymIsStableAndDistinct() {

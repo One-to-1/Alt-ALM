@@ -523,6 +523,13 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   (frosted/solid), row density and Keyboard shortcuts now live in `shell/SettingsMenu.tsx` - a disclosure panel
   (not role=menu: it holds toggle groups), Esc / outside press closes and refocuses the cog. The PROJECT PICKER and its
   Read-only badge stay in the bar (where you are, not how it looks). `?` still opens the sheet. 1523 BFF + 454 SPA.
+  🔎 **Projects are discovered from ALM (2026-12-22, user: "new project was created in alm but is not visible in alt
+  alm. fix this and dont hardcode such things")**: probe 74 - the key reaches 12 projects, 9 were enrolled.
+  `alm/read/AlmProjectDirectory` reads `GET /rest/domains?include-projects-info=y` (a list of one is an OBJECT), caches
+  5 min (`alt-alm.alm.project-list-max-age`), re-reads on a miss at most every 30 s, keeps the last list on failure.
+  `alt-alm.alm.readable-projects` takes `*` / `DOMAIN/*`; `alt-alm.alm.discover-projects=true` = `*` and is set in
+  `scripts/deploy/run.ps1`, so `Secrets/local.properties` is untouched. ⚠️ The record generator targets only projects
+  enrolled BY NAME (`AlmAccessPolicy.namedProjects`) - a wildcard is not "an explicit allowlist". 1537 BFF + 454 SPA.
   🧭 **NEXT = P7** (implementation-plan.md, user 2026-12-03): P7a warm frosted-glass design system; P7b My Homepage with
   all six integration/migration panels (changes-since-T is a LIVE query - deletions need an ids-only marker, since
   `deleted-asset-infos` is 403 and `event-logs` 405); P7c rotate the API key from the portal (guard = user decision);
