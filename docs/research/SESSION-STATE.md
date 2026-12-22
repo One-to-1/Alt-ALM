@@ -530,6 +530,11 @@ the plan set was reviewed and corrected (`docs/plan/plan-review-2026-11-26.md`),
   `alt-alm.alm.readable-projects` takes `*` / `DOMAIN/*`; `alt-alm.alm.discover-projects=true` = `*` and is set in
   `scripts/deploy/run.ps1`, so `Secrets/local.properties` is untouched. ⚠️ The record generator targets only projects
   enrolled BY NAME (`AlmAccessPolicy.namedProjects`) - a wildcard is not "an explicit allowlist". 1537 BFF + 454 SPA.
+  🎲 **Generator project restriction REMOVED (2026-12-22, user: "remove the record generator restriction on projects
+  completely")**: no named-only rule (`namedProjects` deleted), no `allow-non-sandbox` / `NON_SANDBOX`, no
+  `allowedProjects()`. `GeneratorGate.requirePlannable` = `AlmAccessPolicy.isWritable`, the same boundary every editor
+  passes. Still on: execute-enabled (dry-run default), previewed digest, zero problems, row cap, ALTALM-GEN prefix.
+  CLAUDE.md hard constraint, data-generator-spec §2.2 and the alm-data-gen skill marked superseded. 1536 BFF.
   🧭 **NEXT = P7** (implementation-plan.md, user 2026-12-03): P7a warm frosted-glass design system; P7b My Homepage with
   all six integration/migration panels (changes-since-T is a LIVE query - deletions need an ids-only marker, since
   `deleted-asset-infos` is 403 and `event-logs` 405); P7c rotate the API key from the portal (guard = user decision);

@@ -336,14 +336,13 @@ class GeneratorServiceTest {
     }
 
     @Test
-    @DisplayName("every enrolled project is a target - no second allowlist (2026-12-03) - and non-sandbox is on")
+    @DisplayName("every enrolled project is a target - no generator allowlist (2026-12-03) or sandbox switch (2026-12-22)")
     void enrolledMeansEnrolled() {
         AlmProjectRef other = new AlmProjectRef("DOM", "OTHER");
         GeneratorProperties p = new GeneratorProperties();
         GeneratorGate gate = new GeneratorGate(p,
                 new ai.surgeone.altalm.bff.alm.read.AlmAccessPolicy(context.project(), java.util.Set.of(other)));
 
-        assertThat(gate.allowedProjects()).containsExactlyInAnyOrder(context.project(), other);
         assertThat(gate.requirePlannable(other)).isEqualTo(other);
         assertThatThrownBy(() -> gate.requirePlannable(new AlmProjectRef("DOM", "NOT-ENROLLED")))
                 .isInstanceOfSatisfying(GeneratorRefusedException.class,

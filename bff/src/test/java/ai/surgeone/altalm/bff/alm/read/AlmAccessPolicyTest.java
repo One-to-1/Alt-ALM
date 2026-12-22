@@ -173,8 +173,6 @@ class AlmAccessPolicyTest {
         assertThatCode(() -> p.checkWrite(OTHER_DOMAIN)).doesNotThrowAnyException();
         assertThat(p.isWritable(READABLE)).isTrue();
         assertThatThrownBy(() -> p.checkRead(STRANGER)).isInstanceOf(AlmAccessPolicy.AccessDeniedException.class);
-        // The generator's list: the sandbox only, since nothing was named.
-        assertThat(p.namedProjects()).containsExactly(SANDBOX);
     }
 
     @Test

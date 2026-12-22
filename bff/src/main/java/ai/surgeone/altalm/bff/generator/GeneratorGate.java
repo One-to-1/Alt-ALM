@@ -6,27 +6,21 @@ import ai.surgeone.altalm.bff.generator.plan.DateWindows;
 import ai.surgeone.altalm.bff.generator.plan.GenerationPlan;
 import ai.surgeone.altalm.bff.generator.plan.PlanResolver;
 import ai.surgeone.altalm.bff.generator.plan.RowProblem;
-import java.util.Collections;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
 import org.springframework.stereotype.Component;
 
 /**
  * The generator's safety model in one place (data-generator-spec §2), checked before any ALM call.
  *
- * <p>Three gates, in this order, each a hard refusal rather than a warning:
+ * <p>Two gates, in this order, each a hard refusal rather than a warning:
  * <ol>
- *   <li><strong>Enrolment</strong> — the project must be one this BFF may write at all
- *       ({@code alt-alm.alm.readable-projects}). ⚠️ The generator's own allowlist
- *       ({@code alt-alm.generator.allowed-projects}) was REMOVED on 2026-12-03 (user): it was
- *       {@code @enrolled} everywhere, a second list kept in step with the first. Enrolment is the
- *       explicit allowlist now - enrolment <em>by name</em>: since 2026-12-21 a {@code *} entry opens every
- *       reachable project to browsing and editing, and the generator ignores it
- *       ({@link AlmAccessPolicy#namedProjects}).</li>
- *   <li><strong>The non-sandbox switch</strong> — on by default since 2026-11-30 (a dev/qa/test
- *       instance; the user's decision), so enrolment alone decides; off pins the generator to
- *       the sandbox.</li>
+ *   <li><strong>Writable</strong> — the project must be one this BFF may write at all, the same test every editor
+ *       in Alt-ALM passes ({@link AlmAccessPolicy#isWritable}). ⚠️ <strong>The generator has NO project restriction
+ *       of its own since 2026-12-22</strong> (user: "remove the record generator restriction on projects
+ *       completely"). Gone, in order: its own allowlist ({@code alt-alm.generator.allowed-projects}, 2026-12-03), the
+ *       named-only rule that ignored a {@code *} enrolment (2026-12-21) and the sandbox switch
+ *       ({@code alt-alm.generator.allow-non-sandbox}, NON_SANDBOX). A leftover line for either property is
+ *       ignored.</li>
  *   <li><strong>The execute switch</strong> — off by default, so planning and dry-run work but
  *       nothing is written. Checked only by {@link #permit}, never for a preview.</li>
  * </ol>
@@ -43,13 +37,10 @@ public class GeneratorGate {
 
     private final GeneratorProperties props;
     private final AlmAccessPolicy policy;
-    private final Set<AlmProjectRef> allowed;
 
     public GeneratorGate(GeneratorProperties props, AlmAccessPolicy policy) {
         this.props = props;
         this.policy = policy;
-        // Named enrolment only: a '*' in alt-alm.alm.readable-projects opens projects to people, not to a bulk writer.
-        this.allowed = Collections.unmodifiableSet(new LinkedHashSet<>(policy.namedProjects()));
         if (props.getPrefix() == null || !props.getPrefix().matches("^ALTALM-[A-Z0-9-]+$")) {
             // The provenance marker is what cleanup and every human search key on; one that does not
             // start ALTALM- would make generated records indistinguishable from real ones.
@@ -62,24 +53,20 @@ public class GeneratorGate {
     }
 
     /**
-     * Gates 1–3: may this project be planned against (previewed) at all?
+     * Gates 1–2: may this project be planned against (previewed) at all?
      *
      * @return the project, for chaining
      * @throws GeneratorRefusedException naming the first gate that failed
      */
     public AlmProjectRef requirePlannable(AlmProjectRef project) {
-        if (project == null || !allowed.contains(project) || !policy.isWritable(project)) {
-            throw refused(Refusal.Code.NOT_ENROLLED, project, "is not enrolled by name for writes");
-        }
-        if (!policy.isSandbox(project) && !props.isAllowNonSandbox()) {
-            throw refused(Refusal.Code.NON_SANDBOX, project,
-                    "is not the sandbox, and alt-alm.generator.allow-non-sandbox is off");
+        if (project == null || !policy.isWritable(project)) {
+            throw refused(Refusal.Code.NOT_ENROLLED, project, "is not writable by this deployment");
         }
         return project;
     }
 
     /**
-     * All four gates, with no digest and no ALM call: may a run or cleanup be <em>started</em> here
+     * Both gates, with no digest and no ALM call: may a run or cleanup be <em>started</em> here
      * at all? The HTTP layer asks this first, so EXECUTE_DISABLED is answered before any metadata
      * is loaded rather than after a round of reads that could only end in that refusal.
      *
@@ -95,7 +82,7 @@ public class GeneratorGate {
     }
 
     /**
-     * All four gates, the digest check and the problem check: the only way to obtain a
+     * Both gates, the digest check and the problem check: the only way to obtain a
      * {@link WritePermit}.
      *
      * <p>Takes the preview <em>as rendered now</em>, not just its digest, because two things must be
@@ -171,7 +158,7 @@ public class GeneratorGate {
 
     /**
      * Re-checks a permit immediately before a write — defence in depth, since a permit outlives the
-     * moment it was minted. Gates 1–3 plus the execute switch; the digest was settled at minting.
+     * moment it was minted. Gates 1–2 plus the execute switch; the digest was settled at minting.
      *
      * @throws GeneratorRefusedException naming the first gate that now fails
      */
@@ -392,11 +379,6 @@ public class GeneratorGate {
     /** Whether execution is switched on — for the UI, which must not offer Run when it is not. */
     public boolean executeEnabled() {
         return props.isExecuteEnabled();
-    }
-
-    /** The allowlist as resolved at startup (pseudonymise before showing). */
-    public Set<AlmProjectRef> allowedProjects() {
-        return allowed;
     }
 
     public GeneratorProperties properties() {

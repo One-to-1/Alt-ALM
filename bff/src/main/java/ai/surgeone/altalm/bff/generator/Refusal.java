@@ -13,7 +13,6 @@ public record Refusal(Code code, String detail) {
 
     public enum Code {
         NOT_ENROLLED,
-        NON_SANDBOX,
         EXECUTE_DISABLED,
         MISSING_SEED,
         PLAN_INVALID,

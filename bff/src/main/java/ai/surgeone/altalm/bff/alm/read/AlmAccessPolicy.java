@@ -44,8 +44,7 @@ import java.util.Set;
  * project the API key can reach, and {@code DOMAIN/*} every project in one domain - as ALM lists them at the time
  * ({@link AlmProjectDirectory}), so a project created in ALM is usable without a config change or a restart. The
  * user confirmed on 2026-08-19 that every reachable project should be readable and writable; a wildcard says that once
- * instead of keeping a list in step with ALM by hand. The record generator still takes only projects enrolled by name
- * ({@link #namedProjects}).
+ * instead of keeping a list in step with ALM by hand. The record generator follows the same rule (2026-12-22).
  *
  * <p>Still deliberately <em>not</em> here: a "force" flag or a bypass for tests. Enrolment is the
  * one lever, and it is an operator's explicit act.
@@ -208,15 +207,6 @@ public final class AlmAccessPolicy {
         return java.util.Collections.unmodifiableSet(all);
     }
 
-    /**
-     * The sandbox and the projects enrolled <em>by name</em> - never one a wildcard let in. The record generator's
-     * targets (CLAUDE.md: it "must refuse any target not on an explicit allowlist"); a {@code *} is a decision about
-     * which projects people may browse and edit, not about which ones a bulk writer may fill.
-     */
-    public Set<AlmProjectRef> namedProjects() {
-        return readable;
-    }
-
     /** True when this project may be written — for capability flags in the UI, not for gating. */
     public boolean isWritable(AlmProjectRef project) {
         return enrolled(project);
@@ -240,9 +230,9 @@ public final class AlmAccessPolicy {
      * True for the one project the credentials name.
      *
      * <p>Retained after the write rule was lifted because it remains the sane default target when a
-     * caller has not said which project it means, and the record generator refuses any other target
-     * unless explicitly allowed ({@code alt-alm.generator.allow-non-sandbox}). (The metadata field
-     * resolver used to bind to it; since 2026-11-30 it resolves against the written project.)
+     * caller has not said which project it means, and the generator labels it as the sandbox. It gates nothing: the
+     * generator's sandbox switch was removed on 2026-12-22. (The metadata field resolver used to bind to it; since
+     * 2026-11-30 it resolves against the written project.)
      */
     public boolean isSandbox(AlmProjectRef project) {
         return sandbox.equals(project);
