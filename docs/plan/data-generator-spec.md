@@ -82,7 +82,10 @@ generator engine.
    invoked with an explicit `--execute`/`live: true` flag (naming is implementation-detail; the
    *default absence of a flag* MUST mean dry-run). A dry-run invocation MUST still perform the read
    calls needed to resolve metadata and roots (§4), since those are non-destructive.
-2. **Explicit allowlist, not a live-project picker.** The generator MUST refuse to write to any
+2. ⚠️ **SUPERSEDED 2026-12-22 (user: "remove the record generator restriction on projects completely").** The
+   generator has no project list of its own: any project Alt-ALM may write is a target, and the operator's controls
+   are the execute switch, the previewed digest and the row cap. The original rule, kept for its reasoning:
+   **Explicit allowlist, not a live-project picker.** The generator MUST refuse to write to any
    `(domain, project)` pair not present in an operator-maintained allowlist (config file or DB table,
    outside `Secrets/`). Refusal MUST be a hard stop before any write call is constructed — not a
    warning the operator can click through. The allowlist check happens even in dry-run mode's plan

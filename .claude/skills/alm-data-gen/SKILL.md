@@ -19,7 +19,9 @@ skill — reference it, don't restate it here. Entity relationships/fields are o
 1. **Dry-run is the default.** The generator MUST NOT issue any non-GET request unless invoked with
    an explicit execute flag. Dry-run MUST still perform read calls needed to resolve metadata/roots
    (non-destructive).
-2. **Explicit allowlist, hard stop.** MUST refuse to write to any `(domain, project)` not present in
+2. ⚠️ **Superseded 2026-12-22 (user): the generator has no project restriction of its own** - any project
+   Alt-ALM may write is a target; dry-run default, the previewed digest and the row cap remain. Original rule:
+   **Explicit allowlist, hard stop.** MUST refuse to write to any `(domain, project)` not present in
    an operator-maintained allowlist (outside `Secrets/`). Refusal is a hard stop before any write
    call is constructed — never a warning the operator can click through. Checked even during
    dry-run plan validation.

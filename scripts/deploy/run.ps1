@@ -7,7 +7,7 @@ $javaArgs = @(
   "--spring.config.additional-location=file:$root/Secrets/local.properties",
   "--alt-alm.alm.credentials-file=$root/Secrets/ALM_API_credentials.json",
   # Every project the API key can reach, as ALM lists it - a project created in ALM appears without a config edit
-  # (user, 2026-12-22). The named list in local.properties stays: it is what the record generator may target.
+  # (user, 2026-12-22). The record generator may target every one of them too (user, 2026-12-22).
   '--alt-alm.alm.discover-projects=true',
   "--alt-alm.generator.manifest-dir=$root/generator-runs",
   "--alt-alm.rbt.policy-dir=$root/rbt-policy",
