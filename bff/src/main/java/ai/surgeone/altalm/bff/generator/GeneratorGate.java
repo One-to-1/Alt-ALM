@@ -21,7 +21,9 @@ import org.springframework.stereotype.Component;
  *       ({@code alt-alm.alm.readable-projects}). ⚠️ The generator's own allowlist
  *       ({@code alt-alm.generator.allowed-projects}) was REMOVED on 2026-12-03 (user): it was
  *       {@code @enrolled} everywhere, a second list kept in step with the first. Enrolment is the
- *       explicit allowlist now.</li>
+ *       explicit allowlist now - enrolment <em>by name</em>: since 2026-12-21 a {@code *} entry opens every
+ *       reachable project to browsing and editing, and the generator ignores it
+ *       ({@link AlmAccessPolicy#namedProjects}).</li>
  *   <li><strong>The non-sandbox switch</strong> — on by default since 2026-11-30 (a dev/qa/test
  *       instance; the user's decision), so enrolment alone decides; off pins the generator to
  *       the sandbox.</li>
@@ -46,7 +48,8 @@ public class GeneratorGate {
     public GeneratorGate(GeneratorProperties props, AlmAccessPolicy policy) {
         this.props = props;
         this.policy = policy;
-        this.allowed = Collections.unmodifiableSet(new LinkedHashSet<>(policy.readableProjects()));
+        // Named enrolment only: a '*' in alt-alm.alm.readable-projects opens projects to people, not to a bulk writer.
+        this.allowed = Collections.unmodifiableSet(new LinkedHashSet<>(policy.namedProjects()));
         if (props.getPrefix() == null || !props.getPrefix().matches("^ALTALM-[A-Z0-9-]+$")) {
             // The provenance marker is what cleanup and every human search key on; one that does not
             // start ALTALM- would make generated records indistinguishable from real ones.
@@ -65,8 +68,8 @@ public class GeneratorGate {
      * @throws GeneratorRefusedException naming the first gate that failed
      */
     public AlmProjectRef requirePlannable(AlmProjectRef project) {
-        if (project == null || !policy.isWritable(project)) {
-            throw refused(Refusal.Code.NOT_ENROLLED, project, "is not enrolled for writes");
+        if (project == null || !allowed.contains(project) || !policy.isWritable(project)) {
+            throw refused(Refusal.Code.NOT_ENROLLED, project, "is not enrolled by name for writes");
         }
         if (!policy.isSandbox(project) && !props.isAllowNonSandbox()) {
             throw refused(Refusal.Code.NON_SANDBOX, project,

@@ -40,6 +40,13 @@ import java.util.Set;
  * control is which projects are enrolled in {@code alt-alm.alm.readable-projects} — so that setting
  * is now load-bearing in a way it was not before.
  *
+ * <p><strong>Wildcards (2026-12-21, user: "dont hardcode such things").</strong> An entry of {@code *} enrols every
+ * project the API key can reach, and {@code DOMAIN/*} every project in one domain - as ALM lists them at the time
+ * ({@link AlmProjectDirectory}), so a project created in ALM is usable without a config change or a restart. The
+ * user confirmed on 2026-08-19 that every reachable project should be readable and writable; a wildcard says that once
+ * instead of keeping a list in step with ALM by hand. The record generator still takes only projects enrolled by name
+ * ({@link #namedProjects}).
+ *
  * <p>Still deliberately <em>not</em> here: a "force" flag or a bypass for tests. Enrolment is the
  * one lever, and it is an operator's explicit act.
  */
@@ -52,8 +59,32 @@ public final class AlmAccessPolicy {
         }
     }
 
+    /**
+     * Which domains are enrolled whole, by a {@code *} entry rather than by naming each project (2026-12-21).
+     *
+     * @param all     {@code *}: every project the API key can reach, in every domain
+     * @param domains {@code DOMAIN/*}: every project in these domains
+     */
+    public record Wildcards(boolean all, Set<String> domains) {
+        public static final Wildcards NONE = new Wildcards(false, Set.of());
+
+        public Wildcards {
+            domains = domains == null ? Set.of() : Set.copyOf(domains);
+        }
+
+        public boolean covers(String domain) {
+            return all || domains.contains(domain);
+        }
+
+        public boolean any() {
+            return all || !domains.isEmpty();
+        }
+    }
+
     private final AlmProjectRef sandbox;
     private final Set<AlmProjectRef> readable;
+    private final Wildcards wildcards;
+    private final AlmProjectDirectory directory;
 
     /**
      * @param sandbox       the one writable project — the credentialed one
@@ -61,14 +92,30 @@ public final class AlmAccessPolicy {
      *                      be listed
      */
     public AlmAccessPolicy(AlmProjectRef sandbox, Set<AlmProjectRef> readOnlyExtra) {
+        this(sandbox, readOnlyExtra, Wildcards.NONE, null);
+    }
+
+    /**
+     * @param sandbox    the credentialed project
+     * @param named      projects enrolled by name
+     * @param wildcards  domains enrolled whole ({@code *} or {@code DOMAIN/*}); their projects are whatever ALM lists
+     * @param directory  ALM's own project list; required when {@code wildcards} enrols anything
+     */
+    public AlmAccessPolicy(AlmProjectRef sandbox, Set<AlmProjectRef> named, Wildcards wildcards,
+                           AlmProjectDirectory directory) {
+        this.wildcards = wildcards == null ? Wildcards.NONE : wildcards;
+        if (this.wildcards.any() && directory == null) {
+            throw new IllegalArgumentException("a wildcard enrolment needs ALM's project list");
+        }
+        this.directory = directory;
         if (sandbox == null) {
             throw new IllegalArgumentException("a sandbox project is required");
         }
         this.sandbox = sandbox;
         Set<AlmProjectRef> all = new LinkedHashSet<>();
         all.add(sandbox);
-        if (readOnlyExtra != null) {
-            all.addAll(readOnlyExtra);
+        if (named != null) {
+            all.addAll(named);
         }
         // ⚠️ NOT Set.copyOf. Its iteration order is randomised per JVM run (ImmutableCollections
         // salts its hash order deliberately), so the project list came back in a different order
@@ -92,10 +139,10 @@ public final class AlmAccessPolicy {
      *                               disclose a third party's workspace.
      */
     public void checkRead(AlmProjectRef project) {
-        if (project == null || !readable.contains(project)) {
+        if (!enrolled(project)) {
             throw new AccessDeniedException(
                     "read denied: " + (project == null ? "<null>" : project.pseudonym())
-                            + " is not on the read allowlist. Enrol it in alt-alm.alm.readable-projects "
+                            + " is not on the read allowlist. Enrol it (or '*') in alt-alm.alm.readable-projects "
                             + "if the grant actually covers it.");
         }
     }
@@ -111,7 +158,7 @@ public final class AlmAccessPolicy {
      * @throws AccessDeniedException if the project is not enrolled
      */
     public void checkWrite(AlmProjectRef project) {
-        if (project == null || !readable.contains(project)) {
+        if (!enrolled(project)) {
             throw new AccessDeniedException(
                     "WRITE DENIED: " + (project == null ? "<null>" : project.pseudonym())
                             + " is not on the allowlist. Enrol it in alt-alm.alm.readable-projects "
@@ -144,14 +191,49 @@ public final class AlmAccessPolicy {
         return sandbox;
     }
 
-    /** Every project this deployment may read, sandbox included. */
+    /**
+     * Every project this deployment may read, sandbox included: the named ones in configured order, then those a
+     * wildcard enrols, as ALM lists them now.
+     */
     public Set<AlmProjectRef> readableProjects() {
+        if (!wildcards.any()) {
+            return readable;
+        }
+        Set<AlmProjectRef> all = new LinkedHashSet<>(readable);
+        for (AlmProjectRef p : directory.projects()) {
+            if (wildcards.covers(p.domain())) {
+                all.add(p);
+            }
+        }
+        return java.util.Collections.unmodifiableSet(all);
+    }
+
+    /**
+     * The sandbox and the projects enrolled <em>by name</em> - never one a wildcard let in. The record generator's
+     * targets (CLAUDE.md: it "must refuse any target not on an explicit allowlist"); a {@code *} is a decision about
+     * which projects people may browse and edit, not about which ones a bulk writer may fill.
+     */
+    public Set<AlmProjectRef> namedProjects() {
         return readable;
     }
 
     /** True when this project may be written — for capability flags in the UI, not for gating. */
     public boolean isWritable(AlmProjectRef project) {
-        return project != null && readable.contains(project);
+        return enrolled(project);
+    }
+
+    /**
+     * Named, or in a wildcard-enrolled domain and listed by ALM. A project created after the list was last read is
+     * found by the directory's re-read on a miss, so it is usable the moment it is asked for.
+     */
+    private boolean enrolled(AlmProjectRef project) {
+        if (project == null) {
+            return false;
+        }
+        if (readable.contains(project)) {
+            return true;
+        }
+        return wildcards.covers(project.domain()) && directory.contains(project);
     }
 
     /**

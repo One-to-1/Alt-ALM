@@ -12,6 +12,7 @@ import ai.surgeone.altalm.bff.alm.write.AlmMetadataFieldResolver;
 import ai.surgeone.altalm.bff.alm.write.AlmWriteClient;
 import ai.surgeone.altalm.bff.alm.write.AlmWriteValidator;
 import ai.surgeone.altalm.bff.alm.read.AlmProjectRef;
+import ai.surgeone.altalm.bff.alm.read.AlmProjectDirectory;
 import ai.surgeone.altalm.bff.alm.read.AlmReadRetry;
 import ai.surgeone.altalm.bff.alm.read.AlmUpstreamErrors;
 import ai.surgeone.altalm.bff.alm.session.AlmAuthClient;
@@ -168,19 +169,54 @@ public class AlmConfiguration {
      * position rather than echoing the value, since these values identify third-party projects.
      */
     @Bean
-    public AlmAccessPolicy almAccessPolicy(AlmCredentials creds, AlmProperties props) {
-        var readable = new java.util.LinkedHashSet<AlmProjectRef>();
-        var entries = props.getReadableProjects();
-        for (int i = 0; i < entries.size(); i++) {
-            try {
-                readable.add(AlmProjectRef.parse(entries.get(i)));
-            } catch (IllegalArgumentException malformed) {
-                // Rethrown with the position, never the value: these name third-party projects.
-                throw new IllegalStateException(
-                        "alt-alm.alm.readable-projects[" + i + "] must be 'DOMAIN/PROJECT'");
-            }
+    public AlmAccessPolicy almAccessPolicy(AlmCredentials creds, AlmProperties props,
+                                           org.springframework.beans.factory.ObjectProvider<AlmEntityClient> entities) {
+        var enrolment = Enrolment.parse(props.getReadableProjects(), props.isDiscoverProjects());
+        // Lazy, through the provider: the entity client is built with this policy, so it cannot be a constructor
+        // argument of it. Nothing is read from ALM until a request first asks which projects exist.
+        var directory = enrolment.wildcards().any()
+                ? new AlmProjectDirectory(() -> entities.getObject().siteProjectsJson(),
+                        props.getProjectListMaxAge(), java.time.Clock.systemUTC())
+                : null;
+        return new AlmAccessPolicy(AlmProjectRef.sandboxOf(creds), enrolment.named(), enrolment.wildcards(),
+                directory);
+    }
+
+    /**
+     * {@code alt-alm.alm.readable-projects}, read: {@code DOMAIN/PROJECT} names a project, {@code DOMAIN/*} enrols a
+     * domain and {@code *} every domain (2026-12-21). A malformed entry fails at startup naming its position, never
+     * its value - these name third-party projects.
+     */
+    record Enrolment(java.util.Set<AlmProjectRef> named, AlmAccessPolicy.Wildcards wildcards) {
+        static Enrolment parse(java.util.List<String> entries) {
+            return parse(entries, false);
         }
-        return new AlmAccessPolicy(AlmProjectRef.sandboxOf(creds), readable);
+
+        /** @param discoverAll {@code alt-alm.alm.discover-projects}: as if the list held a {@code *} */
+        static Enrolment parse(java.util.List<String> entries, boolean discoverAll) {
+            var named = new java.util.LinkedHashSet<AlmProjectRef>();
+            var domains = new java.util.LinkedHashSet<String>();
+            boolean all = discoverAll;
+            for (int i = 0; i < entries.size(); i++) {
+                String e = entries.get(i) == null ? "" : entries.get(i).trim();
+                if (e.equals("*")) {
+                    all = true;
+                    continue;
+                }
+                try {
+                    AlmProjectRef ref = AlmProjectRef.parse(e);
+                    if (ref.project().equals("*")) {
+                        domains.add(ref.domain());
+                    } else {
+                        named.add(ref);
+                    }
+                } catch (IllegalArgumentException malformed) {
+                    throw new IllegalStateException(
+                            "alt-alm.alm.readable-projects[" + i + "] must be 'DOMAIN/PROJECT', 'DOMAIN/*' or '*'");
+                }
+            }
+            return new Enrolment(named, new AlmAccessPolicy.Wildcards(all, domains));
+        }
     }
 
     /**

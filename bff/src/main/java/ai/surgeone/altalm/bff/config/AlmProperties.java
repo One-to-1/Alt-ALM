@@ -45,6 +45,9 @@ public class AlmProperties {
      * requirement and 0 tests, a sibling holds 847 rows — probe 16), but the grant covers reading
      * only, and enrolment stays explicit.
      *
+     * <p>Since 2026-12-21 an entry may be {@code *} (every project the API key can reach) or {@code DOMAIN/*} (every
+     * project in that domain), taken from ALM's own project list so that a new project needs no edit here.
+     *
      * <p>⚠️ These values name other teams' live projects, so they are configuration, never
      * committed: keep them in a local profile or an environment variable, not in a tracked
      * {@code application.properties}. Writes are impossible here regardless — see
@@ -52,6 +55,36 @@ public class AlmProperties {
      * credentialed project alone and offers no override.
      */
     private java.util.List<String> readableProjects = new java.util.ArrayList<>();
+
+    /**
+     * How old ALM's project list may grow before it is read again, when {@link #readableProjects} holds a {@code *}
+     * or {@code DOMAIN/*} entry. A project asked for by name that the list lacks re-reads it sooner (at most every
+     * 30 s), so this bounds how long a <em>deleted</em> project lingers in the picker, not how long a new one hides.
+     */
+    private Duration projectListMaxAge = Duration.ofMinutes(5);
+
+    /**
+     * The same as a {@code *} entry in {@link #readableProjects}: every project the API key can reach, as ALM lists
+     * it. A separate switch so a deployment can turn it on from its launch script without editing the secrets file
+     * that holds the named list (2026-12-22). Off by default - a fresh deployment reaches the credentialed project only.
+     */
+    private boolean discoverProjects;
+
+    public boolean isDiscoverProjects() {
+        return discoverProjects;
+    }
+
+    public void setDiscoverProjects(boolean discoverProjects) {
+        this.discoverProjects = discoverProjects;
+    }
+
+    public Duration getProjectListMaxAge() {
+        return projectListMaxAge;
+    }
+
+    public void setProjectListMaxAge(Duration projectListMaxAge) {
+        this.projectListMaxAge = projectListMaxAge;
+    }
 
     private final Pool pool = new Pool();
 

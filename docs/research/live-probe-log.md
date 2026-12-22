@@ -3413,6 +3413,22 @@ READ-ONLY (`scripts/probe/probe-ota-libraries.ps1`), every enrolled project by a
   PowerShell's `.Count` of `NewList('')`'s result; probe 71 found that read 0 for a factory that held a library, and
   on PROJECT-5 the list is actually **null**. The sandbox did hold 0 (re-checked before probe 71 wrote anything).
 
+## Probe 74 - which projects the API key reaches, as ALM lists them (2026-12-21)
+
+`scripts/probe/probe-project-directory.py` - site-level GETs only, shapes and counts printed, no names.
+
+- `GET /rest/domains?include-projects-info=y` -> **200**, every domain with its projects in one request:
+  `{"Domains":{"Domain":{"Name":..,"Projects":{"Project":[{"UID":..,"Name":..}]}}}}`.
+- ⚠️ **A list of one is an OBJECT, not an array** - the tenant has one domain and `Domain` came back as a bare
+  object. The JSON is an XML conversion; assume the same of `Project` when a domain holds one project.
+- `GET /rest/domains/{d}/projects` -> 200, same `Projects.Project` shape.
+- **12 projects reachable; 9 enrolled** (8 named + the sandbox) - so 3 projects, one of them newly created by the
+  user, were invisible in Alt-ALM. All 3 serve reads through the BFF once enrolled (tree roots 200, 6 roots each).
+
+Consequence: `alt-alm.alm.readable-projects` accepts `*` / `DOMAIN/*`, and `alt-alm.alm.discover-projects=true`
+means `*` (`AlmProjectDirectory`: cached 5 min, re-read on a miss at most every 30 s, last list kept on failure).
+The record generator still targets only projects enrolled by name.
+
 ## Probe 73 - ALM's "Unattached" is `parent-id` -2 (gap list, 2026-12-09)
 
 SANDBOX WRITES: `scripts/probe/probe-unattached.py`. Two folders created and DELETED (the question); their test set

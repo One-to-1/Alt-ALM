@@ -59,6 +59,22 @@ class GeneratorGateTest {
     }
 
     @Test
+    @DisplayName("2026-12-21: a project only a '*' enrolled is browsable and editable, but not a generator target")
+    void wildcardIsNotAGeneratorTarget() {
+        var json = "{\"Domains\":{\"Domain\":{\"Name\":\"DOM\",\"Projects\":{\"Project\":[{\"Name\":\"NEW\"}]}}}}";
+        var dir = new ai.surgeone.altalm.bff.alm.read.AlmProjectDirectory(() -> json, java.time.Duration.ofMinutes(5),
+                java.time.Clock.systemUTC());
+        var wide = new AlmAccessPolicy(SANDBOX, Set.of(OTHER), new AlmAccessPolicy.Wildcards(true, Set.of()), dir);
+        AlmProjectRef discovered = new AlmProjectRef("DOM", "NEW");
+        assertThat(wide.isWritable(discovered)).isTrue();
+
+        GeneratorGate g = new GeneratorGate(props(true, true), wide);
+        assertThat(g.allowedProjects()).containsExactlyInAnyOrder(SANDBOX, OTHER);
+        assertThat(codeOf(() -> g.requirePlannable(discovered))).isEqualTo(Refusal.Code.NOT_ENROLLED);
+        assertThat(g.requirePlannable(OTHER)).isEqualTo(OTHER);
+    }
+
+    @Test
     @DisplayName("a non-sandbox project is refused unless allow-non-sandbox is on")
     void nonSandbox() {
         assertThat(codeOf(() -> gate(false, true).requirePlannable(OTHER)))
